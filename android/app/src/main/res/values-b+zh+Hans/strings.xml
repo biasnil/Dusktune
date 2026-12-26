@@ -842,4 +842,171 @@
     <string name="repair_notice">AudioForge 关闭时正在保存一首歌曲，它现在可能无法播放。</string>
     <string name="repair_action">修复</string>
     <string name="repair_failed">无法修复这首歌曲。请稍后再试。</string>
+
+    <!-- Sync with the PC app -->
+    <string name="settings_sync">同步</string>
+    <string name="settings_sync_summary">与电脑互相复制歌曲，并选择在哪台设备上播放</string>
+    <string name="sync_other_device">另一台设备</string>
+    <string name="sync_intro">同步会通过你自己的 Wi-Fi，把手机和电脑各自缺少的歌曲互相复制过去。不会删除或替换任何内容。</string>
+    <string name="sync_intro_first">先将这部手机与电脑配对</string>
+    <string name="sync_intro_steps">只需配对一次。在电脑上打开 AudioForge，进入“设置”中的“同步”，然后选择一种方式：</string>
+    <string name="sync_replaces">一次只能配对一台设备。新设备会取代 %s。</string>
+    <string name="sync_show_code">显示配对码</string>
+    <string name="sync_scan">扫描电脑上的二维码</string>
+    <string name="sync_type">输入配对码</string>
+    <string name="sync_code_note">在电脑上扫描这个二维码，或输入下方的配对码。</string>
+    <string name="sync_code_or_type">配对码</string>
+    <string name="sync_code_qr">用于与电脑配对的二维码</string>
+    <string name="sync_code_new">正在生成新的配对码…</string>
+    <plurals name="sync_code_seconds">
+        <item quantity="other">还剩 %d 秒</item>
+    </plurals>
+    <string name="sync_scan_hint">将摄像头对准电脑上的二维码。</string>
+    <string name="sync_camera_why">AudioForge 只用摄像头读取电脑上的二维码，不会保留任何画面。</string>
+    <string name="sync_camera_allow">允许使用摄像头</string>
+    <string name="sync_camera_blocked">AudioForge 没有摄像头权限。请在应用设置的“权限”中允许，或改为输入配对码。</string>
+    <string name="sync_camera_settings">打开应用设置</string>
+    <string name="sync_camera_failed">暂时无法使用摄像头，可能有其他应用正在使用。你可以改为输入配对码。</string>
+    <string name="sync_type_note">电脑上的二维码旁边有一个由 8 位字母和数字组成的配对码。</string>
+    <string name="sync_type_label">配对码</string>
+    <string name="sync_type_bad">配对码不完整，应为 8 位字母和数字，例如 K7QF-2M9X。</string>
+    <string name="sync_connect">连接</string>
+    <string name="sync_connecting">正在连接…</string>
+    <string name="sync_connected">已连接</string>
+    <string name="sync_not_connected">未连接</string>
+    <string name="sync_paired_now">已配对并连接</string>
+    <string name="sync_choose">哪一台是你的电脑？</string>
+    <string name="sync_choose_note">有多台设备正在显示配对码。</string>
+    <string name="sync_try_again">重试</string>
+    <string name="sync_pair_again">重新配对</string>
+    <string name="sync_wifi_settings">Wi-Fi 设置</string>
+    <string name="sync_problem_wifi">没有连接 Wi-Fi</string>
+    <string name="sync_problem_wifi_text">请让这部手机和电脑连接同一个 Wi-Fi，然后重试。</string>
+    <string name="sync_problem_not_found">找不到你的电脑</string>
+    <string name="sync_problem_not_found_text">请在电脑上打开 AudioForge，并检查以下几点：</string>
+    <string name="sync_check_open">电脑没有睡眠，并且电脑上的 AudioForge 已开启同步。</string>
+    <string name="sync_check_code">电脑上的“同步”页面正在显示配对码。</string>
+    <string name="sync_check_wifi">两台设备使用同一个 Wi-Fi 或路由器，而且不是访客网络。</string>
+    <string name="sync_check_vpn">两台设备都已关闭 VPN。</string>
+    <string name="sync_check_firewall">Windows 防火墙允许 AudioForge 使用当前网络（Windows 可能称之为公用网络）。</string>
+    <string name="sync_check_router">路由器没有隔离设备。这项设置常叫“AP 隔离”或“客户端隔离”。</string>
+    <string name="sync_problem_wrong_code">配对码不正确</string>
+    <string name="sync_problem_wrong_code_text">请查看电脑上的配对码并重新输入，它可能已经更换。</string>
+    <string name="sync_problem_expired">配对码已过期</string>
+    <string name="sync_problem_expired_text">配对码的有效期为 1 分钟，请使用新的配对码。</string>
+    <string name="sync_problem_other_code">这不是 AudioForge 的二维码</string>
+    <string name="sync_problem_other_code_text">请扫描电脑上 AudioForge“同步”页面中的二维码。</string>
+    <string name="sync_problem_update_here">手机上的 AudioForge 版本太旧</string>
+    <string name="sync_problem_update_here_text">请更新手机上的 AudioForge，然后重试。</string>
+    <string name="sync_problem_update_there">电脑上的 AudioForge 版本太旧</string>
+    <string name="sync_problem_update_there_text">请更新电脑上的 AudioForge，然后重试。</string>
+    <string name="sync_problem_not_paired">配对已失效</string>
+    <string name="sync_problem_not_paired_text">电脑已忘记这部手机。重新配对后即可继续，已复制的歌曲会保留。</string>
+    <string name="sync_problem_lost">连接已断开</string>
+    <string name="sync_problem_lost_text">请在两台设备上保持 AudioForge 打开，并留在 Wi-Fi 覆盖范围内，然后重试。</string>
+    <string name="sync_now">立即同步</string>
+    <string name="sync_now_note">会先列出缺少的歌曲，经你确认后才开始复制。</string>
+    <string name="sync_lists">同时同步播放列表和喜欢的歌曲</string>
+    <string name="sync_lists_info">同名的播放列表会合并，在一台设备上喜欢的歌曲在另一台上也会标为喜欢。不会从播放列表中移除任何歌曲。</string>
+    <string name="sync_allow_control">允许另一台设备控制</string>
+    <string name="sync_allow_control_info">%s 可以在这部手机上播放、暂停和选择歌曲，并调节音量（最高 100%%）。</string>
+    <string name="sync_tidy_first">同步时会按名称比对歌曲，名称越整齐越准确。你可以先整理一下：</string>
+    <string name="sync_pair_other">配对其他设备</string>
+    <string name="sync_forget">忘记 %s</string>
+    <string name="sync_forget_title">要忘记 %s 吗？</string>
+    <string name="sync_forget_text">两台设备将不再配对。已复制的歌曲会保留在两台设备上。要再次同步，需要重新配对。</string>
+    <string name="sync_forget_action">忘记</string>
+    <string name="sync_continue">继续</string>
+    <string name="sync_reading">正在比对两台设备上的歌曲…</string>
+    <string name="sync_plan_title">缺少以下歌曲</string>
+    <string name="sync_plan_nothing">两台设备都不缺歌曲</string>
+    <string name="sync_plan_lists">歌曲复制完后，会同步播放列表和喜欢的歌曲。</string>
+    <plurals name="sync_to_here">
+        <item quantity="other">%1$d 首歌曲复制到这部手机（%2$s）</item>
+    </plurals>
+    <plurals name="sync_to_there">
+        <item quantity="other">%1$d 首歌曲复制到 %3$s（%2$s）</item>
+    </plurals>
+    <plurals name="sync_to_check">
+        <item quantity="other">%d 首歌曲需要确认</item>
+    </plurals>
+    <string name="sync_check_note">这些歌曲可能已经在另一台设备上，只是名称或时长略有不同。勾选后才会复制。</string>
+    <string name="sync_choose_songs">选择歌曲</string>
+    <string name="sync_hide_songs">收起歌曲</string>
+    <string name="sync_songs_open">已展开</string>
+    <string name="sync_songs_closed">已收起</string>
+    <string name="sync_to_this_phone">复制到这部手机</string>
+    <string name="sync_to_device">复制到 %s</string>
+    <plurals name="sync_unsupported_here">
+        <item quantity="other">有 %d 首歌曲无法在这部手机上播放，因此不会复制。</item>
+    </plurals>
+    <plurals name="sync_unsupported_there">
+        <item quantity="other">有 %1$d 首歌曲无法在 %2$s 上播放，因此不会复制。</item>
+    </plurals>
+    <string name="sync_copy_all">复制所有缺少的歌曲</string>
+    <plurals name="sync_copy_count">
+        <item quantity="other">复制 %d 首歌曲</item>
+    </plurals>
+    <string name="sync_space_here">这部手机空间不足，还差 %s。请取消勾选一些歌曲，或清理空间。</string>
+    <string name="sync_space_there">%1$s 空间不足，还差 %2$s。请取消勾选一些歌曲，或在那台设备上清理空间。</string>
+    <string name="sync_never">不再询问</string>
+    <plurals name="sync_never_unticked">
+        <item quantity="other">不再询问未勾选的 %d 首歌曲</item>
+    </plurals>
+    <plurals name="sync_never_title">
+        <item quantity="other">不再询问这 %d 首歌曲？</item>
+    </plurals>
+    <string name="sync_never_text">以后在这部手机上开始同步时，不会再列出它们。不会删除任何内容。</string>
+    <string name="sync_copying">正在复制歌曲</string>
+    <string name="sync_copying_note">你可以离开此页面，复制会继续。如果停止，已复制的歌曲会保留。</string>
+    <string name="sync_started_by">由 %s 发起</string>
+    <string name="sync_copy_nothing">没有需要复制的歌曲</string>
+    <string name="sync_copy_progress">已复制 %1$d/%2$d 首，%3$s/%4$s</string>
+    <plurals name="sync_copy_failed">
+        <item quantity="other">有 %d 首歌曲未能复制</item>
+    </plurals>
+    <string name="sync_waiting">正在等待连接</string>
+    <string name="sync_waiting_text">当两台设备连接同一个 Wi-Fi 并打开 AudioForge 后，会自动继续复制。</string>
+    <string name="sync_lists_running">正在同步播放列表和喜欢的歌曲…</string>
+    <string name="sync_done">同步完成</string>
+    <string name="sync_stopped">同步已停止</string>
+    <plurals name="sync_done_here">
+        <item quantity="other">已将 %d 首歌曲复制到这部手机。</item>
+    </plurals>
+    <plurals name="sync_done_there">
+        <item quantity="other">已将 %1$d 首歌曲复制到 %2$s。</item>
+    </plurals>
+    <string name="sync_done_nothing">没有复制歌曲。</string>
+    <string name="sync_done_failed_text">再同步一次即可重试这些歌曲。</string>
+    <plurals name="sync_playlist_missing">
+        <item quantity="other">播放列表“%2$s”中有 %1$d 首歌曲不在这部手机上。</item>
+    </plurals>
+    <string name="sync_fail">同步未成功</string>
+    <string name="sync_fail_not_connected">没有连接到 %s。请在那台设备上打开 AudioForge，并让两台设备使用同一个 Wi-Fi。</string>
+    <string name="sync_fail_busy">另一台设备正在同步，请等它完成。</string>
+    <string name="sync_fail_open_app">请在手机上打开 AudioForge，然后再次点按“同步”。</string>
+    <string name="sync_fail_space_here">这部手机空间不足。请清理空间后再同步，已复制的歌曲会保留。</string>
+    <string name="sync_fail_space_there">%s 空间不足。请在那台设备上清理空间后再同步，已复制的歌曲会保留。</string>
+    <string name="sync_fail_other">出了点问题，已复制的歌曲会保留。请重试。</string>
+    <string name="sync_play_on">播放设备</string>
+    <string name="sync_play_on_now">播放设备：%s</string>
+    <string name="sync_this_phone">这部手机</string>
+    <string name="sync_both">两台设备</string>
+    <string name="sync_play_here_note">音乐在这里播放。</string>
+    <string name="sync_play_there_note">音乐在 %s 上播放。这部手机不出声，作为遥控器使用。</string>
+    <string name="sync_play_both_note">两台设备播放同一首歌，由这部手机控制。声音可能略有先后。</string>
+    <string name="sync_play_music_only">播客、有声书和电台只能在这部手机上播放。</string>
+    <string name="sync_play_needs_update">需要更新 %s 上的 AudioForge 才能使用。</string>
+    <string name="sync_play_here">在这部手机上播放</string>
+    <string name="sync_playing_on">在 %s 上</string>
+    <string name="sync_remote_lost">无法连接到 %s，那里的音乐可能仍在播放。请在那台设备上打开 AudioForge，并让两台设备使用同一个 Wi-Fi。</string>
+    <string name="sync_nothing_playing">没有正在播放的内容</string>
+    <string name="sync_position">播放进度</string>
+    <string name="sync_volume_of">%s 的音量</string>
+    <string name="sync_song_missing">%s 上没有这首歌</string>
+    <string name="sync_song_missing_text">要把“%s”复制过去并播放吗？</string>
+    <string name="sync_copy_and_play">复制并播放</string>
+    <string name="sync_only_here">%1$s 上没有“%2$s”，因此只在这部手机上播放。</string>
+    <string name="sync_not_allowed">%s 不允许此操作。请在它的“同步”页面允许另一台设备控制。</string>
+    <string name="sync_did_not_work">操作未成功，请重试。</string>
 </resources>

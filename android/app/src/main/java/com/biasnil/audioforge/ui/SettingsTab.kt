@@ -76,6 +76,8 @@ enum class SettingsSection(val key: String, @StringRes val title: Int, val icon:
     Wallpaper("wallpaper", R.string.settings_wallpaper, AppIcons.Movie),
     Lyrics("lyrics", R.string.settings_lyrics, AppIcons.Lyrics),
     Library("library", R.string.settings_library, AppIcons.LibraryMusic),
+    /** Songs, playlists and playing together with the PC app. */
+    Sync("sync", R.string.settings_sync, AppIcons.Sync),
     /** Download from link's smart title detection (the GitHub version only). */
     Downloads("downloads", R.string.settings_downloads, AppIcons.Download),
     Tabs("tabs", R.string.tabbar_section, AppIcons.Tab),
@@ -151,6 +153,7 @@ private fun sectionSummary(section: SettingsSection, songs: Int): String = when 
     SettingsSection.Lyrics -> stringResource(R.string.settings_lyrics_summary)
     SettingsSection.Library ->
         pluralStringResource(R.plurals.track_count, songs, songs) + " · " + stringResource(R.string.settings_library_summary)
+    SettingsSection.Sync -> stringResource(R.string.settings_sync_summary)
     SettingsSection.Downloads -> stringResource(R.string.settings_downloads_summary)
     SettingsSection.Tabs -> stringResource(R.string.settings_tabs_summary)
     SettingsSection.About -> stringResource(R.string.settings_about_summary)
@@ -177,6 +180,11 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
             TabBarSettings(Modifier.padding(innerPadding))
             return@Scaffold
         }
+        // So can Sync's list of songs.
+        if (section == SettingsSection.Sync) {
+            SyncPage(onOpenPage, Modifier.padding(innerPadding))
+            return@Scaffold
+        }
         Column(
             Modifier
                 .padding(innerPadding)
@@ -193,7 +201,7 @@ private fun SettingsSectionContent(section: SettingsSection, onBack: () -> Unit,
                 SettingsSection.Lyrics -> LyricsSettings()
                 SettingsSection.Library -> LibrarySettings(onOpenPage)
                 SettingsSection.Downloads -> DownloadSettings()
-                SettingsSection.Tabs -> Unit // above
+                SettingsSection.Tabs, SettingsSection.Sync -> Unit // above
                 SettingsSection.About -> AboutSection(onOpenPage)
             }
         }
@@ -407,7 +415,7 @@ private fun LanguageRow() {
     }
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
+internal tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

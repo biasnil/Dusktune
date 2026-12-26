@@ -4,13 +4,15 @@ AudioForge est un lecteur de musique qui fonctionne sur votre téléphone. Il n'
 
 # Ce que l'application lit
 
-La bibliothèque musicale de votre téléphone, si vous l'autorisez, et les dossiers que vous ajoutez vous-même.
+La bibliothèque musicale de votre téléphone, si vous l'autorisez, et les dossiers que vous ajoutez vous-même. L'appareil photo, uniquement pendant que vous scannez un code d'association pour la synchronisation ; aucune image n'est conservée.
 
 # Ce qui reste sur votre téléphone
 
 Vos réglages, playlists, nombres d'écoutes et coups de cœur, le cache des paroles, vos abonnements aux podcasts, votre historique d'écoute (pour les Statistiques d'écoute), les résultats de l'analyse de tonalité et de BPM et de la détection des genres, et votre clé API Musixmatch, chiffrée avec le Keystore Android. Ainsi que vos signets et votre progression dans les livres audio, et les pochettes d'albums trouvées en ligne.
 
 Désinstaller l'application ou effacer ses données supprime tout cela. Si la sauvegarde Android est activée sur votre téléphone, Android peut inclure les réglages et les playlists de l'application dans la sauvegarde de votre téléphone sur votre compte Google, comme pour la plupart des applications. La clé Musixmatch ne peut pas être restaurée depuis une sauvegarde et doit être saisie à nouveau.
+
+Si vous associez un PC pour la synchronisation : son nom et son adresse sur votre réseau, la clé qui permet de le reconnaître, et les titres pour lesquels vous ne voulez plus être consulté. Ces données ne font pas partie d'une sauvegarde. Oublier, sur la page Synchronisation, supprime l'association.
 
 # Ce qui quitte votre téléphone, et seulement si nécessaire
 
@@ -40,11 +42,13 @@ Stations de radio : quand vous écoutez une station, le flux vient du serveur de
 
 Ces services voient l'adresse IP de votre téléphone, comme tout site web que vous visitez. Leurs propres politiques de confidentialité s'appliquent.
 
+Synchronisation avec votre PC (seulement après avoir associé les deux) : les noms, artistes, albums, durées et tailles de vos titres, vos coups de cœur, vos playlists, les titres que vous copiez, et ce qui est en cours de lecture avec sa pochette sont envoyés directement à AudioForge sur votre PC par votre propre réseau local, chiffrés, et il envoie les mêmes informations en retour. Rien ne passe par Internet et aucun serveur n'intervient. Pendant que le téléphone cherche votre PC ou affiche un code, les autres appareils du même réseau peuvent voir qu'AudioForge le demande, ainsi que le nom de votre téléphone.
+
 La détection des genres se fait entièrement sur votre téléphone. Rien n'est envoyé.
 
 # Vos fichiers
 
-L'application ne modifie les balises ou la pochette d'un morceau que lorsque vous appuyez sur Enregistrer, et ne supprime un morceau qu'après votre confirmation.
+L'application ne modifie les balises ou la pochette d'un morceau que lorsque vous appuyez sur Enregistrer, et ne supprime un morceau qu'après votre confirmation. La synchronisation ajoute des titres dans le dossier Music/AudioForge ; elle n'en supprime ni n'en remplace aucun. Aux playlists et aux coups de cœur, elle ne fait qu'ajouter.
 
 # Contact
 

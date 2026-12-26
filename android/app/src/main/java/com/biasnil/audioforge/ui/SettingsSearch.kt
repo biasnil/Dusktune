@@ -99,6 +99,10 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("library.length", SettingsSection.Library, R.string.length_skip, aliases = listOf("short", "long", "ringtone", "sounds", "missing songs", "length", "seconds", "minutes")),
     SettingEntry("library.cleanup", SettingsSection.Library, R.string.cleanup_title, aliases = listOf("clean", "rename", "fix names", "tidy", "official video", "lyrics", "titles")),
     SettingEntry("library.covers", SettingsSection.Library, R.string.covers_find, aliases = listOf("covers", "artwork", "album art", "pictures")),
+    // Sync
+    SettingEntry("sync.page", SettingsSection.Sync, R.string.settings_sync, R.string.settings_sync_summary, listOf("sync", "pc", "computer", "windows", "wifi", "wi-fi", "transfer songs", "copy songs", "pair", "qr code", "missing songs", "remote control")),
+    SettingEntry("sync.lists", SettingsSection.Sync, R.string.sync_lists, aliases = listOf("sync", "playlists", "loved", "favorites", "favourites")),
+    SettingEntry("sync.control", SettingsSection.Sync, R.string.sync_allow_control, aliases = listOf("sync", "remote control", "pc", "computer")),
     // Download from link (GitHub version only)
     SettingEntry("downloads.smart_titles", SettingsSection.Downloads, R.string.downloads_smart_titles, R.string.downloads_smart_titles_summary, listOf("title", "artist", "rename", "clean", "download", "official video"), LinkDownloadFeature.AVAILABLE),
     SettingEntry("downloads.order", SettingsSection.Downloads, R.string.downloads_title_order, aliases = listOf("artist first", "title first", "swap"), available = LinkDownloadFeature.AVAILABLE),

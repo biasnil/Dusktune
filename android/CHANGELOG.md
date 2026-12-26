@@ -1,5 +1,27 @@
 # AudioForge for Android: changelog
 
+## 1.5.0 (not released)
+
+### New
+
+- **Sync with AudioForge on your PC (Settings → Sync).** Pair the two once
+  over your own Wi-Fi: scan a QR code (the phone scans the PC, or the PC
+  scans the phone) or type a code; each code works for 1 minute.
+  **Sync now** then compares both libraries and shows what is missing on
+  each side, with sizes, before anything is copied. Untick songs you don't
+  want, or choose "Don't ask again" for them. Songs that may be there
+  already under another name are listed under "To check". Nothing is
+  deleted or replaced.
+  - Playlists and loved songs can be synced too (a switch, on by default).
+  - Copying goes on when you leave the page, and picks up again after the
+    connection was lost.
+- **Play on: this phone, your PC, or both.** Once a PC is paired, Now
+  Playing has a button to choose where the music plays, and shows the PC's
+  player with its cover, position, buttons and volume. The PC can control
+  this phone too, unless you turn that off on the Sync page.
+- The camera is only used to scan the pairing code, and only asked for when
+  you tap Scan.
+
 ## 1.4.4
 
 ### New

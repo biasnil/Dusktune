@@ -104,6 +104,11 @@ class AppContainer(context: Context) {
     val charts: AppleChartRepository by lazy { AppleChartRepository(File(context.filesDir, "charts.json"), appScope) }
     /** Sync with the PC app (Settings -> Sync, Play on); made the first time it's needed. */
     val sync: com.biasnil.audioforge.sync.SyncFeature by lazy { TODO("joined after the parts are built") }
+    /** Whether a device is paired, without making [sync]. Reads the disk: not on the main thread. */
+    fun syncPaired(): Boolean = pairedDeviceFile.exists()
+    private val pairedDeviceFile by lazy { File(context.noBackupFilesDir, "sync/paired.json") }
+    /** The Sync page's plan and what is ticked in it. */
+    val syncPlanChoices by lazy { com.biasnil.audioforge.ui.SyncPlanChoices() }
     /** AutoEq headphone correction profiles (Equalizer -> Effects). */
     val headphoneProfiles = HeadphoneProfileRepository(context)
     val wallpapers = WallpaperRepository(context, store)
