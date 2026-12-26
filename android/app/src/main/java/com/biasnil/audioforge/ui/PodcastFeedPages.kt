@@ -79,7 +79,8 @@ import java.time.format.FormatStyle
 @Composable
 fun RemoteArtwork(url: String?, size: Dp, modifier: Modifier = Modifier, placeholder: ImageVector = AppIcons.Podcast) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState(url?.let { RemoteImages.cached(it, sizePx) }, url, sizePx) {
+    val retries by RemoteImages.retries.collectAsStateWithLifecycle()
+    val bitmap by produceState(url?.let { RemoteImages.cached(it, sizePx) }, url, sizePx, retries) {
         if (value == null && url != null) value = RemoteImages.load(url, sizePx)
     }
     Box(

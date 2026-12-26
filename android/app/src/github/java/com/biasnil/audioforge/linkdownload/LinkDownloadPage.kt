@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.linkdownload
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,12 +41,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,8 +80,6 @@ import com.biasnil.audioforge.ui.CenteredText
 import com.biasnil.audioforge.ui.DetailTopBar
 import com.biasnil.audioforge.ui.InfoButton
 import com.biasnil.audioforge.ui.LocalAppContainer
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 
 /**
  * Download from link: paste (or share from another app) a link to a video,
@@ -97,7 +96,6 @@ import kotlinx.coroutines.launch
 fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val job by LinkDownloads.job.collectAsStateWithLifecycle()
@@ -106,50 +104,28 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
 
     var link by rememberSaveable { mutableStateOf(sharedLink.orEmpty()) }
     var target by rememberSaveable { mutableStateOf(startTarget) }
-    var info by remember { mutableStateOf<LinkInfo?>(null) }
-    /** Picked entries, by [LinkEntry.key] (kept across rotation; checked against the list again). */
-    var picked by rememberSaveable(stateSaver = PickedSaver) { mutableStateOf(emptyList<String>()) }
-    val pickedSet = remember(picked) { picked.toHashSet() }
-    /** Artist and title the user edited, by entry key; these win over any suggestion. */
-    var edits by remember { mutableStateOf(emptyMap<String, SongTags>()) }
+    val lookup = rememberSaveable(saver = LookupSaver) { LinkDownloads.newLookup(sharedLink) }
+    val state by lookup.state.collectAsStateWithLifecycle()
     var reviewing by remember { mutableStateOf<LinkEntry?>(null) }
     var asOneBook by rememberSaveable { mutableStateOf(true) }
-    var looking by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
 
-    fun look() {
-        if (link.isBlank()) return
+    fun look(url: String = link) {
         keyboard?.hide()
-        looking = true
-        failed = false
-        scope.launch {
-            try {
-                val found = LinkDownloads.look(context, link)
-                val restored = picked.toHashSet()
-                val downloadable = found.entries.filterNot { it.unavailable }.map { it.key }
-                // After a rotation the same link keeps its picks; a new one starts with everything.
-                picked = if (info == null && restored.isNotEmpty() && downloadable.any { it in restored }) {
-                    downloadable.filter { it in restored }
-                } else {
-                    downloadable
-                }
-                if (info?.url != found.url) edits = emptyMap()
-                info = found
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed = true
-            }
-            looking = false
-        }
+        lookup.look(container.appScope, url) { LinkDownloads.look(context.applicationContext, it) }
     }
 
-    // Shared from another app, or back after the screen was rebuilt: look it up straight away.
-    LaunchedEffect(Unit) { if ((sharedLink != null || picked.isNotEmpty()) && info == null && link.isNotBlank()) look() }
+    // Shared from another app, or back after the app was closed: look it up straight away.
+    LaunchedEffect(lookup) {
+        val start = lookup.state.value
+        if (start.info == null && !start.looking && !start.failed) start.asked?.let { look(it) }
+    }
+    // Leaving the page stops its look-up; turning the phone doesn't.
+    val activity = LocalActivity.current
+    DisposableEffect(lookup) {
+        onDispose { if (activity?.isChangingConfigurations != true) lookup.stop() }
+    }
 
     fun suggestion(entry: LinkEntry): TitleSuggestion = TitleCleaner.suggest(entry.title, entry.uploader, rules)
-    fun finalTags(entry: LinkEntry): SongTags =
-        edits[entry.key] ?: suggestion(entry).let { SongTags(it.artist, it.title) }
 
     Scaffold(topBar = { DetailTopBar(stringResource(R.string.link_title), onBack) }) { innerPadding ->
         LazyColumn(Modifier.padding(innerPadding).fillMaxSize()) {
@@ -185,7 +161,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                         )
                         InfoButton(stringResource(if (target == LinkTarget.Songs) R.string.link_note_songs else R.string.link_note_audiobook))
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = { look() }, enabled = link.isNotBlank() && !looking) { Text(stringResource(R.string.link_look)) }
+                        Button(onClick = { look() }, enabled = link.isNotBlank() && !state.looking) { Text(stringResource(R.string.link_look)) }
                     }
                 }
             }
@@ -223,28 +199,37 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                 }
             }
 
-            val found = info
+            val found = state.info
             when {
                 // Only while the list is first fetched; a list already shown stays during a new look-up.
-                looking && found == null -> item(key = "looking") {
+                state.looking && found == null -> item(key = "looking") {
                     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         CircularProgressIndicator()
                         Spacer(Modifier.size(12.dp))
                         CenteredText(stringResource(R.string.link_getting_details))
                     }
                 }
-                failed -> item(key = "failed") { CenteredText(stringResource(R.string.link_look_failed), Modifier.fillMaxWidth().padding(32.dp)) }
+                state.failed && found?.entries.isNullOrEmpty() -> item(key = "failed") { CenteredText(stringResource(R.string.link_look_failed), Modifier.fillMaxWidth().padding(32.dp)) }
                 found != null && found.entries.isEmpty() -> item(key = "nothing") {
                     CenteredText(stringResource(R.string.link_nothing), Modifier.fillMaxWidth().padding(32.dp))
                 }
                 found != null -> {
                     val downloadable = found.entries.count { !it.unavailable }
-                    val pickedCount = found.entries.count { it.key in pickedSet && !it.unavailable }
+                    val pickedCount = found.entries.count { state.isPicked(it) }
                     val several = found.entries.size > 1
                     val smart = target == LinkTarget.Songs && rules.enabled
                     item(key = "summary") {
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            if (looking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                            if (state.looking) LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 8.dp))
+                            // The list from before stays, with its picks.
+                            if (state.failed) {
+                                Text(
+                                    stringResource(R.string.link_look_failed),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(bottom = 8.dp),
+                                )
+                            }
                             found.playlistTitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
                             if (several) {
                                 Text(
@@ -265,8 +250,9 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Button(
                                     onClick = {
-                                        val entries = found.entries.filter { it.key in pickedSet && !it.unavailable }
-                                        val tags = if (smart) entries.associate { it.key to finalTags(it) } else emptyMap()
+                                        val entries = found.entries.filter { state.isPicked(it) }
+                                        val edits = state.edits
+                                        val tags = { entry: LinkEntry -> if (smart) songTags(entry, edits[entry.key], rules) else null }
                                         LinkDownloads.start(context, container.appScope, container.library, found, entries, target, asOneBook, tags)
                                     },
                                     enabled = pickedCount > 0 && !LinkDownloads.isRunning && job?.finished != false,
@@ -278,11 +264,11 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                                 if (several) {
                                     val selectAllDescription = pluralStringResource(R.plurals.link_select_all_description, downloadable, downloadable)
                                     TextButton(
-                                        onClick = { picked = found.entries.filterNot { it.unavailable }.map { it.key } },
+                                        onClick = { lookup.pickAll() },
                                         enabled = pickedCount < downloadable,
                                         modifier = Modifier.semantics { contentDescription = selectAllDescription },
                                     ) { Text(stringResource(R.string.select_all)) }
-                                    TextButton(onClick = { picked = emptyList() }, enabled = pickedCount > 0) {
+                                    TextButton(onClick = { lookup.pickNone() }, enabled = pickedCount > 0) {
                                         Text(stringResource(R.string.link_clear))
                                     }
                                 }
@@ -295,12 +281,10 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                             entry = entry,
                             number = entry.playlistIndex ?: (index + 1),
                             showCheckbox = several,
-                            checked = entry.key in pickedSet && !entry.unavailable,
-                            onCheckedChange = { on ->
-                                picked = if (on) picked + entry.key else picked.filterNot { it == entry.key }
-                            },
+                            checked = state.isPicked(entry),
+                            onCheckedChange = { on -> lookup.pick(entry, on) },
                             suggestion = suggestion,
-                            edited = edits[entry.key],
+                            edited = state.edits[entry.key],
                             onReview = { reviewing = entry },
                         )
                     }
@@ -308,7 +292,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
             }
             item(key = "rights") {
                 Text(
-                    stringResource(R.string.link_rights, remember(info) { YtDlp.version(context) }.orEmpty()),
+                    stringResource(R.string.link_rights, remember(state.info) { YtDlp.version(context) }.orEmpty()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -321,14 +305,14 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
         TitleReviewDialog(
             entry = entry,
             suggestion = suggestion(entry),
-            current = finalTags(entry),
-            edited = entry.key in edits,
+            current = songTags(entry, state.edits[entry.key], rules) ?: SongTags(null, entry.title),
+            edited = entry.key in state.edits,
             onSave = { tags ->
-                edits = edits + (entry.key to tags)
+                lookup.edit(entry, tags)
                 reviewing = null
             },
             onResetToSuggestion = {
-                edits = edits - entry.key
+                lookup.edit(entry, null)
                 reviewing = null
             },
             onDismiss = { reviewing = null },
@@ -421,7 +405,8 @@ private fun LinkEntryRow(
 private fun LinkThumbnail(url: String?) {
     val widthPx = with(LocalDensity.current) { 64.dp.roundToPx() }
     // Loads when the row comes on screen; leaving the screen cancels it (produceState's coroutine).
-    val bitmap by produceState(url?.let { RemoteImages.cached(it, widthPx) }, url) {
+    val retries by RemoteImages.retries.collectAsStateWithLifecycle()
+    val bitmap by produceState(url?.let { RemoteImages.cached(it, widthPx) }, url, retries) {
         if (value == null && url != null) value = RemoteImages.load(url, widthPx)
     }
     Box(
@@ -451,7 +436,7 @@ private fun TitleReviewDialog(
     onResetToSuggestion: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var artist by remember(entry.key) { mutableStateOf(current.artist) }
+    var artist by remember(entry.key) { mutableStateOf(current.artist.orEmpty()) }
     var title by remember(entry.key) { mutableStateOf(current.title) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -506,7 +491,8 @@ private fun TitleReviewDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(SongTags(artist.trim(), title.trim())) },
+                // Left blank when it wasn't known: still not known, rather than cleared.
+                onClick = { onSave(SongTags(artist.trim().ifEmpty { if (current.artist == null) null else "" }, title.trim())) },
                 enabled = title.isNotBlank(),
             ) { Text(stringResource(R.string.save)) }
         },
@@ -514,10 +500,7 @@ private fun TitleReviewDialog(
     )
 }
 
-/** Picks survive rotation; a huge playlist's aren't saved (too big for saved state) and come back as "all". */
-private val PickedSaver = Saver<List<String>, ArrayList<String>>(
-    save = { if (it.size <= MAX_SAVED_PICKS) ArrayList(it) else null },
-    restore = { it },
+private val LookupSaver = Saver<LinkLookup, String>(
+    save = { it.encode() },
+    restore = { LinkDownloads.restoreLookup(it) },
 )
-
-private const val MAX_SAVED_PICKS = 1500

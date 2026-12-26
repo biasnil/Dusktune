@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,7 +128,9 @@ fun AudioForgeApp(container: AppContainer) {
 
                 stack.lastOrNull()?.let { page ->
                     Surface(Modifier.fillMaxSize()) {
-                        PageContent(page, onOpenPage = openPage, onBack = closePage)
+                        // Each page its own state, also when it opens over one of the same kind (a second
+                        // shared link). By encode(): an enum's hash changes when the app restarts.
+                        key(page.encode()) { PageContent(page, onOpenPage = openPage, onBack = closePage) }
                     }
                 }
 

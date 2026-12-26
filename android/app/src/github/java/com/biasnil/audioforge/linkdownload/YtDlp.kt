@@ -25,8 +25,15 @@ data class LinkEntry(
     val unavailable: Boolean = false,
 )
 
-/** The artist and title a song is saved with, after smart title detection and any edits. */
-data class SongTags(val artist: String, val title: String)
+/** Listed in place of a title when the site's listing has none. */
+const val UNKNOWN_TITLE = "?"
+
+/**
+ * The artist and title a song is saved with, after smart title detection
+ * and any edits. [artist] is null when it isn't known (the listing had
+ * none): the file keeps its own. Blank means the user cleared it.
+ */
+data class SongTags(val artist: String?, val title: String)
 
 /** What's behind a link: one entry, or a playlist of several. */
 data class LinkInfo(val url: String, val playlistTitle: String?, val entries: List<LinkEntry>)
@@ -39,7 +46,6 @@ data class LinkInfo(val url: String, val playlistTitle: String?, val entries: Li
  */
 object YtDlp {
     private const val DOWNLOAD_ID = "download"
-    private const val LIST_ID = "list"
 
     @Volatile private var ready = false
     @Volatile private var updateChecked = false
@@ -53,7 +59,11 @@ object YtDlp {
         ready = true
     }
 
-    /** Lists what's behind [url] without downloading anything (fast, even for big playlists). */
+    /**
+     * Lists what's behind [url] without downloading anything (fast, even for
+     * big playlists). Interrupting the thread stops it. It has no process id:
+     * a second one with the same id would fail while the first is still ending.
+     */
     fun list(url: String): LinkInfo {
         val request = YoutubeDLRequest(url).apply {
             addOption("--flat-playlist")
@@ -65,7 +75,7 @@ object YtDlp {
                     "\t%(thumbnails.0.url,thumbnail|)s\t%(duration|)s\t%(title|)s",
             )
         }
-        val out = YoutubeDL.getInstance().execute(request, LIST_ID, null).out
+        val out = YoutubeDL.getInstance().execute(request, null, null).out
         var playlistTitle: String? = null
         val seen = HashMap<String, Int>()
         val entries = out.lines().filter { it.isNotBlank() }.map { line ->
@@ -74,7 +84,7 @@ object YtDlp {
             part(1)?.let { playlistTitle = it }
             val link = part(0).orEmpty()
             val entryUrl = if (link.startsWith("http")) link else url
-            val title = part(7) ?: "?"
+            val title = part(7) ?: UNKNOWN_TITLE
             // The video's id (or link), plus how many times it came before: duplicates stay apart.
             val base = part(4) ?: entryUrl
             val occurrence = seen.merge(base, 1, Int::plus)!!
@@ -100,7 +110,7 @@ object YtDlp {
      * chapters; when [book] is a playlist's title, every part is filed under
      * it (album) with its number in the playlist (track), so the parts make
      * one book. With [tags] (smart title detection, reviewed on the page),
-     * a song is saved with exactly that artist and title instead.
+     * a song is saved with that artist and title instead.
      */
     fun download(
         info: LinkInfo,
@@ -143,7 +153,7 @@ object YtDlp {
                     addOption("--parse-metadata", "title:%(album)s")
                 }
             } else if (tags == null) {
-                // Smart title detection off: the cleanup this always did.
+                // Smart title detection off, or nothing to detect from: the cleanup this always did.
                 addCommands(listOf("--replace-in-metadata", "title", EXTRAS, ""))
                 // "Artist - Title" (most music uploads) -> artist and title.
                 addOption("--parse-metadata", "title:(?P<artist>.+?) - (?P<title>.+)")
@@ -160,18 +170,16 @@ object YtDlp {
     /** The reviewed artist and title, written into the file (what the page showed is what's saved). */
     private fun writeTags(file: File, tags: SongTags) {
         val current = TagFileEditor.read(file).values
-        val edited = LinkedHashMap(current)
-        if (tags.title.isNotBlank()) edited["TITLE"] = tags.title
-        edited["ARTIST"] = tags.artist
-        TagFileEditor.write(file, current, edited)
+        TagFileEditor.write(file, current, withSongTags(current, tags))
     }
 
+    /** Stops the download (a look-up running at the same time carries on). */
     fun cancel() {
-        YoutubeDL.getInstance().destroyProcessById(LIST_ID)
         YoutubeDL.getInstance().destroyProcessById(DOWNLOAD_ID)
     }
 
     /** YouTube changes often and old yt-dlp versions stop working, so a newer one is fetched once per launch. */
+    @Synchronized
     fun updateOnce(context: Context) {
         if (updateChecked) return
         updateChecked = true

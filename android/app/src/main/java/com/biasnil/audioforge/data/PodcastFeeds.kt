@@ -61,6 +61,18 @@ data class PodcastSubscription(
     val lastCheckedMs: Long = 0,
 )
 
+/**
+ * Whether a show in Apple's chart is subscribed to. By its feed once that's
+ * known; until then by name and author (different shows share a name), or by
+ * name alone when the author isn't known.
+ */
+fun isSubscribed(entry: ChartEntry, feedUrl: String?, subscriptions: List<PodcastSubscription>): Boolean =
+    if (feedUrl != null) subscriptions.any { it.feedUrl == feedUrl }
+    else subscriptions.any {
+        it.title.trim().equals(entry.title.trim(), ignoreCase = true) &&
+            (it.author.isBlank() || entry.artist.isBlank() || it.author.trim().equals(entry.artist.trim(), ignoreCase = true))
+    }
+
 /** How many episodes of a show are kept (the newest). */
 const val MAX_SAVED_EPISODES = 300
 

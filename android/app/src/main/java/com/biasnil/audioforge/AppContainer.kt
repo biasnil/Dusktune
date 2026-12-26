@@ -22,6 +22,7 @@ import com.biasnil.audioforge.data.HeadphoneProfileRepository
 import com.biasnil.audioforge.data.MetadataRepository
 import com.biasnil.audioforge.data.RadioRepository
 import com.biasnil.audioforge.data.RadioStation
+import com.biasnil.audioforge.data.RemoteImages
 import com.biasnil.audioforge.data.SongDataStore
 import com.biasnil.audioforge.data.UpdateChecker
 import com.biasnil.audioforge.data.WallpaperRepository
@@ -117,6 +118,7 @@ class AppContainer(context: Context) {
     }
 
     init {
+        RemoteImages.watchConnection(context)
         // Pending settings are saved as soon as the app leaves the screen, in case it's closed.
         appScope.launch { appVisible.collect { visible -> if (!visible) store.flush() } }
         // Remember which file of a book was playing, for the book's progress and for Play.

@@ -12,6 +12,8 @@
         android:maxSdkVersion="32" />
     <!-- Lyrics lookups (LRCLIB, Musixmatch), podcasts, internet radio. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To load pictures that failed offline once there's a connection again. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Background playback: a media-playback foreground service, and
          keeping the CPU awake while playing with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

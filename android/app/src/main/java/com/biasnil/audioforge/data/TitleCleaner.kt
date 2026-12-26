@@ -20,6 +20,9 @@ data class TitleRules(
     /** Every phrase that's removed when it's the whole text inside brackets. */
     val phrases: List<String> get() = DEFAULT_TITLE_PHRASES.filter { it !in disabled } + custom
 
+    /** [phrases] as they're compared; worked out once, not for every title. */
+    val phraseKeys: Set<String> by lazy { phrases.map(TitleCleaner::phraseKey).filter { it.isNotEmpty() }.toSet() }
+
     companion object {
         /** Saved with the rules; raise it when the built-in phrases' meaning changes. */
         const val VERSION = 1
@@ -77,6 +80,9 @@ object TitleCleaner {
 
     private val SEPARATOR = Regex("""\s+[-–—]\s+""")
     private val SPACES = Regex("""\s+""")
+    private val PHRASE_GAPS = Regex("""[\s_.\-]+""")
+    private val CHANNEL_WORDS = Regex("""(official|vevo|music|channel)""")
+    private val ACCENTS = Regex("""\p{Mn}+""")
     private val OPEN = "([{（【「『"
     private val CLOSE = ")]}）】」』"
 
@@ -92,7 +98,7 @@ object TitleCleaner {
         val segments = bracketSegments(text)
             ?: // Unmatched brackets: only the spacing is tidied.
             return split(text, uploaderClean, rules.order, original, emptyList(), malformed = true)
-        val wanted = rules.phrases.map(::phraseKey).filter { it.isNotEmpty() }.toSet()
+        val wanted = rules.phraseKeys
         val removed = ArrayList<String>()
         val kept = StringBuilder()
         for (segment in segments) {
@@ -202,12 +208,12 @@ object TitleCleaner {
 
     /** Case, accents, spacing and punctuation don't matter when comparing phrases. */
     fun phraseKey(phrase: String): String =
-        stripAccents(phrase).lowercase().replace(Regex("""[\s_.\-]+"""), " ").trim()
+        stripAccents(phrase).lowercase().replace(PHRASE_GAPS, " ").trim()
 
     private fun nameKey(name: String): String =
         stripAccents(name).lowercase()
             .removeSuffix(" - topic")
-            .replace(Regex("""(official|vevo|music|channel)"""), "")
+            .replace(CHANNEL_WORDS, "")
             .filter { it.isLetterOrDigit() }
 
     /** Equal, or one starts with the other and they're nearly as long ("Juice WRLD" / "JuiceWRLD999"). */
@@ -219,5 +225,5 @@ object TitleCleaner {
     }
 
     private fun stripAccents(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("""\p{Mn}+"""), "")
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(ACCENTS, "")
 }

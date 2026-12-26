@@ -1,6 +1,7 @@
 package com.biasnil.audioforge.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -143,5 +144,17 @@ class PodcastFeedsTest {
             ),
         )
         assertEquals(subs, subscriptionsFromJson(subscriptionsToJson(subs)))
+    }
+
+    @Test
+    fun aShowWithTheSameNameIsNotSubscribed() {
+        val entry = ChartEntry("1", "Daily News", "Station A", null, null)
+        fun subscribed(author: String) = listOf(PodcastSubscription("https://a/feed", "daily news", author, null))
+        assertTrue(isSubscribed(entry, null, subscribed("station a")))
+        assertTrue(isSubscribed(entry, null, subscribed("")))
+        assertFalse(isSubscribed(entry, null, subscribed("Station B")))
+        // Once the feed is known, only that counts.
+        assertFalse(isSubscribed(entry, "https://b/feed", subscribed("Station A")))
+        assertTrue(isSubscribed(entry, "https://a/feed", subscribed("Station B")))
     }
 }

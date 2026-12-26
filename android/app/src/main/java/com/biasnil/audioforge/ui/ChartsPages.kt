@@ -64,15 +64,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.CHART_COUNTRIES
 import com.biasnil.audioforge.data.CachedChart
 import com.biasnil.audioforge.data.ChartEntry
 import com.biasnil.audioforge.data.ChartKind
 import com.biasnil.audioforge.data.ChartLoad
+import com.biasnil.audioforge.data.RemoteImages
 import com.biasnil.audioforge.data.defaultChartCountry
+import com.biasnil.audioforge.data.isSubscribed
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.net.URLEncoder
 import java.time.Instant
@@ -113,6 +119,8 @@ fun ChartsTab() {
     var lastGoodCountry by rememberSaveable { mutableStateOf(settings.chartCountry) }
     var status by remember(key) { mutableStateOf<ChartLoad?>(null) }
     var retry by remember { mutableIntStateOf(0) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     var picking by remember { mutableStateOf(false) }
     var actionsFor by remember { mutableStateOf<ChartEntry?>(null) }
     val unsupportedMessage = stringResource(R.string.chart_unsupported_country)
@@ -121,17 +129,21 @@ fun ChartsTab() {
     LaunchedEffect(follows.keys, settings.chartNotifications) {
         if (follows.isNotEmpty() || settings.chartNotifications) ChartCheckWorker.sync(context.applicationContext, container)
     }
-    LaunchedEffect(key, retry) {
-        val result = repo.open(kind, country)
-        repo.markViewed(kind, country)
-        status = result
-        when (result) {
-            ChartLoad.Unsupported -> if (repo.chart(kind, country) == null && settings.chartCountry != lastGoodCountry) {
-                trackActions.showMessage(unsupportedMessage)
-                store.update { it.copy(chartCountry = lastGoodCountry) }
+    // Each time the app comes back too: the page may have been left open since yesterday.
+    LaunchedEffect(key, retry, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            today = LocalDate.now()
+            val result = repo.open(kind, country)
+            repo.markViewed(kind, country)
+            status = result
+            when (result) {
+                ChartLoad.Unsupported -> if (repo.chart(kind, country) == null && settings.chartCountry != lastGoodCountry) {
+                    trackActions.showMessage(unsupportedMessage)
+                    store.update { it.copy(chartCountry = lastGoodCountry) }
+                }
+                ChartLoad.Fresh, ChartLoad.Updated -> lastGoodCountry = settings.chartCountry
+                ChartLoad.Failed -> Unit
             }
-            ChartLoad.Fresh, ChartLoad.Updated -> lastGoodCountry = settings.chartCountry
-            ChartLoad.Failed -> Unit
         }
     }
 
@@ -164,12 +176,16 @@ fun ChartsTab() {
         }
         chartBody(
             chart = chart,
+            today = today,
             loading = key in loadingKeys,
             failed = status == ChartLoad.Failed,
             unsupported = status == ChartLoad.Unsupported,
             newIds = follow?.newIds.orEmpty(),
             placeholder = if (kind == ChartKind.Albums) AppIcons.Album else AppIcons.MusicNote,
-            onRetry = { retry++ },
+            onRetry = {
+                RemoteImages.retryFailed()
+                retry++
+            },
             onClick = { actionsFor = it },
         )
         item(key = "source") { ChartSourceNote() }
@@ -306,6 +322,8 @@ fun PodcastChartPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     var lastGoodCountry by rememberSaveable { mutableStateOf(settings.podcastChartCountry) }
     var status by remember(key) { mutableStateOf<ChartLoad?>(null) }
     var retry by remember { mutableIntStateOf(0) }
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     var picking by remember { mutableStateOf(false) }
     /** Apple ids being opened or subscribed to (their feed is looked up first). */
     var busy by remember { mutableStateOf(emptySet<String>()) }
@@ -313,23 +331,27 @@ fun PodcastChartPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     var feeds by remember { mutableStateOf(emptyMap<String, String>()) }
     val unsupportedMessage = stringResource(R.string.chart_unsupported_country)
 
-    LaunchedEffect(key, retry) {
-        val result = repo.open(ChartKind.Podcasts, country)
-        status = result
-        when (result) {
-            ChartLoad.Unsupported -> if (repo.chart(ChartKind.Podcasts, country) == null && settings.podcastChartCountry != lastGoodCountry) {
-                trackActions.showMessage(unsupportedMessage)
-                store.update { it.copy(podcastChartCountry = lastGoodCountry) }
+    // Each time the app comes back too: the page may have been left open since yesterday.
+    LaunchedEffect(key, retry, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            today = LocalDate.now()
+            val result = repo.open(ChartKind.Podcasts, country)
+            status = result
+            when (result) {
+                ChartLoad.Unsupported -> if (repo.chart(ChartKind.Podcasts, country) == null && settings.podcastChartCountry != lastGoodCountry) {
+                    trackActions.showMessage(unsupportedMessage)
+                    store.update { it.copy(podcastChartCountry = lastGoodCountry) }
+                }
+                ChartLoad.Fresh, ChartLoad.Updated -> lastGoodCountry = settings.podcastChartCountry
+                ChartLoad.Failed -> Unit
             }
-            ChartLoad.Fresh, ChartLoad.Updated -> lastGoodCountry = settings.podcastChartCountry
-            ChartLoad.Failed -> Unit
         }
     }
 
-    fun withFeed(entry: ChartEntry, then: suspend (String) -> Unit) {
+    fun withFeed(entry: ChartEntry, runIn: CoroutineScope, then: suspend (String) -> Unit) {
         if (entry.id in busy) return
         busy = busy + entry.id
-        scope.launch {
+        runIn.launch {
             try {
                 val feed = repo.podcastFeedUrl(entry.id)
                 if (feed == null) {
@@ -357,16 +379,19 @@ fun PodcastChartPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
             }
             chartBody(
                 chart = chart,
+                today = today,
                 loading = key in loadingKeys,
                 failed = status == ChartLoad.Failed,
             unsupported = status == ChartLoad.Unsupported,
                 newIds = emptySet(),
                 placeholder = AppIcons.Podcast,
-                onRetry = { retry++ },
-                onClick = { entry -> withFeed(entry) { feed -> onOpenPage(Page.PodcastFeed(feed, entry.artworkUrl)) } },
+                onRetry = {
+                    RemoteImages.retryFailed()
+                    retry++
+                },
+                onClick = { entry -> withFeed(entry, scope) { feed -> onOpenPage(Page.PodcastFeed(feed, entry.artworkUrl)) } },
                 trailing = { entry ->
-                    val feed = feeds[entry.id]
-                    val subscribed = subscriptions.any { it.feedUrl == feed || it.title.equals(entry.title, ignoreCase = true) }
+                    val subscribed = isSubscribed(entry, feeds[entry.id], subscriptions)
                     when {
                         entry.id in busy -> CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
                         subscribed -> Text(
@@ -379,7 +404,8 @@ fun PodcastChartPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                             val description = stringResource(R.string.chart_subscribe_to, entry.title)
                             FilledTonalButton(
                                 onClick = {
-                                    withFeed(entry) { feedUrl ->
+                                    // Not stopped by leaving the page: the feed can take a while.
+                                    withFeed(entry, container.appScope) { feedUrl ->
                                         val fetched = podcasts.fetchFeed(feedUrl)
                                         podcasts.subscribe(feedUrl, fetched, entry.artworkUrl)
                                         trackActions.showMessage(context.getString(R.string.chart_subscribed_to, entry.title))
@@ -424,6 +450,7 @@ private fun CountryRow(title: String, country: String, onChange: () -> Unit) {
 /** The ranked list, or loading / offline: cached entries always stay visible while a refresh runs. */
 private fun LazyListScope.chartBody(
     chart: CachedChart?,
+    today: LocalDate,
     loading: Boolean,
     failed: Boolean,
     unsupported: Boolean = false,
@@ -452,7 +479,7 @@ private fun LazyListScope.chartBody(
     item(key = "updated") {
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text(
-                updatedText(chart.fetchedMs) + if (failed) " · " + stringResource(R.string.chart_refresh_failed) else "",
+                updatedText(chart.fetchedMs, today) + if (failed) " · " + stringResource(R.string.chart_refresh_failed) else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -530,10 +557,8 @@ private fun ChartRow(
 
 /** Updated today / Updated yesterday / Updated 26 Oct 2026. */
 @Composable
-private fun updatedText(fetchedMs: Long): String {
-    val zone = ZoneId.systemDefault()
-    val day = Instant.ofEpochMilli(fetchedMs).atZone(zone).toLocalDate()
-    val today = LocalDate.now(zone)
+private fun updatedText(fetchedMs: Long, today: LocalDate): String {
+    val day = Instant.ofEpochMilli(fetchedMs).atZone(ZoneId.systemDefault()).toLocalDate()
     return when (day) {
         today -> stringResource(R.string.chart_updated_today)
         today.minusDays(1) -> stringResource(R.string.chart_updated_yesterday)

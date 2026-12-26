@@ -1,6 +1,7 @@
 package com.biasnil.audioforge.data
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -36,6 +37,10 @@ const val MAX_SONG_MS = 15 * 60_000L
 /** Whether [track] is too short or too long to be taken into the library by itself (unknown length: kept). */
 fun isOutsideLengthLimits(track: Track): Boolean =
     track.durationMs in 1 until MIN_SONG_MS || track.durationMs > MAX_SONG_MS
+
+/** [uri] of a file just saved to the phone's library, in the form the library scan uses (MediaStoreSource), so it matches. */
+fun scanUri(uri: Uri): String =
+    ContentUris.withAppendedId(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), ContentUris.parseId(uri)).toString()
 
 /** The permission that lets the app read the phone's music library on this Android version. */
 val audioPermission: String =
@@ -450,11 +455,7 @@ class LibraryRepository(
                         } ?: throw java.io.IOException("Couldn't read $source")
                         resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
                         copied++
-                        // In the form the library scan uses (MediaStoreSource), so it matches.
-                        imported += android.content.ContentUris.withAppendedId(
-                            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL),
-                            android.content.ContentUris.parseId(target),
-                        ).toString()
+                        imported += scanUri(target)
                     } catch (e: Exception) {
                         resolver.delete(target, null, null) // don't leave a half-written file
                         throw e
