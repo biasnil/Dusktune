@@ -4,13 +4,15 @@ AudioForge is a music player that works on your phone. It has no accounts, no ad
 
 # What the app reads
 
-The music library on your phone, if you allow it, and the folders you add yourself.
+The music library on your phone, if you allow it, and the folders you add yourself. The camera, only while you scan a pairing code for Sync; no pictures are kept.
 
 # What stays on your phone
 
 Your settings, playlists, play counts and loved songs, the lyrics cache, your podcast subscriptions, your listening history (for Listening stats), Key/BPM analysis and genre detection results, and your Musixmatch API key, which is encrypted with the Android Keystore. Also your audiobook bookmarks and progress, and album covers found online.
 
 Uninstalling the app or clearing its storage deletes all of this. If Android backup is turned on for your phone, Android may include the app's settings and playlists in your phone's backup to your Google account, as it does for most apps. The Musixmatch key can't be restored from a backup and has to be entered again.
+
+If you pair a PC for Sync: its name and address on your network, the key that recognises it, and the songs you chose not to be asked about again. These are not part of a backup. Forget on the Sync page removes the pairing.
 
 # What leaves your phone, and only when needed
 
@@ -40,11 +42,13 @@ Radio stations: when you play a station, its stream comes from the station's own
 
 These services see your phone's IP address, as any website you visit does. Their own privacy policies apply.
 
+Sync with your PC (only after you pair the two): the names, artists, albums, lengths and sizes of your songs, whether you love them, your playlists, the songs you copy, and what is playing with its cover go directly to AudioForge on your PC over your own local network, encrypted, and the same comes back from it. None of it goes over the internet, and no server is involved. While the phone looks for your PC or shows a code, other devices on the same network can see that AudioForge is asking, and the name of your phone.
+
 Genre detection runs entirely on your phone. Nothing is uploaded.
 
 # Your files
 
-The app changes a song's tags or cover only when you tap Save, and deletes a song only after you confirm.
+The app changes a song's tags or cover only when you tap Save, and deletes a song only after you confirm. Sync adds songs to the Music/AudioForge folder; it never deletes or replaces any. Playlists and loved songs are only added to.
 
 # Contact
 

@@ -849,4 +849,171 @@
     <string name="sync_service_waiting">Menunggu sambungan…</string>
     <string name="sync_service_lists">Senarai main dan lagu disukai…</string>
     <string name="sync_service_stop">Berhenti</string>
+
+    <!-- Sync with the PC app -->
+    <string name="settings_sync">Segerak</string>
+    <string name="settings_sync_summary">Salin lagu ke dan dari PC anda, dan mainkan pada mana-mana satu</string>
+    <string name="sync_other_device">peranti lain itu</string>
+    <string name="sync_intro">Segerak menyalin lagu yang tiada pada telefon ini atau PC anda, dua hala, melalui Wi-Fi anda sendiri. Tiada apa-apa dipadam atau diganti.</string>
+    <string name="sync_intro_first">Mula-mula, pasangkan telefon ini dengan PC anda</string>
+    <string name="sync_intro_steps">Ini dibuat sekali sahaja. Buka AudioForge pada PC anda, pergi ke Tetapan, kemudian Segerak. Kemudian pilih satu:</string>
+    <string name="sync_replaces">Hanya satu peranti boleh dipasangkan pada satu masa. Peranti baharu akan menggantikan %s.</string>
+    <string name="sync_show_code">Tunjukkan kod</string>
+    <string name="sync_scan">Imbas kod pada PC anda</string>
+    <string name="sync_type">Taip kod</string>
+    <string name="sync_code_note">Pada PC anda, imbas kod ini atau taipkannya.</string>
+    <string name="sync_code_or_type">Kod untuk ditaip</string>
+    <string name="sync_code_qr">Kod QR untuk berpasangan dengan PC anda</string>
+    <string name="sync_code_new">Membuat kod baharu…</string>
+    <plurals name="sync_code_seconds">
+        <item quantity="other">%d saat lagi</item>
+    </plurals>
+    <string name="sync_scan_hint">Halakan kamera ke kod QR pada PC anda.</string>
+    <string name="sync_camera_why">AudioForge menggunakan kamera hanya untuk membaca kod pada PC anda. Tiada gambar disimpan.</string>
+    <string name="sync_camera_allow">Benarkan kamera</string>
+    <string name="sync_camera_blocked">AudioForge tidak dibenarkan menggunakan kamera. Benarkannya dalam tetapan aplikasi, di bawah Kebenaran, atau taip kod itu.</string>
+    <string name="sync_camera_settings">Buka tetapan aplikasi</string>
+    <string name="sync_camera_failed">Kamera tidak dapat digunakan sekarang. Aplikasi lain mungkin sedang menggunakannya. Anda boleh taip kod itu.</string>
+    <string name="sync_type_note">PC anda menunjukkan kod 8 huruf dan nombor di sebelah kod QR.</string>
+    <string name="sync_type_label">Kod</string>
+    <string name="sync_type_bad">Kod ini tidak lengkap. Ia ada 8 huruf dan nombor, seperti K7QF-2M9X.</string>
+    <string name="sync_connect">Sambung</string>
+    <string name="sync_connecting">Menyambung…</string>
+    <string name="sync_connected">Disambungkan</string>
+    <string name="sync_not_connected">Tidak disambungkan</string>
+    <string name="sync_paired_now">Dipasangkan dan disambungkan</string>
+    <string name="sync_choose">Yang mana satu PC anda?</string>
+    <string name="sync_choose_note">Lebih daripada satu peranti sedang menunjukkan kod.</string>
+    <string name="sync_try_again">Cuba lagi</string>
+    <string name="sync_pair_again">Pasangkan semula</string>
+    <string name="sync_wifi_settings">Tetapan Wi-Fi</string>
+    <string name="sync_problem_wifi">Tiada Wi-Fi</string>
+    <string name="sync_problem_wifi_text">Sambungkan telefon ini ke Wi-Fi yang sama dengan PC anda, kemudian cuba lagi.</string>
+    <string name="sync_problem_not_found">PC anda tidak dijumpai</string>
+    <string name="sync_problem_not_found_text">Buka AudioForge pada PC anda dan semak perkara ini:</string>
+    <string name="sync_check_open">PC tidak dalam mod tidur, dan Segerak dihidupkan dalam AudioForge padanya.</string>
+    <string name="sync_check_code">Halaman Segerak pada PC anda menunjukkan kod.</string>
+    <string name="sync_check_wifi">Kedua-duanya menggunakan Wi-Fi atau penghala yang sama, dan bukan rangkaian tetamu.</string>
+    <string name="sync_check_vpn">VPN dimatikan pada kedua-duanya.</string>
+    <string name="sync_check_firewall">Windows Firewall membenarkan AudioForge pada rangkaian yang anda guna sekarang (Windows mungkin menamakannya awam).</string>
+    <string name="sync_check_router">Penghala tidak mengasingkan peranti. Tetapan ini sering dinamakan client isolation atau AP isolation.</string>
+    <string name="sync_problem_wrong_code">Kod itu tidak betul</string>
+    <string name="sync_problem_wrong_code_text">Lihat kod pada PC anda dan taip semula. Kod itu mungkin sudah berubah.</string>
+    <string name="sync_problem_expired">Kod itu sudah tamat tempoh</string>
+    <string name="sync_problem_expired_text">Kod sah selama 1 minit. Gunakan yang baharu.</string>
+    <string name="sync_problem_other_code">Ini bukan kod AudioForge</string>
+    <string name="sync_problem_other_code_text">Imbas kod QR pada halaman Segerak AudioForge di PC anda.</string>
+    <string name="sync_problem_update_here">AudioForge pada telefon ini terlalu lama</string>
+    <string name="sync_problem_update_here_text">Kemas kini AudioForge pada telefon ini, kemudian cuba lagi.</string>
+    <string name="sync_problem_update_there">AudioForge pada PC anda terlalu lama</string>
+    <string name="sync_problem_update_there_text">Kemas kini AudioForge pada PC anda, kemudian cuba lagi.</string>
+    <string name="sync_problem_not_paired">Tidak lagi dipasangkan</string>
+    <string name="sync_problem_not_paired_text">PC anda sudah melupakan telefon ini. Pasangkan semula untuk meneruskan. Lagu yang sudah disalin kekal.</string>
+    <string name="sync_problem_lost">Sambungan terputus</string>
+    <string name="sync_problem_lost_text">Biarkan AudioForge terbuka pada kedua-dua peranti dan kekal dalam liputan Wi-Fi, kemudian cuba lagi.</string>
+    <string name="sync_now">Segerak sekarang</string>
+    <string name="sync_now_note">Anda akan lihat dahulu apa yang tiada. Tiada apa-apa disalin sebelum anda bersetuju.</string>
+    <string name="sync_lists">Segerakkan juga senarai main dan lagu disukai</string>
+    <string name="sync_lists_info">Senarai main dengan nama yang sama digabungkan, dan lagu yang disukai pada satu peranti turut disukai pada yang lain. Tiada lagu dikeluarkan daripada senarai main.</string>
+    <string name="sync_allow_control">Benarkan kawalan daripada peranti lain</string>
+    <string name="sync_allow_control_info">%s boleh memainkan, menjeda dan memilih lagu pada telefon ini, serta menetapkan kelantangannya hingga 100%%.</string>
+    <string name="sync_tidy_first">Lagu dibandingkan mengikut nama, jadi nama yang kemas membantu. Anda boleh buat ini dahulu:</string>
+    <string name="sync_pair_other">Pasangkan peranti lain</string>
+    <string name="sync_forget">Lupakan %s</string>
+    <string name="sync_forget_title">Lupakan %s?</string>
+    <string name="sync_forget_text">Kedua-dua peranti tidak lagi dipasangkan. Lagu yang sudah disalin kekal pada kedua-duanya. Untuk segerak lagi, pasangkan semula.</string>
+    <string name="sync_forget_action">Lupakan</string>
+    <string name="sync_continue">Teruskan</string>
+    <string name="sync_reading">Membandingkan lagu pada kedua-dua peranti…</string>
+    <string name="sync_plan_title">Inilah yang tiada</string>
+    <string name="sync_plan_nothing">Tiada lagu yang kurang pada mana-mana peranti</string>
+    <string name="sync_plan_lists">Senarai main dan lagu disukai disegerakkan selepas lagu.</string>
+    <plurals name="sync_to_here">
+        <item quantity="other">%1$d lagu ke telefon ini (%2$s)</item>
+    </plurals>
+    <plurals name="sync_to_there">
+        <item quantity="other">%1$d lagu ke %3$s (%2$s)</item>
+    </plurals>
+    <plurals name="sync_to_check">
+        <item quantity="other">%d lagu untuk disemak</item>
+    </plurals>
+    <string name="sync_check_note">Lagu ini mungkin sudah ada pada peranti lain, dengan nama atau tempoh yang sedikit berbeza. Ia hanya disalin jika anda menandakannya.</string>
+    <string name="sync_choose_songs">Pilih lagu</string>
+    <string name="sync_hide_songs">Sembunyikan lagu</string>
+    <string name="sync_songs_open">Lagu ditunjukkan</string>
+    <string name="sync_songs_closed">Lagu disembunyikan</string>
+    <string name="sync_to_this_phone">Ke telefon ini</string>
+    <string name="sync_to_device">Ke %s</string>
+    <plurals name="sync_unsupported_here">
+        <item quantity="other">%d lagu tidak dapat dimainkan pada telefon ini, jadi tidak disalin.</item>
+    </plurals>
+    <plurals name="sync_unsupported_there">
+        <item quantity="other">%1$d lagu tidak dapat dimainkan pada %2$s, jadi tidak disalin.</item>
+    </plurals>
+    <string name="sync_copy_all">Salin semua yang tiada</string>
+    <plurals name="sync_copy_count">
+        <item quantity="other">Salin %d lagu</item>
+    </plurals>
+    <string name="sync_space_here">Ruang pada telefon ini tidak cukup: kurang %s. Nyahtanda beberapa lagu atau kosongkan ruang.</string>
+    <string name="sync_space_there">Ruang pada %1$s tidak cukup: kurang %2$s. Nyahtanda beberapa lagu atau kosongkan ruang di sana.</string>
+    <string name="sync_never">Jangan tanya lagi</string>
+    <plurals name="sync_never_unticked">
+        <item quantity="other">Jangan tanya lagi tentang %d lagu yang tidak ditanda</item>
+    </plurals>
+    <plurals name="sync_never_title">
+        <item quantity="other">Jangan tanya lagi tentang %d lagu?</item>
+    </plurals>
+    <string name="sync_never_text">Segerak yang dimulakan pada telefon ini tidak akan menawarkannya lagi. Tiada apa-apa dipadam.</string>
+    <string name="sync_copying">Menyalin lagu</string>
+    <string name="sync_copying_note">Anda boleh tinggalkan halaman ini; penyalinan diteruskan. Jika anda henti, lagu yang sudah sampai kekal.</string>
+    <string name="sync_started_by">Dimulakan pada %s</string>
+    <string name="sync_copy_nothing">Tiada apa-apa untuk disalin</string>
+    <string name="sync_copy_progress">%1$d daripada %2$d lagu, %3$s daripada %4$s</string>
+    <plurals name="sync_copy_failed">
+        <item quantity="other">%d lagu tidak dapat disalin</item>
+    </plurals>
+    <string name="sync_waiting">Menunggu sambungan</string>
+    <string name="sync_waiting_text">Penyalinan akan bersambung sendiri apabila kedua-dua peranti berada pada Wi-Fi yang sama dengan AudioForge terbuka.</string>
+    <string name="sync_lists_running">Menyegerakkan senarai main dan lagu disukai…</string>
+    <string name="sync_done">Segerak selesai</string>
+    <string name="sync_stopped">Segerak dihentikan</string>
+    <plurals name="sync_done_here">
+        <item quantity="other">%d lagu disalin ke telefon ini.</item>
+    </plurals>
+    <plurals name="sync_done_there">
+        <item quantity="other">%1$d lagu disalin ke %2$s.</item>
+    </plurals>
+    <string name="sync_done_nothing">Tiada lagu disalin.</string>
+    <string name="sync_done_failed_text">Segerak sekali lagi untuk mencubanya semula.</string>
+    <plurals name="sync_playlist_missing">
+        <item quantity="other">%1$d lagu dalam senarai main %2$s tiada pada telefon ini.</item>
+    </plurals>
+    <string name="sync_fail">Segerak tidak berjaya</string>
+    <string name="sync_fail_not_connected">Tiada sambungan ke %s. Buka AudioForge di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
+    <string name="sync_fail_busy">Peranti lain itu sedang menyegerak. Tunggu sehingga ia selesai.</string>
+    <string name="sync_fail_open_app">Buka AudioForge pada telefon anda, kemudian ketik Segerak sekali lagi.</string>
+    <string name="sync_fail_space_here">Ruang pada telefon ini tidak cukup. Kosongkan ruang, kemudian segerak lagi. Lagu yang sudah sampai kekal.</string>
+    <string name="sync_fail_space_there">Ruang pada %s tidak cukup. Kosongkan ruang di sana, kemudian segerak lagi. Lagu yang sudah sampai kekal.</string>
+    <string name="sync_fail_other">Sesuatu tidak kena. Lagu yang sudah sampai kekal. Cuba lagi.</string>
+    <string name="sync_play_on">Mainkan pada</string>
+    <string name="sync_play_on_now">Mainkan pada: %s</string>
+    <string name="sync_this_phone">Telefon ini</string>
+    <string name="sync_both">Kedua-duanya</string>
+    <string name="sync_play_here_note">Muzik dimainkan di sini.</string>
+    <string name="sync_play_there_note">Muzik dimainkan pada %s. Telefon ini senyap dan menjadi alat kawalan jauh.</string>
+    <string name="sync_play_both_note">Kedua-duanya memainkan lagu yang sama, diterajui telefon ini. Bunyinya mungkin sedikit tidak serentak.</string>
+    <string name="sync_play_music_only">Podcast, buku audio dan radio hanya dimainkan pada telefon ini.</string>
+    <string name="sync_play_needs_update">AudioForge pada %s perlu dikemas kini untuk ini.</string>
+    <string name="sync_play_here">Mainkan pada telefon ini</string>
+    <string name="sync_playing_on">Pada %s</string>
+    <string name="sync_remote_lost">%s tidak dapat dihubungi. Muzik di sana mungkin terus dimainkan. Buka AudioForge di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
+    <string name="sync_nothing_playing">Tiada apa-apa dimainkan</string>
+    <string name="sync_position">Kedudukan dalam lagu</string>
+    <string name="sync_volume_of">Kelantangan pada %s</string>
+    <string name="sync_song_missing">%s tiada lagu ini</string>
+    <string name="sync_song_missing_text">Salin “%s” ke sana dan mainkannya?</string>
+    <string name="sync_copy_and_play">Salin dan mainkan</string>
+    <string name="sync_only_here">%1$s tiada “%2$s”, jadi ia hanya dimainkan pada telefon ini.</string>
+    <string name="sync_not_allowed">%s tidak membenarkannya. Hidupkan kawalan daripada peranti lain pada halaman Segeraknya.</string>
+    <string name="sync_did_not_work">Itu tidak berjaya. Cuba lagi.</string>
 </resources>

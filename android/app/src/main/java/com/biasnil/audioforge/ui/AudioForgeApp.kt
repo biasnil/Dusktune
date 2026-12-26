@@ -169,7 +169,11 @@ fun AudioForgeApp(container: AppContainer) {
             }
         }
 
-        CompositionLocalProvider(LocalTrackActions provides trackActions) {
+        // Looked for again after each page: a device may have been paired on Settings -> Sync.
+        val pairedSync = rememberPairedSync(stack.size)
+        if (pairedSync != null) RemoteNotices(pairedSync, snackbarHostState)
+
+        CompositionLocalProvider(LocalTrackActions provides trackActions, LocalPairedSync provides pairedSync) {
             Box(Modifier.fillMaxSize()) {
                 // The library stays composed underneath the pages, so its tab,
                 // search text and scroll position are still there on the way back.

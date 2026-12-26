@@ -94,6 +94,12 @@ private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
 @OptIn(ExperimentalFoundationApi::class) // basicMarquee, combinedClickable on older Compose versions
 @Composable
 fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
+    // The music plays on the paired device: that player instead of this phone's paused one.
+    val playsThere = playsOnOther()
+    if (playsThere != null) {
+        RemoteNowPlayingScreen(playsThere, onBack)
+        return
+    }
     val container = LocalAppContainer.current
     val playback = container.playback
     val trackActions = LocalTrackActions.current
@@ -271,6 +277,7 @@ private fun TopBar(
                 Icon(AppIcons.Fullscreen, contentDescription = stringResource(R.string.lyrics_full_screen))
             }
         }
+        PlayOnButton()
         IconButton(onClick = onUpNext) {
             Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next))
         }

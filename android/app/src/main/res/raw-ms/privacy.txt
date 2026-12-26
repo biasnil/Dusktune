@@ -4,13 +4,15 @@ AudioForge ialah pemain muzik yang berfungsi pada telefon anda. Ia tiada akaun, 
 
 # Apa yang dibaca oleh aplikasi
 
-Pustaka muzik pada telefon anda, jika anda membenarkannya, dan folder yang anda tambah sendiri.
+Pustaka muzik pada telefon anda, jika anda membenarkannya, dan folder yang anda tambah sendiri. Kamera, hanya semasa anda mengimbas kod pasangan untuk Segerak; tiada gambar disimpan.
 
 # Apa yang kekal pada telefon anda
 
 Tetapan, senarai main, kiraan main dan lagu yang disukai, cache lirik, langganan podcast anda, sejarah pendengaran anda (untuk Statistik pendengaran), hasil analisis Kunci dan BPM dan pengesanan genre, dan kunci API Musixmatch anda, yang disulitkan dengan Android Keystore. Juga penanda dan kemajuan buku audio anda, dan kulit album yang ditemui dalam talian.
 
 Menyahpasang aplikasi atau mengosongkan storannya akan memadam semua ini. Jika sandaran Android dihidupkan pada telefon anda, Android mungkin menyertakan tetapan dan senarai main aplikasi ini dalam sandaran telefon ke akaun Google anda, seperti kebanyakan aplikasi lain. Kunci Musixmatch tidak boleh dipulihkan daripada sandaran dan perlu dimasukkan semula.
+
+Jika anda memasangkan PC untuk Segerak: nama dan alamatnya pada rangkaian anda, kunci untuk mengenalinya, dan lagu yang anda pilih supaya tidak ditanya lagi. Semua ini bukan sebahagian daripada sandaran. Lupakan pada halaman Segerak membuang pasangan itu.
 
 # Apa yang keluar dari telefon anda, hanya apabila perlu
 
@@ -40,11 +42,13 @@ Stesen radio: apabila anda memainkan stesen, strimnya datang daripada pelayan st
 
 Perkhidmatan ini nampak alamat IP telefon anda, sama seperti mana-mana laman web yang anda lawati. Dasar privasi mereka sendiri terpakai.
 
+Segerak dengan PC anda (hanya selepas anda memasangkan kedua-duanya): nama, artis, album, tempoh dan saiz lagu anda, sama ada anda menyukainya, senarai main anda, lagu yang anda salin, dan apa yang sedang dimainkan bersama kulitnya dihantar terus ke AudioForge pada PC anda melalui rangkaian setempat anda sendiri, secara disulitkan, dan maklumat yang sama dihantar balik. Tiada apa-apa melalui internet, dan tiada pelayan terlibat. Semasa telefon mencari PC anda atau menunjukkan kod, peranti lain pada rangkaian yang sama boleh nampak bahawa AudioForge sedang bertanya, dan nama telefon anda.
+
 Pengesanan genre berjalan sepenuhnya pada telefon anda. Tiada apa-apa dimuat naik.
 
 # Fail anda
 
-Aplikasi hanya mengubah tag atau kulit lagu apabila anda mengetik Simpan, dan hanya memadam lagu selepas anda mengesahkannya.
+Aplikasi hanya mengubah tag atau kulit lagu apabila anda mengetik Simpan, dan hanya memadam lagu selepas anda mengesahkannya. Segerak menambah lagu ke folder Music/AudioForge; ia tidak pernah memadam atau menggantikan lagu. Pada senarai main dan lagu disukai, ia hanya menambah.
 
 # Hubungi
 
