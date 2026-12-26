@@ -32,6 +32,8 @@ data class LinkJob(
     val progress: Float = 0f,
     val finished: Boolean = false,
     val cancelled: Boolean = false,
+    /** One of [failed] was refused because YouTube wants a person to confirm. */
+    val botCheck: Boolean = false,
 )
 
 /**
@@ -116,6 +118,7 @@ object LinkDownloads {
                         throw e
                     } catch (e: Exception) {
                         Log.w(TAG, "Couldn't download ${entry.url}", e)
+                        if (isBotCheck(e)) _job.update { it?.copy(botCheck = true) }
                         null
                     }
                     _job.update { it?.copy(done = it.done + if (saved != null) 1 else 0, failed = it.failed + if (saved != null) 0 else 1) }

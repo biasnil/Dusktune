@@ -3,7 +3,7 @@
 <resources>
     <string name="link_title">從連結下載</string>
     <string name="link_share_label">用 AudioForge 下載</string>
-    <string name="link_hint">貼上影片、歌曲或播放清單的連結</string>
+    <string name="link_hint">搜尋 YouTube 或貼上連結</string>
     <string name="link_paste">貼上</string>
     <string name="link_as_songs">歌曲</string>
     <string name="link_as_audiobook">有聲書</string>
@@ -24,6 +24,9 @@
     <string name="link_ok">好</string>
     <string name="link_look_failed">無法開啟這個連結。請檢查連結和網路連線。</string>
     <string name="link_nothing">這個連結沒有可下載的內容。</string>
+    <string name="link_search">搜尋</string>
+    <string name="link_search_failed">搜尋失敗。請檢查網路連線。</string>
+    <string name="link_search_nothing">找不到影片。請換個關鍵字試試。</string>
     <string name="link_rights">只下載你有權下載的內容。使用 yt-dlp %1$s，每次啟動 App 時會從 GitHub 更新一次。</string>
     <!-- 1.4.4 -->
     <string name="link_getting_details">正在取得歌曲資訊…</string>
@@ -47,5 +50,5 @@
     <plurals name="link_select_all_description">
         <item quantity="other">全選 %d 首歌曲</item>
     </plurals>
-    <string name="link_bot_check">YouTube 想確認你不是機器人，所以暫時封鎖了這個連結。你的網路沒有問題。請稍後再試，或換一個網路。</string>
+    <string name="link_bot_check">YouTube 想確認你不是機器人，所以暫時封鎖了這次要求。你的網路沒有問題。請稍後再試，或換一個網路。</string>
 </resources>

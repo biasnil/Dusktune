@@ -35,8 +35,50 @@ const val UNKNOWN_TITLE = "?"
  */
 data class SongTags(val artist: String?, val title: String)
 
-/** What's behind a link: one entry, or a playlist of several. */
-data class LinkInfo(val url: String, val playlistTitle: String?, val entries: List<LinkEntry>)
+/** What's behind a link: one entry, or a playlist of several. For a [search], [url] is what was searched for and [entries] what was found. */
+data class LinkInfo(val url: String, val playlistTitle: String?, val entries: List<LinkEntry>, val search: Boolean = false)
+
+/** How many videos a search lists. */
+private const val SEARCH_RESULTS = 25
+
+/** One line per entry. The title last: it's the only field that could hold a tab. */
+private const val LISTING =
+    "%(webpage_url,url|)s\t%(playlist_title|)s\t%(playlist_index|)s\t%(uploader,channel|)s\t%(id|)s" +
+        "\t%(thumbnails.0.url,thumbnail|)s\t%(duration|)s\t%(live_status|)s\t%(title|)s"
+
+/** What yt-dlp lists for playlist entries that are gone. */
+private val UNAVAILABLE_TITLES = setOf("[Deleted video]", "[Private video]", "[Unavailable video]")
+
+/** yt-dlp's [out]put in the [LISTING] form for [url], a link or (with [search]) what was searched for. */
+internal fun readListing(url: String, search: Boolean, out: String): LinkInfo {
+    var playlistTitle: String? = null
+    val seen = HashMap<String, Int>()
+    val entries = out.lines().filter { it.isNotBlank() }.mapNotNull { line ->
+        val parts = line.split('\t', limit = 9)
+        fun part(i: Int) = parts.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() && it != "NA" }
+        // A stream has no end, so it can't be saved as a song.
+        if (search && (part(7) == "is_live" || part(7) == "is_upcoming")) return@mapNotNull null
+        part(1)?.let { playlistTitle = it }
+        val link = part(0).orEmpty()
+        val entryUrl = if (link.startsWith("http")) link else url
+        val title = part(8) ?: UNKNOWN_TITLE
+        // The video's id (or link), plus how many times it came before: duplicates stay apart.
+        val base = part(4) ?: entryUrl
+        val occurrence = seen.merge(base, 1, Int::plus)!!
+        LinkEntry(
+            url = entryUrl,
+            title = title,
+            uploader = part(3)?.removeSuffix(" - Topic").orEmpty(),
+            playlistIndex = if (search) null else part(2)?.toIntOrNull(),
+            key = if (occurrence == 1) base else "$base#$occurrence",
+            thumbnailUrl = part(5)?.takeIf { it.startsWith("https://") },
+            durationSeconds = part(6)?.toDoubleOrNull()?.toInt(),
+            unavailable = title in UNAVAILABLE_TITLES,
+        )
+    }
+    // A single video lists as itself, and a search as separate videos, with no playlist.
+    return LinkInfo(url, if (entries.size > 1 && !search) playlistTitle else null, entries, search)
+}
 
 /**
  * youtubedl-android (yt-dlp with its own Python, FFmpeg and QuickJS),
@@ -60,47 +102,18 @@ object YtDlp {
     }
 
     /**
-     * Lists what's behind [url] without downloading anything (fast, even for
-     * big playlists). Interrupting the thread stops it. It has no process id:
+     * Lists what's behind [url], or the videos YouTube finds for it if it's
+     * words and no link, without downloading anything (fast, even for big playlists). Interrupting the thread stops it. It has no process id:
      * a second one with the same id would fail while the first is still ending.
      */
     fun list(url: String): LinkInfo {
-        val request = YoutubeDLRequest(url).apply {
+        val search = isSearch(url)
+        val request = YoutubeDLRequest(if (search) "ytsearch$SEARCH_RESULTS:${url.trim()}" else url).apply {
             addOption("--flat-playlist")
             addOption("--yes-playlist")
-            // The title last: it's the only field that could hold a tab.
-            addOption(
-                "--print",
-                "%(webpage_url,url|)s\t%(playlist_title|)s\t%(playlist_index|)s\t%(uploader,channel|)s\t%(id|)s" +
-                    "\t%(thumbnails.0.url,thumbnail|)s\t%(duration|)s\t%(title|)s",
-            )
+            addOption("--print", LISTING)
         }
-        val out = YoutubeDL.getInstance().execute(request, null, null).out
-        var playlistTitle: String? = null
-        val seen = HashMap<String, Int>()
-        val entries = out.lines().filter { it.isNotBlank() }.map { line ->
-            val parts = line.split('\t', limit = 8)
-            fun part(i: Int) = parts.getOrNull(i)?.trim()?.takeIf { it.isNotEmpty() && it != "NA" }
-            part(1)?.let { playlistTitle = it }
-            val link = part(0).orEmpty()
-            val entryUrl = if (link.startsWith("http")) link else url
-            val title = part(7) ?: UNKNOWN_TITLE
-            // The video's id (or link), plus how many times it came before: duplicates stay apart.
-            val base = part(4) ?: entryUrl
-            val occurrence = seen.merge(base, 1, Int::plus)!!
-            LinkEntry(
-                url = entryUrl,
-                title = title,
-                uploader = part(3)?.removeSuffix(" - Topic").orEmpty(),
-                playlistIndex = part(2)?.toIntOrNull(),
-                key = if (occurrence == 1) base else "$base#$occurrence",
-                thumbnailUrl = part(5)?.takeIf { it.startsWith("https://") },
-                durationSeconds = part(6)?.toDoubleOrNull()?.toInt(),
-                unavailable = title in UNAVAILABLE_TITLES,
-            )
-        }
-        // A single video lists as itself, with no playlist.
-        return LinkInfo(url, if (entries.size > 1) playlistTitle else null, entries)
+        return readListing(url, search, YoutubeDL.getInstance().execute(request, null, null).out)
     }
 
     /**
@@ -189,9 +202,6 @@ object YtDlp {
     /** "2026.10.21"; null until yt-dlp has been unpacked (the first look-up). */
     fun version(context: Context): String? =
         runCatching { YoutubeDL.getInstance().versionName(context) }.getOrNull()?.removePrefix("yt-dlp")?.trim()?.ifEmpty { null }
-
-    /** What yt-dlp lists for playlist entries that are gone. */
-    private val UNAVAILABLE_TITLES = setOf("[Deleted video]", "[Private video]", "[Unavailable video]")
 
     /** "(Official Video)", "[Lyrics]", "【MV】" and the like, with the space before them. */
     private const val EXTRAS =

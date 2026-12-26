@@ -16,7 +16,15 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.util.UUID
 
-/** What Download from link shows for a link: its list, and what the user picked and edited in it. */
+/**
+ * Whether [text] is words to search YouTube for, and not a link. Links
+ * without https:// count too ("youtu.be/..."); "Mr. Brightside" and "AC/DC" don't.
+ */
+fun isSearch(text: String): Boolean = !LINK_LIKE.containsMatchIn(text.trim())
+
+private val LINK_LIKE = Regex("""://|^www\.\S+$|^[\w-]+(\.[\w-]+)*\.[a-z]{2,}(:\d+)?/\S*$""", RegexOption.IGNORE_CASE)
+
+/** What Download from link shows for a link or a search: its list, and what the user picked and edited in it. */
 data class LinkLookupState(
     val info: LinkInfo? = null,
     /** The link last asked for, looked up again if its list is lost before it's shown. */
@@ -47,13 +55,17 @@ data class LinkLookupState(
         return if (info == null && link != asked) next.copy(picked = null, edits = emptyMap()) else next
     }
 
-    /** The same link again keeps its picks and edits; a new one starts with everything picked. */
+    /** The same link again keeps its picks and edits; a new one starts with everything picked, a search with nothing. */
     fun found(found: LinkInfo): LinkLookupState {
         val same = (info?.url ?: asked) == found.url
         return LinkLookupState(
             info = found,
             asked = found.url,
-            picked = if (same) picked else null,
+            picked = when {
+                same && (info != null || picked != null) -> picked
+                found.search -> emptySet()
+                else -> null
+            },
             edits = if (same) edits else emptyMap(),
         )
     }

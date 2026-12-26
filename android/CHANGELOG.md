@@ -40,7 +40,12 @@
   **Notify me about new songs** (off until you turn it on) checks the charts
   you follow about once a day, also when the app is closed, and shows one
   notification for all of them.
-- **Download from link (GitHub version): big playlists and smarter names.**
+- **Download from link (GitHub version): search YouTube, big playlists and
+  smarter names.**
+  - The link box also searches: type a song or artist, tap Search, and tick
+    what you want from the 25 best results. Live streams are left out.
+    Links work as before.
+  - When YouTube blocks a download to check for robots, the page now says so.
   - Playlists of any size: numbered from 1 to the end, with small pictures
     that load as you scroll, and what you picked stays picked. Deleted or
     private videos are shown but can't be picked. Select all / Clear.

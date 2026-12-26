@@ -3,7 +3,7 @@
 <resources>
     <string name="link_title">Télécharger depuis un lien</string>
     <string name="link_share_label">Télécharger avec AudioForge</string>
-    <string name="link_hint">Collez le lien d\'une vidéo, d\'un morceau ou d\'une playlist</string>
+    <string name="link_hint">Cherchez sur YouTube ou collez un lien</string>
     <string name="link_paste">Coller</string>
     <string name="link_as_songs">Morceaux</string>
     <string name="link_as_audiobook">Livre audio</string>
@@ -24,6 +24,9 @@
     <string name="link_ok">OK</string>
     <string name="link_look_failed">Impossible d\'ouvrir ce lien. Vérifiez-le, ainsi que votre connexion Internet.</string>
     <string name="link_nothing">Rien à télécharger à ce lien.</string>
+    <string name="link_search">Chercher</string>
+    <string name="link_search_failed">La recherche n\'a pas fonctionné. Vérifiez votre connexion Internet.</string>
+    <string name="link_search_nothing">Aucune vidéo trouvée. Essayez d\'autres mots.</string>
     <string name="link_rights">Ne téléchargez que ce que vous avez le droit de télécharger. Utilise yt-dlp %1$s, qui se met à jour depuis GitHub une fois à chaque démarrage de l\'app.</string>
     <!-- 1.4.4 -->
     <string name="link_getting_details">Récupération des infos des titres…</string>
@@ -51,5 +54,5 @@
         <item quantity="many">Sélectionner les %d titres</item>
         <item quantity="other">Sélectionner les %d titres</item>
     </plurals>
-    <string name="link_bot_check">YouTube veut vérifier que vous n\'êtes pas un robot et bloque ce lien pour l\'instant. Votre connexion fonctionne. Réessayez plus tard ou sur un autre réseau.</string>
+    <string name="link_bot_check">YouTube veut vérifier que vous n\'êtes pas un robot et bloque la demande pour l\'instant. Votre connexion fonctionne. Réessayez plus tard ou sur un autre réseau.</string>
 </resources>

@@ -83,7 +83,7 @@ import com.biasnil.audioforge.ui.LocalAppContainer
 
 /**
  * Download from link: paste (or share from another app) a link to a video,
- * song or playlist; see what's behind it; download it as songs into Music
+ * song or playlist, or type words to search YouTube; see what's behind it; download it as songs into Music
  * or as an audiobook into Audiobooks. One download at a time.
  *
  * Playlists of any size: only the rows on screen are built, their pictures
@@ -136,8 +136,8 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                         onValueChange = { link = it },
                         placeholder = { Text(stringResource(R.string.link_hint)) },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                        keyboardActions = KeyboardActions(onGo = { look() }),
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Text, imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { look() }),
                         trailingIcon = {
                             IconButton(onClick = {
                                 clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { link = it; look() }
@@ -161,7 +161,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                         )
                         InfoButton(stringResource(if (target == LinkTarget.Songs) R.string.link_note_songs else R.string.link_note_audiobook))
                         Spacer(Modifier.weight(1f))
-                        Button(onClick = { look() }, enabled = link.isNotBlank() && !state.looking) { Text(stringResource(R.string.link_look)) }
+                        Button(onClick = { look() }, enabled = link.isNotBlank() && !state.looking) { Text(stringResource(if (isSearch(link)) R.string.link_search else R.string.link_look)) }
                     }
                 }
             }
@@ -193,6 +193,13 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (running.failed > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                             )
+                            if (running.botCheck) {
+                                Text(
+                                    stringResource(R.string.link_bot_check),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
                             TextButton(onClick = { LinkDownloads.dismiss() }) { Text(stringResource(R.string.link_ok)) }
                         }
                     }
@@ -200,6 +207,11 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
             }
 
             val found = state.info
+            val failedText = when {
+                state.botCheck -> R.string.link_bot_check
+                state.asked?.let(::isSearch) == true -> R.string.link_search_failed
+                else -> R.string.link_look_failed
+            }
             when {
                 // Only while the list is first fetched; a list already shown stays during a new look-up.
                 state.looking && found == null -> item(key = "looking") {
@@ -209,14 +221,14 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                         CenteredText(stringResource(R.string.link_getting_details))
                     }
                 }
-                state.failed && found?.entries.isNullOrEmpty() -> item(key = "failed") { CenteredText(stringResource(if (state.botCheck) R.string.link_bot_check else R.string.link_look_failed), Modifier.fillMaxWidth().padding(32.dp)) }
+                state.failed && found?.entries.isNullOrEmpty() -> item(key = "failed") { CenteredText(stringResource(failedText), Modifier.fillMaxWidth().padding(32.dp)) }
                 found != null && found.entries.isEmpty() -> item(key = "nothing") {
-                    CenteredText(stringResource(R.string.link_nothing), Modifier.fillMaxWidth().padding(32.dp))
+                    CenteredText(stringResource(if (found.search) R.string.link_search_nothing else R.string.link_nothing), Modifier.fillMaxWidth().padding(32.dp))
                 }
                 found != null -> {
                     val downloadable = found.entries.count { !it.unavailable }
                     val pickedCount = found.entries.count { state.isPicked(it) }
-                    val several = found.entries.size > 1
+                    val several = found.entries.size > 1 || found.search // nothing found is picked by itself
                     val smart = target == LinkTarget.Songs && rules.enabled
                     item(key = "summary") {
                         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -224,7 +236,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                             // The list from before stays, with its picks.
                             if (state.failed) {
                                 Text(
-                                    stringResource(if (state.botCheck) R.string.link_bot_check else R.string.link_look_failed),
+                                    stringResource(failedText),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(bottom = 8.dp),
