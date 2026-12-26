@@ -56,8 +56,9 @@ class GenreStore(context: Context, private val scope: CoroutineScope) {
     private val writeLock = Mutex()
     private var saveJob: Job? = null
 
-    private val _genres = MutableStateFlow(read())
-    val genres: StateFlow<Map<String, DetectedGenre>> = _genres.asStateFlow()
+    private val loading = BackgroundRead(::read)
+    private val _genres by lazy { MutableStateFlow(loading.get()) }
+    val genres: StateFlow<Map<String, DetectedGenre>> by lazy { _genres.asStateFlow() }
 
     /** [track]'s result, if there is one for its current file and the current model. */
     fun genreFor(track: Track): DetectedGenre? {

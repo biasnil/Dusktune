@@ -35,8 +35,9 @@ class AudiobookStore(context: Context, private val scope: CoroutineScope) {
     private val writeLock = Mutex()
     private var saveJob: Job? = null
 
-    private val _data = MutableStateFlow(read())
-    val data: StateFlow<AudiobookData> = _data.asStateFlow()
+    private val loading = BackgroundRead(::read)
+    private val _data by lazy { MutableStateFlow(loading.get()) }
+    val data: StateFlow<AudiobookData> by lazy { _data.asStateFlow() }
 
     fun addBookmark(uri: String, positionMs: Long, note: String) = update {
         val now = System.currentTimeMillis()

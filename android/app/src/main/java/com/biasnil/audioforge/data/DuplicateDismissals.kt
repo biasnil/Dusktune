@@ -27,8 +27,9 @@ class DuplicateDismissals(context: Context, private val scope: CoroutineScope) {
     private val writeLock = Mutex()
     private var saveJob: Job? = null
 
-    private val _pairs = MutableStateFlow(read())
-    val pairs: StateFlow<Set<String>> = _pairs.asStateFlow()
+    private val loading = BackgroundRead(::read)
+    private val _pairs by lazy { MutableStateFlow(loading.get()) }
+    val pairs: StateFlow<Set<String>> by lazy { _pairs.asStateFlow() }
 
     /** Drops pairs whose songs are gone, once the library has been scanned ([LibraryRepository.scanned], not only what it shows). */
     fun pruneWhenLoaded(library: StateFlow<List<Track>>) {

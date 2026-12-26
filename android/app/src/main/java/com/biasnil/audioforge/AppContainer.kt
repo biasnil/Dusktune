@@ -52,24 +52,30 @@ class AppContainer(context: Context) {
     /** Main-thread scope that lives as long as the app process. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    // First, the stores that read their file in the background: they read while the settings are parsed here.
+    /** Play counts, Loved songs, long-track positions. */
+    val songData = SongDataStore(context, appScope)
+    /** BPM, key, silence and outro per song ("Analyze Your Songs' Key and BPM"). */
+    val analysis = AnalysisStore(context, appScope)
+    /** Detected genres per song (Settings -> Detect Genres); separate from the GENRE tag. */
+    val genres = GenreStore(context, appScope)
+    /** Audiobook bookmarks and each book's last-played file (the Audiobooks tab). */
+    val audiobookStore = AudiobookStore(context, appScope)
+    /** Internet radio (the Radio tab): stations, favorites, recently played. */
+    val radio = RadioRepository(context, appScope)
+
     val store = AppStore(context, appScope)
     val library = LibraryRepository(context, store, appScope)
     val coverArt = CoverArtLoader(context)
     /** Missing tags and covers from Apple / Deezer (tag editor, Settings -> Library). */
     val metadata = MetadataRepository(context, coverArt, appScope)
     private val queueStore = QueueStore(context)
-    /** Play counts, Loved songs, long-track positions. */
-    val songData = SongDataStore(context, appScope)
     /** Every play, for Settings -> Listening stats. */
     val playLog = PlayLogStore(context, appScope)
-    /** BPM, key, silence and outro per song ("Analyze Your Songs' Key and BPM"). */
-    val analysis = AnalysisStore(context, appScope)
     /** Whether the app is on screen (set by MainActivity); analysis only runs in the background while charging. */
     val appVisible = MutableStateFlow(false)
     /** Key/BPM analysis and genre detection each have their own threads, so both can run at once. */
     val analyzer = LibraryAnalyzer(context, analysis, store, appScope, appVisible)
-    /** Detected genres per song (Settings -> Detect Genres); separate from the GENRE tag. */
-    val genres = GenreStore(context, appScope)
     val genreAnalyzer = GenreAnalyzer(context, genres, appScope, appVisible)
     // Audiobooks behave like podcast episodes in the player: they always resume and count as listened at the end.
     val playback = PlaybackManager(context, store, queueStore, songData, playLog, analysis, appScope) { uri ->
@@ -91,12 +97,8 @@ class AppContainer(context: Context) {
     val openChart = MutableStateFlow<String?>(null)
     /** Free public-domain audiobooks (LibriVox, from the Internet Archive). */
     val freeAudiobooks = FreeAudiobookRepository(context, library, appScope)
-    /** Audiobook bookmarks and each book's last-played file (the Audiobooks tab). */
-    val audiobookStore = AudiobookStore(context, appScope)
     /** Chapters read from audiobook files. */
     val chapters = ChapterRepository(context)
-    /** Internet radio (the Radio tab): stations, favorites, recently played. */
-    val radio = RadioRepository(context, appScope)
 
     /** Top Podcasts and the Charts tab; made (and its cache read) the first time a chart is opened. */
     val charts: AppleChartRepository by lazy { AppleChartRepository(File(context.filesDir, "charts.json"), appScope) }

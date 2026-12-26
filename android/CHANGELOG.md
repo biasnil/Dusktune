@@ -20,6 +20,9 @@
   it in Apple Music or to search for it on YouTube -- both open the other
   app; nothing is downloaded. The bell follows a chart: songs new to it are
   marked New the next time you open it.
+  **Notify me about new songs** (off until you turn it on) checks the charts
+  you follow about once a day, also when the app is closed, and shows one
+  notification for all of them.
 - **Download from link (GitHub version): big playlists and smarter names.**
   - Playlists of any size: numbered from 1 to the end, with small pictures
     that load as you scroll, and what you picked stays picked. Deleted or
@@ -35,6 +38,17 @@
 
 ### Fixed and improved
 
+- **Starts faster.** Saved podcasts, genres, song analysis and play counts
+  are read next to the first screen instead of before it, and the second
+  player is only made for a crossfade.
+- The queue: clearing Up next after Previous in Smart shuffle no longer
+  removes the song that's playing (and could close the app); songs added
+  with Play next stay at the front after Previous; a restored queue doesn't
+  play a song twice, and comes back when you only have audiobooks.
+- Next or Play while a song's tags are being saved no longer shows one song
+  and plays another.
+- A tag save that was cut off (the app was closed, the phone died) is
+  finished at the next start.
 - **Download from link no longer crashes the first time** in the GitHub
   release APK. Unpacking yt-dlp's Python and FFmpeg (done once after
   installing) used a part of a library the release build had stripped out.

@@ -136,9 +136,10 @@ data class QueueSnapshot(
 /**
  * The desktop's AudioEngine + queue handling. Two ExoPlayers stand in for
  * the desktop's two sound slots: one plays the current track, the other
- * fades the next one in during a crossfade and then becomes the current
- * one. Each player runs an [AudioEffectsProcessor] (EQ + volume/ReplayGain
- * gain); player.volume is only used for the fade itself.
+ * (made for the first crossfade) fades the next one in during a crossfade
+ * and then becomes the current one. Each player runs an
+ * [AudioEffectsProcessor] (EQ + volume/ReplayGain gain); player.volume is
+ * only used for the fade itself.
  *
  * Lives for the whole app process; [PlaybackService] exposes the active
  * player to the system as a media session. Main thread only.
@@ -191,9 +192,11 @@ class PlaybackManager(
         }
     }
 
-    private val slots = arrayOf(Slot(), Slot())
+    /** The second slot is added by the first crossfade ([ensureIncoming]): most people never need it. */
+    private val slots = arrayListOf(Slot())
     private var activeIndex = 0
     private val active: Slot get() = slots[activeIndex]
+    /** Only once there has been a crossfade. */
     private val incoming: Slot get() = slots[1 - activeIndex]
     private var crossfading = false
     /** This crossfade's length, in real time. */
@@ -315,6 +318,12 @@ class PlaybackManager(
 
     fun play() {
         if (queue.isEmpty) return
+        val held = heldForEdit
+        if (held != null) {
+            // Its file is being rewritten: it plays once it's back (preparing the empty player would end it).
+            if (!held.isOverdue) active.player.play() else active.track?.let { load(it, held.positionMs, play = true) }
+            return
+        }
         val player = active.player
         when (player.playbackState) {
             Player.STATE_ENDED -> player.seekTo(0) // end of the queue: play the last track again
@@ -532,8 +541,18 @@ class PlaybackManager(
 
     // --- Tag edits ------------------------------------------------------------
 
-    /** Where playback was when a file was taken away for a tag edit. */
-    class FileEditHold internal constructor(val positionMs: Long, val playWhenReady: Boolean)
+    /** The song whose file was taken away for a tag edit, and where to go on in it. */
+    class FileEditHold internal constructor(internal val uri: String, internal var positionMs: Long) {
+        private val sinceMs = SystemClock.elapsedRealtime()
+        /** The edit never reported back (its screen was closed), so don't wait for it. */
+        internal val isOverdue: Boolean get() = SystemClock.elapsedRealtime() - sinceMs > FILE_EDIT_TIMEOUT_MS
+    }
+
+    private var fileEdit: FileEditHold? = null
+
+    /** The edit the current song is out of the player for; null if it's loaded, or another song is current. */
+    private val heldForEdit: FileEditHold?
+        get() = fileEdit?.takeIf { active.track?.uri == it.uri && active.player.mediaItemCount == 0 }
 
     /**
      * Stops reading [uri] while its file is rewritten (like the desktop's
@@ -544,22 +563,27 @@ class PlaybackManager(
         if (crossfading && incoming.track?.uri == uri) abortHandOff() // the queue keeps its pick
         if (active.track?.uri != uri) return null
         abortHandOff()
-        val hold = FileEditHold(active.player.currentPosition, active.player.playWhenReady)
+        val hold = FileEditHold(uri, heldForEdit?.positionMs ?: active.player.currentPosition)
         active.player.stop()
         active.player.clearMediaItems()
+        fileEdit = hold
         return hold
     }
 
-    /** Puts the edited track's new tags into the queue and, if it was playing, reloads it where it was. */
+    /**
+     * Puts the edited track's new tags into the queue and, if it was playing,
+     * reloads it where it was -- unless another song was started meanwhile.
+     * The player kept its play/pause state, with any change made since.
+     */
     fun resumeAfterFileEdit(updated: Track, hold: FileEditHold?) {
         queue.updateItems { if (it.uri == updated.uri) updated else it }
-        if (hold != null) {
+        if (hold != null && hold === heldForEdit) {
             val slot = active
             slot.track = updated
             slot.player.setMediaItem(updated.toMediaItem(), hold.positionMs)
             slot.player.prepare()
-            slot.player.playWhenReady = hold.playWhenReady
         }
+        if (hold === fileEdit) fileEdit = null
         publish()
     }
 
@@ -593,12 +617,22 @@ class PlaybackManager(
     private fun load(track: Track, startMs: Long, play: Boolean) {
         rememberLongTrackPosition() // of the song being left
         val slot = active
+        // Back to a song whose file is still being rewritten: resumeAfterFileEdit loads it.
+        val edit = fileEdit?.takeIf { it.uri == track.uri && !it.isOverdue }
+        if (edit != null) {
+            slot.player.stop()
+            slot.player.clearMediaItems()
+        }
         prepareSlot(slot, track)
         songStarted()
         slot.player.volume = 1f
         val start = if (startMs == 0L) resumePositionFor(track) ?: slot.beginMs else startMs
-        slot.player.setMediaItem(track.toMediaItem(), start)
-        slot.player.prepare()
+        if (edit != null) {
+            edit.positionMs = start
+        } else {
+            slot.player.setMediaItem(track.toMediaItem(), start)
+            slot.player.prepare()
+        }
         if (play) slot.player.play()
         publish()
     }
@@ -858,6 +892,7 @@ class PlaybackManager(
     /** Saves (or clears, near the start or end) the position of the long track or episode that's playing. */
     private fun rememberLongTrackPosition() {
         val track = active.track ?: return
+        if (heldForEdit != null) return // the empty player is at 0; saved when it was stopped
         val duration = active.player.knownDurationMs ?: track.durationMs
         if (!remembersPosition(track.uri, duration)) return
         val position = active.player.currentPosition
@@ -865,8 +900,23 @@ class PlaybackManager(
         songData.setResumePosition(track.uri, if (keep) position else null)
     }
 
+    /**
+     * The slot to fade the next song in on. A new one gets what the changes
+     * so far set on the slots there were; the audio attributes come with the
+     * player, and rate, silence skipping and gain with [prepareSlot].
+     */
+    private fun ensureIncoming(): Slot {
+        if (slots.size == 1) {
+            slots += Slot().apply {
+                effects.limiterEnabled = store.settings.value.limiterEnabled
+                effects.bypass = _bitPerfectState.value is BitPerfectState.Active
+            }
+        }
+        return incoming
+    }
+
     private fun startCrossfade(next: Track, fadeLength: Float) {
-        val slot = incoming
+        val slot = ensureIncoming()
         prepareSlot(slot, next)
         slot.player.volume = 0f
         var startMs = slot.beginMs
@@ -1256,6 +1306,8 @@ class PlaybackManager(
         /** A beat-matched start is at least this far ahead, so the next song's player is ready. */
         private const val BEAT_START_LEAD_MS = 600.0
         private const val MAX_SKIPPED_IN_A_ROW = 10
+        /** Rewriting a song's file for a tag edit takes seconds; after this long nobody is coming back with it. */
+        private const val FILE_EDIT_TIMEOUT_MS = 60_000L
         /** Songs' skip silence covers this much of the end (a long silent outro, not a pause). */
         private const val SONG_END_SILENCE_MS = 10_000L
     }

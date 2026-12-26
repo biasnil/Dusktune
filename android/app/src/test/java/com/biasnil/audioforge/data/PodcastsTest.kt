@@ -74,4 +74,18 @@ class PodcastsTest {
         assertEquals(PodcastPlace("primary", "Show"), documentPodcastPlace("primary:", "primary:Show/ep.mp3"))
         assertEquals(PodcastPlace("Talks", ""), documentPodcastPlace("primary:Talks", "msf:1234"))
     }
+
+    @Test
+    fun aDownloadIsNewlyDoneOnlyTheFirstTimeItIsSeenFinished() {
+        val done = mapOf("ep" to EpisodeDownload.Done)
+        val running = mapOf("ep" to EpisodeDownload.Running(1, 2))
+        assertEquals(setOf("ep"), newlyDone(done, running, mapOf("ep" to "5|")))
+        // Finished while the app was closed.
+        assertEquals(setOf("ep"), newlyDone(done, emptyMap(), mapOf("ep" to "5|")))
+        // Already seen: in this run, or in an earlier one.
+        assertEquals(emptySet<String>(), newlyDone(done, done, mapOf("ep" to "5|")))
+        assertEquals(emptySet<String>(), newlyDone(done, emptyMap(), mapOf("ep" to "5|Episode.mp3")))
+        assertEquals(emptySet<String>(), newlyDone(running, emptyMap(), mapOf("ep" to "5|")))
+        assertEquals(emptySet<String>(), newlyDone(mapOf("ep" to EpisodeDownload.Failed), running, mapOf("ep" to "5|")))
+    }
 }

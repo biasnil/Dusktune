@@ -165,7 +165,7 @@ fun ChartsTab() {
                     onChange = { picking = true },
                 )
                 if (follow != null) {
-                    Text(
+                    if (!settings.chartNotifications) Text(
                         stringResource(R.string.chart_following_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,

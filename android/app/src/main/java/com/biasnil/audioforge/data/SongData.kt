@@ -39,8 +39,9 @@ class SongDataStore(context: Context, private val scope: CoroutineScope) {
     private val writeLock = Mutex()
     private var saveJob: Job? = null
 
-    private val _stats = MutableStateFlow(read())
-    val stats: StateFlow<Map<String, SongStats>> = _stats.asStateFlow()
+    private val loading = BackgroundRead(::read)
+    private val _stats by lazy { MutableStateFlow(loading.get()) }
+    val stats: StateFlow<Map<String, SongStats>> by lazy { _stats.asStateFlow() }
 
     fun statsFor(uri: String): SongStats = _stats.value[uri] ?: SongStats()
 

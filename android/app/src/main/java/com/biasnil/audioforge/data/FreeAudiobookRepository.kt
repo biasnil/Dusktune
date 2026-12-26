@@ -41,16 +41,20 @@ class FreeAudiobookRepository(
     private val appContext = context.applicationContext
     private val downloadManager = appContext.getSystemService(DownloadManager::class.java)
     private val jobsFile = File(appContext.filesDir, JOBS_FILE)
+    private val savedJobs = BackgroundRead(::readJobs)
+    private val _jobs by lazy { MutableStateFlow(savedJobs.get()) }
     /** Changed only while holding this repository's lock (the main thread and the polling both change it). */
-    @Volatile private var jobs: List<BookJob> = readJobs()
+    private val jobs: List<BookJob> get() = _jobs.value
     private var pollJob: Job? = null
 
-    private val _downloads = MutableStateFlow(progressOf(jobs))
+    private val _downloads by lazy { MutableStateFlow(progressOf(jobs)) }
     /** By book id; books downloading now, or with parts that failed. */
-    val downloads: StateFlow<Map<String, FreeBookDownload>> = _downloads.asStateFlow()
+    val downloads: StateFlow<Map<String, FreeBookDownload>> by lazy { _downloads.asStateFlow() }
 
     init {
-        if (jobs.isNotEmpty()) poll()
+        scope.launch {
+            if (withContext(Dispatchers.IO) { savedJobs.get() }.isNotEmpty()) poll()
+        }
     }
 
     /** The last search and its results, so going back from a book shows them again. */
@@ -217,7 +221,7 @@ class FreeAudiobookRepository(
     private fun bookDir(id: String) = File(appContext.getExternalFilesDir(null), "$DOWNLOAD_DIR/${dirName(id)}")
 
     private fun setJobs(next: List<BookJob>) {
-        jobs = next
+        _jobs.value = next
         _downloads.value = progressOf(next)
         runCatching { jobsFile.writeText(JSONArray(next.map { it.toJson() }).toString()) }
             .onFailure { Log.w(TAG, "Couldn't save $JOBS_FILE", it) }

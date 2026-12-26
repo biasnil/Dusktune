@@ -29,10 +29,13 @@ import com.biasnil.audioforge.data.SongAnalysis
 import com.biasnil.audioforge.data.LibraryGroups
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -85,6 +88,7 @@ class ShownSongs(val songs: List<Track>, val letterTargets: List<Pair<String, In
  * letter typed only redraws the search box, not the whole screen. Null
  * until the first result.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @Composable
 fun rememberShownSongs(state: SongsTabState): ShownSongs? {
     val container = LocalAppContainer.current
@@ -93,13 +97,12 @@ fun rememberShownSongs(state: SongsTabState): ShownSongs? {
         var lastQuery: String? = null
         combine(
             container.library.groups,
-            container.analysis.analysis,
+            // Only the BPM / Key sorts depend on the analysis (which grows while "Analyze" runs),
+            // so the others don't wait for its file at startup.
+            snapshotFlow { state.sort == TrackSort.Bpm || state.sort == TrackSort.Key }
+                .flatMapLatest { needed -> if (needed) container.analysis.analysis else flowOf(Unit) },
             snapshotFlow { state.query to state.sort },
-        ) { groups, analysis, (query, sort) ->
-            // Only the BPM / Key sorts depend on the analysis (which grows while "Analyze" runs).
-            val analysisKey: Any = if (sort == TrackSort.Bpm || sort == TrackSort.Key) analysis else Unit
-            SongsInputs(groups, query, sort, analysisKey)
-        }
+        ) { groups, analysisKey, (query, sort) -> SongsInputs(groups, query, sort, analysisKey) }
             .distinctUntilChanged()
             .collectLatest { inputs ->
                 // Wait for typing to pause; a new sort or library shows at once.
