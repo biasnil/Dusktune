@@ -1,6 +1,6 @@
 # AudioForge for Android: changelog
 
-## 1.5.0 (not released)
+## 1.4.4
 
 ### New
 
@@ -21,11 +21,6 @@
   this phone too, unless you turn that off on the Sync page.
 - The camera is only used to scan the pairing code, and only asked for when
   you tap Scan.
-
-## 1.4.4
-
-### New
-
 - **Albums: three layouts.** The button next to the Albums title switches
   between large covers (as before), small covers (three or more across, so
   big libraries fit) and a list with the artist and number of songs.

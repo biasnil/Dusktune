@@ -253,7 +253,7 @@ First message on every connection except a pairing connection, from both sides,
 without waiting for the other:
 
 ```json
-{"t":"hello","v":1,"min":1,"app":"1.5.0","name":"Pixel","kind":"phone","channel":"control",
+{"t":"hello","v":1,"min":1,"app":"1.4.4","name":"Pixel","kind":"phone","channel":"control",
  "can":["library","sync","player","both","lists"],
  "exts":["mp3","m4a","aac","flac","ogg","opus","wav"]}
 ```
