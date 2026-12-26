@@ -86,6 +86,10 @@ class LibraryRepository(
     /** Music left out for being under 5 s or over 15 min (Settings -> Library), to add back by hand. */
     val leftOutByLength: StateFlow<List<Track>> = _leftOutByLength.asStateFlow()
 
+    private val _scanned = MutableStateFlow<List<Track>>(emptyList())
+    /** Every song the last scan found, those hidden or left out too: what still exists, whatever the settings show. */
+    val scanned: StateFlow<List<Track>> = _scanned.asStateFlow()
+
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
 
@@ -205,6 +209,7 @@ class LibraryRepository(
         _podcasts.value = podcastTracks
         _audiobooks.value = books
         _phoneFolders.value = folderCounts(phoneTracks)
+        _scanned.value = phoneTracks + addedFolderTracks
     }
 
     /** Settings -> Library: leave very short and very long music out, or take everything in. */
@@ -272,19 +277,29 @@ class LibraryRepository(
 
     /** Re-reads one track's tags from its file (after an edit) and updates it everywhere in the library. */
     suspend fun reloadTrack(track: Track): Track {
-        val updated = try {
-            withContext(Dispatchers.IO) { readTags(context, track) }
-        } catch (e: Exception) {
-            Log.w(TAG, "Couldn't re-read ${track.fileName}", e)
-            track
-        }
-        val replace: (Track) -> Track = { if (it.uri == updated.uri) updated else it }
+        val updated = rereadTrack(track)
+        replaceTracks(listOf(updated))
+        return updated
+    }
+
+    /** One track with its file's tags as they are now, for [replaceTracks]; as it was if they can't be read. */
+    suspend fun rereadTrack(track: Track): Track = try {
+        withContext(Dispatchers.IO) { readTags(context, track) }
+    } catch (e: Exception) {
+        // A cancelled caller goes on too: it still has to give the song back to the player.
+        Log.w(TAG, "Couldn't re-read ${track.fileName}", e)
+        track
+    }
+
+    /** Puts re-read tracks into the library, all in one go (sorting it out again takes a while on a big one). */
+    fun replaceTracks(updated: List<Track>) {
+        val byUri = updated.associateBy { it.uri }
+        val replace: (Track) -> Track = { byUri[it.uri] ?: it }
         phoneTracks = phoneTracks.map(replace)
         addedFolderTracks = addedFolderTracks.map(replace)
         // Through publish(), so music, podcasts, audiobooks and the lookup all
         // come from the same sources (audiobooks used to keep the old tags).
         publish()
-        return updated
     }
 
     /** Read + write if the picker granted it (it normally does), else read-only. */
@@ -385,7 +400,11 @@ class LibraryRepository(
         } ?: return null
         val entries = parseM3u(text)
         if (entries.isEmpty()) return null
-        val matched = matchM3u(entries, _tracks.value, ::trackPath)
+        // Songs left out for their length count too; being asked for, they're added.
+        val leftOut = _leftOutByLength.value
+        val leftOutUris = leftOut.mapTo(HashSet()) { it.uri }
+        val matched = matchM3u(entries, _tracks.value + leftOut, ::trackPath)
+        addByHand(matched.map { it.uri }.filter { it in leftOutUris })
         val id = createPlaylist(name.ifBlank { context.getString(R.string.m3u_default_name) })
         addToPlaylist(id, matched.map { it.uri })
         return Triple(id, matched.size, entries.size)

@@ -7,6 +7,7 @@ import android.util.Log
 import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.safeFileName
 import com.biasnil.audioforge.data.saveToPhoneLibrary
+import com.biasnil.audioforge.data.scanUri
 import com.biasnil.audioforge.tags.TagFileEditor
 import java.io.File
 import java.util.Locale
@@ -48,12 +49,15 @@ object EditSaver {
         return out
     }
 
+    /** A saved copy: the [folder] it went into, and its [uri] as the library scan will list it. */
+    class SavedCopy(val folder: String, val uri: String)
+
     /**
      * Saves [rendered] as "<name> (edited)" in the same folder as [track]
-     * (the phone's Music folder if that folder can't take it). Returns the
-     * folder it went into, or null if it couldn't be saved.
+     * (the phone's Music folder if that folder can't take it). Null if it
+     * couldn't be saved.
      */
-    fun saveCopy(context: Context, track: Track, rendered: File): String? {
+    fun saveCopy(context: Context, track: Track, rendered: File): SavedCopy? {
         val format = formatFor(track)
         val base = track.fileName.substringBeforeLast('.').ifEmpty { safeFileName(track.title) }.ifEmpty { "Song" }
         val name = "$base (edited).${format.extension}"
@@ -65,15 +69,14 @@ object EditSaver {
                 val parent = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId.substringBeforeLast('/', docId))
                 val created = DocumentsContract.createDocument(context.contentResolver, parent, format.mimeType, name)!!
                 context.contentResolver.openOutputStream(created)!!.use { out -> rendered.inputStream().use { it.copyTo(out) } }
-                return docId.substringBeforeLast('/').substringAfter(':')
+                return SavedCopy(docId.substringBeforeLast('/').substringAfter(':'), created.toString())
             }.onFailure { Log.w(TAG, "Couldn't save next to ${track.uri}; saving in Music", it) }
         }
         // Phone library: the same folder (on the phone's own storage), if Android allows audio there; else Music.
         val folder = if (track.folderKey.substringBefore('|') == "external_primary") track.folderKey.substringAfter('|') else ""
         for (relativePath in listOf(folder, "Music/").filter { it.isNotEmpty() }.distinct()) {
-            if (runCatching { saveToPhoneLibrary(context, rendered, relativePath, name, format.mimeType) }.getOrNull() != null) {
-                return relativePath.trimEnd('/')
-            }
+            val saved = runCatching { saveToPhoneLibrary(context, rendered, relativePath, name, format.mimeType) }.getOrNull()
+            if (saved != null) return SavedCopy(relativePath.trimEnd('/'), scanUri(saved))
         }
         return null
     }

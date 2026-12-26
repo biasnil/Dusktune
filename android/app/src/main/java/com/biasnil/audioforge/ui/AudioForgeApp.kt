@@ -47,7 +47,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.splitTabBar
@@ -62,6 +65,7 @@ import com.biasnil.audioforge.data.tracksByArtist
 import com.biasnil.audioforge.data.tracksInAlbum
 import com.biasnil.audioforge.data.tracksInGenre
 import com.biasnil.audioforge.playback.PlaybackError
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -113,6 +117,22 @@ fun AudioForgeApp(container: AppContainer) {
                     is PlaybackError.Failed -> context.getString(R.string.error_cannot_play, error.name)
                 }
                 snackbarHostState.showSnackbar(message)
+            }
+        }
+
+        // Said once, the first time songs are left out for their length, and only while the app is on screen.
+        val lifecycleOwner = LocalLifecycleOwner.current
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                if (container.store.settings.value.lengthNoticeShown) return@repeatOnLifecycle
+                val count = container.library.leftOutByLength.first { it.isNotEmpty() }.size
+                val result = snackbarHostState.showSnackbar(
+                    context.resources.getQuantityString(R.plurals.length_notice, count, count),
+                    actionLabel = context.getString(R.string.length_notice_show),
+                    duration = SnackbarDuration.Long,
+                )
+                container.store.update { it.copy(lengthNoticeShown = true) }
+                if (result == SnackbarResult.ActionPerformed) openPage(Page.LeftOutByLength)
             }
         }
 

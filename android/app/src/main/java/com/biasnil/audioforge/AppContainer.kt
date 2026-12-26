@@ -24,6 +24,7 @@ import com.biasnil.audioforge.data.RadioRepository
 import com.biasnil.audioforge.data.RadioStation
 import com.biasnil.audioforge.data.RemoteImages
 import com.biasnil.audioforge.data.SongDataStore
+import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.UpdateChecker
 import com.biasnil.audioforge.data.WallpaperRepository
 import com.biasnil.audioforge.lyrics.LyricLineTracker
@@ -31,6 +32,8 @@ import com.biasnil.audioforge.lyrics.LyricsRepository
 import com.biasnil.audioforge.playback.OutputDeviceMonitor
 import com.biasnil.audioforge.playback.PlaybackManager
 import com.biasnil.audioforge.playback.QueueStore
+import com.biasnil.audioforge.tags.NameCleanUp
+import com.biasnil.audioforge.tags.NameFix
 import com.biasnil.audioforge.tags.TagEditor
 import com.biasnil.audioforge.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +79,8 @@ class AppContainer(context: Context) {
     val outputDevice = OutputDeviceMonitor(context, store, appScope)
     val lyrics = LyricsRepository(context, store, playback, appScope)
     val tagEditor = TagEditor(context)
+    /** Settings -> Library -> Clean up song names: the run, and what was chosen for it. */
+    val nameCleanUp = NameCleanUp(appScope, ::fixName, library::replaceTracks)
     /** The .lrc next to a song, kept in step when it's renamed or retitled. */
     val sidecarLyrics = SidecarLyrics(context)
     /** Podcast search, subscriptions and episode downloads (the Podcasts tab). */
@@ -103,7 +108,7 @@ class AppContainer(context: Context) {
     /** Settings -> About -> Version: is there a newer Android release on GitHub? */
     val updates = UpdateChecker(store)
     /** Songs marked "Not duplicates" on the Duplicates page. */
-    val duplicateDismissals = DuplicateDismissals(context, appScope).apply { pruneWhenLoaded(library.tracks) }
+    val duplicateDismissals = DuplicateDismissals(context, appScope).apply { pruneWhenLoaded(library.scanned) }
 
     /** The synced lyric line being sung (index into the current lyrics), for the lock screen and Android Auto. */
     val currentLyricLine: StateFlow<Int> = LyricLineTracker(playback, lyrics, songData, store, appScope).index
@@ -117,8 +122,24 @@ class AppContainer(context: Context) {
         radio.played(station)
     }
 
+    /** Writes a cleaned-up name into its song (released by the player meanwhile); returns it re-read. */
+    private suspend fun fixName(fix: NameFix): Track {
+        val hold = playback.releaseFileForEdit(fix.track.uri)
+        var updated = fix.track
+        try {
+            val current = tagEditor.read(fix.track).values
+            tagEditor.write(fix.track, current, current + mapOf("TITLE" to fix.title, "ARTIST" to fix.artist))
+            updated = library.rereadTrack(fix.track)
+        } finally {
+            playback.resumeAfterFileEdit(updated, hold)
+        }
+        return updated
+    }
+
     init {
         RemoteImages.watchConnection(context)
+        // A song that was being written when the app was closed is finished first of all.
+        appScope.launch { if (tagEditor.finishInterrupted()) library.refresh() }
         // Pending settings are saved as soon as the app leaves the screen, in case it's closed.
         appScope.launch { appVisible.collect { visible -> if (!visible) store.flush() } }
         // Remember which file of a book was playing, for the book's progress and for Play.
@@ -128,10 +149,11 @@ class AppContainer(context: Context) {
             }
         }
         // Last session's queue, paused where it was. Saved songs are looked up
-        // by URI, so this waits for the first library scan.
+        // by URI, so this waits for the first library scan (which may only
+        // find songs that are left out for their length).
         appScope.launch {
             val saved = queueStore.load() ?: return@launch
-            library.tracks.first { it.isNotEmpty() }
+            library.scanned.first { it.isNotEmpty() }
             playback.restoreQueue(saved, queueStore.loadPosition(), library::trackFor)
         }
     }

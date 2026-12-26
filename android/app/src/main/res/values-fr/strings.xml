@@ -875,4 +875,12 @@
         <item quantity="many">%d nouveaux titres dans vos classements</item>
         <item quantity="other">%d nouveaux titres dans vos classements</item>
     </plurals>
+    <string name="cleanup_check">À vérifier</string>
+    <string name="cleanup_ask_failed">Android n\'a pas pu afficher sa demande d\'autorisation : certains titres n\'ont pas été modifiés. Réessayez.</string>
+    <string name="length_notice_show">Afficher</string>
+    <plurals name="length_notice">
+        <item quantity="one">%d titre exclu pour sa durée</item>
+        <item quantity="many">%d titres exclus pour leur durée</item>
+        <item quantity="other">%d titres exclus pour leur durée</item>
+    </plurals>
 </resources>

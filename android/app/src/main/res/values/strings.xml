@@ -855,4 +855,11 @@
         <item quantity="one">%d new song in your charts</item>
         <item quantity="other">%d new songs in your charts</item>
     </plurals>
+    <string name="cleanup_check">Check this one</string>
+    <string name="cleanup_ask_failed">Android couldn\'t show its permission question, so some songs weren\'t changed. Try again.</string>
+    <string name="length_notice_show">Show</string>
+    <plurals name="length_notice">
+        <item quantity="one">%d song was left out for its length</item>
+        <item quantity="other">%d songs were left out for their length</item>
+    </plurals>
 </resources>

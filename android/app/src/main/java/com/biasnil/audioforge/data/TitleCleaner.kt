@@ -114,6 +114,12 @@ object TitleCleaner {
         return split(body, uploaderClean, rules.order, original, if (cleaned.isEmpty()) emptyList() else removed, malformed = false)
     }
 
+    /** Every way to read [rawTitle] as "A - B", its extras removed first; empty without a " - " outside brackets. */
+    fun sides(rawTitle: String, rules: TitleRules): List<Pair<String, String>> {
+        val first = suggest(rawTitle, "", rules.copy(enabled = true, order = TitleOrder.ArtistFirst))
+        return if (first.artist.isEmpty()) emptyList() else cuts("${first.artist} - ${first.title}")
+    }
+
     /** 2. Artist and title from "A - B", using the uploader as evidence for which is which. */
     private fun split(
         text: String,
@@ -132,13 +138,7 @@ object TitleCleaner {
             changed = title.trim() != original.trim() || artist.trim() != uploader,
         )
 
-        // Only separators outside brackets count: "Song (A - B Remix)" is one title.
-        val separators = topLevelSeparators(text)
-        if (separators.isEmpty()) return result(uploader, text, review = false)
-
-        // Each separator gives a candidate: everything before it and everything after.
-        val candidates = separators.map { range -> text.substring(0, range.first).trim() to text.substring(range.last + 1).trim() }
-            .filter { (left, right) -> left.isNotEmpty() && right.isNotEmpty() }
+        val candidates = cuts(text)
         if (candidates.isEmpty()) return result(uploader, text, review = false)
 
         val uploaderKey = nameKey(uploader)
@@ -194,6 +194,14 @@ object TitleCleaner {
         if (start < text.length) segments += Segment(text.substring(start), null)
         return segments
     }
+
+    /**
+     * Each separator gives a candidate: everything before it and everything after.
+     * Only separators outside brackets count: "Song (A - B Remix)" is one title.
+     */
+    private fun cuts(text: String): List<Pair<String, String>> =
+        topLevelSeparators(text).map { range -> text.substring(0, range.first).trim() to text.substring(range.last + 1).trim() }
+            .filter { (left, right) -> left.isNotEmpty() && right.isNotEmpty() }
 
     private fun topLevelSeparators(text: String): List<IntRange> {
         val depthAt = IntArray(text.length + 1)

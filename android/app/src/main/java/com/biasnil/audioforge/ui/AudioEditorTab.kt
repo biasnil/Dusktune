@@ -189,11 +189,15 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
                     }
                 }
             } else {
-                val folder = withContext(Dispatchers.IO) { EditSaver.saveCopy(context, track, rendered) }
+                val saved = withContext(Dispatchers.IO) { EditSaver.saveCopy(context, track, rendered) }
                 rendered.delete()
                 saving = null
-                message = if (folder != null) context.getString(R.string.editor_saved_copy, folder) else context.getString(R.string.editor_save_failed)
-                if (folder != null) container.library.refresh()
+                message = if (saved != null) context.getString(R.string.editor_saved_copy, saved.folder) else context.getString(R.string.editor_save_failed)
+                if (saved != null) {
+                    // Made by hand, so never left out for its length.
+                    container.library.addByHand(listOf(saved.uri))
+                    container.library.refresh()
+                }
             }
         }
     }
