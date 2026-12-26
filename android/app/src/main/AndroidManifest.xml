@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- To load pictures that failed offline once there's a connection again. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Sync: being found by the PC while this phone shows its pairing code. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Background playback: a media-playback foreground service, and
          keeping the CPU awake while playing with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
