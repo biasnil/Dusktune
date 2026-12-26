@@ -11,6 +11,9 @@ import com.biasnil.audioforge.data.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -41,6 +44,10 @@ class TagEditor(private val context: Context) {
     /** Notes and copies from before this belong to a run of the app that's over. */
     private val startedAt = System.currentTimeMillis()
     private val writeLock = Mutex()
+
+    private val _needRepair = MutableStateFlow<List<String>>(emptyList())
+    /** Songs (URIs) whose last write was cut off and that Android has to allow again before [finishInterrupted] can repair them. */
+    val needRepair: StateFlow<List<String>> = _needRepair.asStateFlow()
 
     suspend fun read(track: Track): TagFileEditor.Fields = withContext(Dispatchers.IO) {
         val temp = copyToTemp(track)
@@ -75,12 +82,14 @@ class TagEditor(private val context: Context) {
     /**
      * Completes writes that were cut off when the app was last closed (killed,
      * phone switched off), and clears old copies. A song Android doesn't let the
-     * app change any more keeps its copy for [KEEP_MS]; editing that song again
-     * starts from the copy, which repairs it too. True if a song was repaired.
+     * app change any more keeps its copy and is listed in [needRepair]; editing
+     * that song again starts from the copy, which repairs it too. True if a song
+     * was repaired.
      */
     suspend fun finishInterrupted(): Boolean = withContext(Dispatchers.IO) {
         File(context.cacheDir, "tag-edit").deleteRecursively() // where the copies were before
         var repaired = false
+        val refused = ArrayList<String>()
         for (write in journal.pending().filter { it.startedMs < startedAt }) {
             writeLock.withLock {
                 if (!journal.isNoted(write.copy)) return@withLock // edited again meanwhile
@@ -91,6 +100,10 @@ class TagEditor(private val context: Context) {
                     } else {
                         journal.finish(write.uri)
                     }
+                } catch (e: SecurityException) {
+                    // The only whole copy of the song: kept until the user lets it be repaired.
+                    Log.w(TAG, "Not allowed to finish writing ${write.uri}", e)
+                    refused += write.uri
                 } catch (e: Exception) {
                     Log.w(TAG, "Couldn't finish writing ${write.uri}", e)
                     if (startedAt - write.startedMs > KEEP_MS) journal.finish(write.uri)
@@ -98,6 +111,7 @@ class TagEditor(private val context: Context) {
             }
         }
         journal.clearLeftovers(startedAt)
+        _needRepair.value = refused.distinct()
         repaired
     }
 
@@ -193,7 +207,7 @@ class TagEditor(private val context: Context) {
     private companion object {
         const val TAG = "TagEditor"
         const val MAX_COVER_PX = 1200
-        /** How long the copy of a song that can't be repaired is kept. */
+        /** How long the copy of a song that can't be read any more (deleted, card removed) is kept. */
         const val KEEP_MS = 30L * 24 * 60 * 60 * 1000
     }
 }

@@ -871,9 +871,9 @@
     <string name="chart_channel">Nouveaux titres dans vos classements</string>
     <string name="chart_notification_text">Touchez pour les voir dans Classements.</string>
     <plurals name="chart_notification">
-        <item quantity="one">%d nouveau titre dans vos classements</item>
-        <item quantity="many">%d nouveaux titres dans vos classements</item>
-        <item quantity="other">%d nouveaux titres dans vos classements</item>
+        <item quantity="one">%d nouvelle entrée dans vos classements</item>
+        <item quantity="many">%d nouvelles entrées dans vos classements</item>
+        <item quantity="other">%d nouvelles entrées dans vos classements</item>
     </plurals>
     <string name="cleanup_check">À vérifier</string>
     <string name="cleanup_ask_failed">Android n\'a pas pu afficher sa demande d\'autorisation : certains titres n\'ont pas été modifiés. Réessayez.</string>
@@ -883,4 +883,7 @@
         <item quantity="many">%d titres exclus pour leur durée</item>
         <item quantity="other">%d titres exclus pour leur durée</item>
     </plurals>
+    <string name="repair_notice">Un titre était en cours d\'enregistrement quand AudioForge s\'est fermé ; il risque de ne plus se lire.</string>
+    <string name="repair_action">Réparer</string>
+    <string name="repair_failed">Impossible de réparer le titre. Réessayez plus tard.</string>
 </resources>

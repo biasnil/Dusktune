@@ -831,7 +831,7 @@
     <string name="chart_channel">排行榜新歌</string>
     <string name="chart_notification_text">點按即可在排行榜中查看。</string>
     <plurals name="chart_notification">
-        <item quantity="other">你的排行榜有 %d 首新歌</item>
+        <item quantity="other">你的排行榜有 %d 個新上榜</item>
     </plurals>
     <string name="cleanup_check">請檢查這首</string>
     <string name="cleanup_ask_failed">Android 無法顯示權限要求，因此部分歌曲沒有變更。請再試一次。</string>
@@ -839,4 +839,7 @@
     <plurals name="length_notice">
         <item quantity="other">%d 首歌曲因長度未收錄</item>
     </plurals>
+    <string name="repair_notice">AudioForge 關閉時正在儲存一首歌曲，它現在可能無法播放。</string>
+    <string name="repair_action">修復</string>
+    <string name="repair_failed">無法修復這首歌曲。請稍後再試。</string>
 </resources>

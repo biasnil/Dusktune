@@ -58,7 +58,7 @@ sealed interface Page {
     /** One free audiobook, by its Internet Archive id. */
     data class FreeBookPage(val id: String) : Page
     /** Download from link (GitHub version only), saving as [target]; [link] when shared from another app. */
-    data class LinkDownload(val target: LinkTarget, val link: String?) : Page
+    data class LinkDownload(val target: LinkTarget, val link: String?, /** Tells sharing the same link twice apart. */ val request: Long = 0) : Page
     /** Edit this song: its audio (cut, trim, volume) and its lyrics' timing. */
     data class SongEditor(val trackUri: String) : Page
 
@@ -93,7 +93,7 @@ sealed interface Page {
         BookChapters -> "bookchapters"
         FreeBookSearch -> "fbsearch"
         is FreeBookPage -> "fbook:$id"
-        is LinkDownload -> "link:" + target.name + "|" + link.orEmpty()
+        is LinkDownload -> "link:" + target.name + (if (request != 0L) "#$request" else "") + "|" + link.orEmpty()
         is SongEditor -> "songedit:$trackUri"
         is PodcastFeed -> "pfeed:" + artworkUrl.orEmpty() + "\t" + feedUrl
     }
@@ -137,8 +137,9 @@ sealed interface Page {
             value.startsWith("songedit:") -> SongEditor(value.removePrefix("songedit:"))
             value.startsWith("link:") -> value.removePrefix("link:").let {
                 LinkDownload(
-                    LinkTarget.entries.firstOrNull { t -> t.name == it.substringBefore('|') } ?: LinkTarget.Songs,
+                    LinkTarget.entries.firstOrNull { t -> t.name == it.substringBefore('|').substringBefore('#') } ?: LinkTarget.Songs,
                     it.substringAfter('|', "").ifEmpty { null },
+                    it.substringBefore('|').substringAfter('#', "").toLongOrNull() ?: 0,
                 )
             }
             value == "bookchapters" -> BookChapters

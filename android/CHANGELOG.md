@@ -48,7 +48,8 @@
 - Next or Play while a song's tags are being saved no longer shows one song
   and plays another.
 - A tag save that was cut off (the app was closed, the phone died) is
-  finished at the next start.
+  finished at the next start; if Android has to allow it again, a message
+  offers to repair the song.
 - **Download from link no longer crashes the first time** in the GitHub
   release APK. Unpacking yt-dlp's Python and FFmpeg (done once after
   installing) used a part of a library the release build had stripped out.

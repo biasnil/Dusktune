@@ -163,7 +163,7 @@ fun lookupNames(title: String, artist: String, rules: TitleRules): LookupNames {
     // isn't cut down to "Queen"), only the title gets shorter.
     val beside = titleBesideArtist(TitleCleaner.sides(named, rules), typedArtist)
     val newTitle = beside?.title ?: suggestion.title
-    val newArtist = if (beside != null) typedArtist else suggestion.artist
+    val newArtist = if (beside != null) beside.artist else suggestion.artist
     // Split into a different artist (not just extras taken out of the title).
     val split = beside == null && normalizeName(suggestion.artist) != normalizeName(typedArtist)
     val guessed = split || beside?.sure == false
@@ -190,11 +190,17 @@ fun lookupNames(title: String, artist: String, rules: TitleRules): LookupNames {
 }
 
 /** The other side of a title whose one side is the artist; not [sure] when the names only look alike. */
-private class TitleBesideArtist(val title: String, val sure: Boolean)
+private class TitleBesideArtist(val title: String, val artist: String, val sure: Boolean)
+
+/** What a channel adds to an artist's name: "AdeleVEVO", "Adele - Topic", "Ed Sheeran Official". */
+private val CHANNEL_WORDS = Regex("""(?i)(\s+-\s+topic|\s*vevo|\s+official(\s+(channel|music))?)$""")
+/** Brackets and dashes, whose text [normalizeName] would drop. */
+private val BRACKETS_AND_DASHES = Regex("""[()\[\]{}（）【】「」『』]|\s[-–—]\s""")
 
 /** Looks for the [artist] tag, or one of the names in it, among the title's [sides]. */
 private fun titleBesideArtist(sides: List<Pair<String, String>>, artist: String): TitleBesideArtist? {
-    fun key(name: String) = normalizeName(name).replace(" ", "")
+    // Everything in the name counts here: "Queen (Live at Wembley)" is more than "Queen".
+    fun key(name: String) = normalizeName(name.replace(BRACKETS_AND_DASHES, " ")).replace(" ", "")
     fun names(text: String) = text.split(BETWEEN_ARTISTS).map(::key).filter { it.isNotEmpty() }.toSet()
     val whole = key(artist)
     if (whole.isEmpty()) return null
@@ -206,10 +212,24 @@ private fun titleBesideArtist(sides: List<Pair<String, String>>, artist: String)
     fun looksLikeArtist(side: String) = key(side).let {
         it.isNotEmpty() && (" ${normalizeName(side)} " in words || it.length >= 4 && whole.startsWith(it))
     }
-    fun beside(sure: Boolean, matches: (String) -> Boolean): TitleBesideArtist? =
-        (sides.firstOrNull { matches(it.first) }?.second ?: sides.lastOrNull { matches(it.second) }?.first)
-            ?.let { TitleBesideArtist(it, sure) }
-    return beside(true, ::isArtist) ?: beside(false, ::looksLikeArtist)
+    // The side that matches and the title next to it. What stands in brackets after the
+    // artist belongs to the song: "Smooth - Santana (feat. Rob Thomas)".
+    fun beside(sure: Boolean, asTag: Boolean = true, matches: (String) -> Boolean): TitleBesideArtist? {
+        fun found(side: String, title: String): TitleBesideArtist? {
+            if (matches(side)) return TitleBesideArtist(title, if (asTag) artist else side, sure)
+            val name = side.replace(BRACKETED, "").trim()
+            if (name.isEmpty() || name == side || !matches(name)) return null
+            val extras = BRACKETED.findAll(side).joinToString("") { " " + it.value.trim() }
+            return TitleBesideArtist(title + extras, if (asTag) artist else name, sure)
+        }
+        return sides.firstNotNullOfOrNull { found(it.first, it.second) }
+            ?: sides.asReversed().firstNotNullOfOrNull { found(it.second, it.first) }
+    }
+    // A channel's name for the same artist: the title has the real one.
+    val channelOf = key(artist.replace(CHANNEL_WORDS, "")).takeIf { it.isNotEmpty() && it != whole }
+    return beside(true, matches = ::isArtist)
+        ?: channelOf?.let { name -> beside(true, asTag = false) { key(it) == name } }
+        ?: beside(false, matches = ::looksLikeArtist)
 }
 
 /** Like [bestSongMatch], for an album by name (and artist when known), with a cover. */

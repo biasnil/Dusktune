@@ -109,6 +109,18 @@ class LookupNamesTest {
         check("BEYONCE - Halo", "Beyonc\u00e9", "Halo", "Beyonc\u00e9", review = false)
         check("AC/DC - Thunderstruck", "AC/DC", "Thunderstruck", "AC/DC", review = false)
         // Only looks alike: kept as well, but worth a look.
+        // What stands after the artist is part of the song's name, never thrown away.
+        check("Bohemian Rhapsody - Queen (Live at Wembley)", "Queen", "Bohemian Rhapsody (Live at Wembley)", "Queen", review = false)
+        check("Smooth - Santana (feat. Rob Thomas)", "Santana", "Smooth (feat. Rob Thomas)", "Santana", review = false)
+        check("Believe - Cher (Club Remix)", "Cher", "Believe (Club Remix)", "Cher", review = false)
+        check("稻香 - 周杰倫 (Live)", "周杰倫", "稻香 (Live)", "周杰倫", review = false)
+        check("Blue Monday - New Order [1988 Remix]", "New Order", "Blue Monday [1988 Remix]", "New Order", review = false)
+        check("Queen (Live) - Under Pressure", "Queen", "Under Pressure (Live)", "Queen", review = false)
+        assertFalse(lookupNames("Hallelujah - Jeff Buckley - Live", "Jeff Buckley", rules).let { it.cleaned && !it.title.contains("Live") })
+        // A channel's name gives way to the artist's own.
+        check("Adele - Hello (Official Music Video)", "AdeleVEVO", "Hello", "Adele", review = false)
+        check("Adele - Hello (Official Video)", "Adele - Topic", "Hello", "Adele", review = false)
+        check("Ed Sheeran - Perfect (Official Music Video)", "Ed Sheeran Official", "Perfect", "Ed Sheeran", review = false)
         check("Juice WRLD - Robbery (Audio)", "JuiceWRLD999", "Robbery", "JuiceWRLD999", review = true)
         check("Love - Seven (HD)", "Courtney Love", "Seven", "Courtney Love", review = true)
     }

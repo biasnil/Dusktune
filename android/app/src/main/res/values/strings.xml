@@ -852,8 +852,8 @@
     <string name="chart_channel">New songs in your charts</string>
     <string name="chart_notification_text">Tap to see them in Charts.</string>
     <plurals name="chart_notification">
-        <item quantity="one">%d new song in your charts</item>
-        <item quantity="other">%d new songs in your charts</item>
+        <item quantity="one">%d new entry in your charts</item>
+        <item quantity="other">%d new entries in your charts</item>
     </plurals>
     <string name="cleanup_check">Check this one</string>
     <string name="cleanup_ask_failed">Android couldn\'t show its permission question, so some songs weren\'t changed. Try again.</string>
@@ -862,4 +862,7 @@
         <item quantity="one">%d song was left out for its length</item>
         <item quantity="other">%d songs were left out for their length</item>
     </plurals>
+    <string name="repair_notice">A song was being saved when AudioForge closed, and it may not play now.</string>
+    <string name="repair_action">Repair</string>
+    <string name="repair_failed">Couldn\'t repair the song. Try again later.</string>
 </resources>

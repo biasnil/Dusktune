@@ -831,7 +831,7 @@
     <string name="chart_channel">Lagu baharu dalam carta anda</string>
     <string name="chart_notification_text">Ketik untuk melihatnya dalam Carta.</string>
     <plurals name="chart_notification">
-        <item quantity="other">%d lagu baharu dalam carta anda</item>
+        <item quantity="other">%d entri baharu dalam carta anda</item>
     </plurals>
     <string name="cleanup_check">Semak yang ini</string>
     <string name="cleanup_ask_failed">Android tidak dapat memaparkan permintaan kebenarannya, jadi sesetengah lagu tidak diubah. Cuba lagi.</string>
@@ -839,4 +839,7 @@
     <plurals name="length_notice">
         <item quantity="other">%d lagu diabaikan kerana panjangnya</item>
     </plurals>
+    <string name="repair_notice">Sebuah lagu sedang disimpan semasa AudioForge ditutup dan mungkin tidak dapat dimainkan.</string>
+    <string name="repair_action">Baiki</string>
+    <string name="repair_failed">Tidak dapat membaiki lagu. Cuba lagi kemudian.</string>
 </resources>

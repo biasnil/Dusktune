@@ -1,7 +1,11 @@
 package com.biasnil.audioforge.ui
 
+import android.app.Activity
+import android.net.Uri
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,6 +70,7 @@ import com.biasnil.audioforge.data.tracksInAlbum
 import com.biasnil.audioforge.data.tracksInGenre
 import com.biasnil.audioforge.playback.PlaybackError
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 
 @Composable
@@ -95,7 +100,9 @@ fun AudioForgeApp(container: AppContainer) {
             container.sharedLink.collect { link ->
                 if (link != null) {
                     container.sharedLink.value = null
-                    openPage(Page.LinkDownload(LinkTarget.Songs, link))
+                    // Over an earlier shared link, it takes its place: one Back leaves the page.
+                    if (stack.lastOrNull() is Page.LinkDownload) closePage()
+                    openPage(Page.LinkDownload(LinkTarget.Songs, link, request = System.currentTimeMillis()))
                 }
             }
         }
@@ -133,6 +140,32 @@ fun AudioForgeApp(container: AppContainer) {
                 )
                 container.store.update { it.copy(lengthNoticeShown = true) }
                 if (result == SnackbarResult.ActionPerformed) openPage(Page.LeftOutByLength)
+            }
+        }
+
+        // A song that was being saved when the app was closed, and that Android has to allow again.
+        val allowRepair = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            if (result.resultCode == Activity.RESULT_OK) container.appScope.launch {
+                if (container.tagEditor.finishInterrupted()) container.library.refresh()
+            }
+        }
+        LaunchedEffect(lifecycleOwner) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val songs = container.tagEditor.needRepair.first { it.isNotEmpty() }
+                val result = snackbarHostState.showSnackbar(
+                    context.getString(R.string.repair_notice),
+                    actionLabel = context.getString(R.string.repair_action),
+                    duration = SnackbarDuration.Indefinite,
+                    withDismissAction = true,
+                )
+                if (result != SnackbarResult.ActionPerformed) awaitCancellation() // asked again next time
+                try {
+                    val request = MediaStore.createWriteRequest(context.contentResolver, songs.map(Uri::parse))
+                    allowRepair.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                } catch (e: Exception) {
+                    snackbarHostState.showSnackbar(context.getString(R.string.repair_failed))
+                }
+                awaitCancellation()
             }
         }
 
