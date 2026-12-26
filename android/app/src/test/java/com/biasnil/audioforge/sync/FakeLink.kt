@@ -68,7 +68,10 @@ class FakeLink private constructor(private val scope: CoroutineScope, private va
             }
             val json = item as JSONObject
             if (json.has("re")) {
-                val (before, answer) = waiting.remove(json.getInt("re")) ?: continue
+                val (before, answer) = waiting.remove(json.getInt("re")) ?: run {
+                    if (json.getString("t") == "error") handlers["error"]?.invoke(Incoming(json, transfer))
+                    null
+                } ?: continue
                 if (json.getString("t") != "error") before(json)
                 answer.complete(json)
                 continue
@@ -94,7 +97,7 @@ class FakeLink private constructor(private val scope: CoroutineScope, private va
                 handler(this)
                 if (isRequest && !answered) answer("ok")
             } catch (e: SyncException) {
-                if (isRequest && !answered && peer.value != null) answer("error", JSONObject().put("code", e.code))
+                if (isRequest && peer.value != null) send("error", JSONObject().put("code", e.code).put("re", json.getInt("id")), transfer)
             }
         }
     }
@@ -105,7 +108,7 @@ class FakeLink private constructor(private val scope: CoroutineScope, private va
             if (!on) {
                 side.peer.value = null
                 side.inbox.values.forEach { box -> while (box.tryReceive().isSuccess) Unit }
-                side.waiting.keys.toList().forEach { id -> side.waiting.remove(id)?.second?.completeExceptionally(SyncException(SyncException.LOST)) }
+                ArrayList(side.waiting.keys).forEach { id -> side.waiting.remove(id)?.second?.completeExceptionally(SyncException(SyncException.LOST)) }
             } else {
                 side.peer.value = SyncPeer(side.other.me, side.other.me, setOf("library", "sync", "player", "both", "lists"), SYNC_EXTENSIONS, next.incrementAndGet())
             }

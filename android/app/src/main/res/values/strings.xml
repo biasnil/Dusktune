@@ -865,4 +865,11 @@
     <string name="repair_notice">A song was being saved when AudioForge closed, and it may not play now.</string>
     <string name="repair_action">Repair</string>
     <string name="repair_failed">Couldn\'t repair the song. Try again later.</string>
+    <!-- Sync: the notification while it runs -->
+    <string name="sync_service_channel">Sync</string>
+    <string name="sync_service_title">Syncing songs</string>
+    <string name="sync_service_progress">%1$d of %2$d: %3$s</string>
+    <string name="sync_service_waiting">Waiting for the connection…</string>
+    <string name="sync_service_lists">Playlists and loved songs…</string>
+    <string name="sync_service_stop">Stop</string>
 </resources>
