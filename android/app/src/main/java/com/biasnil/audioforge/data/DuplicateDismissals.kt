@@ -30,7 +30,7 @@ class DuplicateDismissals(context: Context, private val scope: CoroutineScope) {
     private val _pairs = MutableStateFlow(read())
     val pairs: StateFlow<Set<String>> = _pairs.asStateFlow()
 
-    /** Drops pairs whose songs are no longer in the library, once it has been scanned. */
+    /** Drops pairs whose songs are gone, once the library has been scanned ([LibraryRepository.scanned], not only what it shows). */
     fun pruneWhenLoaded(library: StateFlow<List<Track>>) {
         scope.launch {
             val tracks = library.first { it.isNotEmpty() }

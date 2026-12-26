@@ -833,4 +833,10 @@
     <plurals name="chart_notification">
         <item quantity="other">%d lagu baharu dalam carta anda</item>
     </plurals>
+    <string name="cleanup_check">Semak yang ini</string>
+    <string name="cleanup_ask_failed">Android tidak dapat memaparkan permintaan kebenarannya, jadi sesetengah lagu tidak diubah. Cuba lagi.</string>
+    <string name="length_notice_show">Tunjukkan</string>
+    <plurals name="length_notice">
+        <item quantity="other">%d lagu diabaikan kerana panjangnya</item>
+    </plurals>
 </resources>

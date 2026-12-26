@@ -833,4 +833,10 @@
     <plurals name="chart_notification">
         <item quantity="other">你的排行榜有 %d 首新歌</item>
     </plurals>
+    <string name="cleanup_check">请检查这首</string>
+    <string name="cleanup_ask_failed">Android 无法显示权限请求，因此部分歌曲没有更改。请重试。</string>
+    <string name="length_notice_show">查看</string>
+    <plurals name="length_notice">
+        <item quantity="other">%d 首歌曲因长度未收录</item>
+    </plurals>
 </resources>

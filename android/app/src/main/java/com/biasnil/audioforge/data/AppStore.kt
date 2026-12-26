@@ -161,6 +161,8 @@ data class AppSettings(
     val skipShortAndLong: Boolean = true,
     /** ... unless the user added it by hand (track URIs; imported songs are added too). */
     val addedByHand: Set<String> = emptySet(),
+    /** Whether the user was told, once, that songs were left out for their length. */
+    val lengthNoticeShown: Boolean = false,
 ) {
     val smartEnabled: Boolean get() = analysisCompleted && smartTransitions
     val beatMatchEnabled: Boolean get() = analysisCompleted && beatMatchedCrossfade && crossfadeEnabled
@@ -267,6 +269,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 titleRules = root.optJSONObject("titleRules")?.let(::readTitleRules) ?: TitleRules(),
                 skipShortAndLong = root.optBoolean("skipShortAndLong", true),
                 addedByHand = root.optJSONArray("addedByHand").toStringList().toSet(),
+                lengthNoticeShown = root.optBoolean("lengthNoticeShown", false),
                 chartCountry = root.optString("chartCountry", ""),
                 podcastChartCountry = root.optString("podcastChartCountry", ""),
                 chartNotifications = root.optBoolean("chartNotifications", false),
@@ -364,6 +367,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("titleRules", writeTitleRules(settings.titleRules))
             .put("skipShortAndLong", settings.skipShortAndLong)
             .put("addedByHand", JSONArray(settings.addedByHand.toList()))
+            .put("lengthNoticeShown", settings.lengthNoticeShown)
             .put("chartCountry", settings.chartCountry)
             .put("podcastChartCountry", settings.podcastChartCountry)
             .put("chartKind", settings.chartKind.name)

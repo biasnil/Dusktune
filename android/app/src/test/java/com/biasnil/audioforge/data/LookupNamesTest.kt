@@ -67,4 +67,55 @@ class LookupNamesTest {
     fun worksWhenSmartTitlesAreOffForDownloads() {
         assertTrue(lookupNames("NSYNC - Bye Bye Bye (Lyrics)", "7clouds", TitleRules(enabled = false)).cleaned)
     }
+
+    private fun check(title: String, artist: String, newTitle: String, newArtist: String, review: Boolean) {
+        val names = lookupNames(title, artist, rules)
+        assertTrue(title, names.cleaned)
+        assertEquals(newTitle to newArtist, names.title to names.artist)
+        assertEquals(title, review, names.needsReview)
+    }
+
+    @Test
+    fun trackNumberIsNeverTheArtist() {
+        check("01 - Bohemian Rhapsody", "", "Bohemian Rhapsody", "", review = false)
+        check("01 - Queen - Bohemian Rhapsody", "", "Bohemian Rhapsody", "Queen", review = true)
+        check("01 - Queen - Bohemian Rhapsody", "Queen", "Bohemian Rhapsody", "Queen", review = false)
+        check("07. Clocks", "", "Clocks", "", review = false)
+        // Without a leading zero it may be the song's name.
+        check("22 - Taylor Swift", "", "Taylor Swift", "", review = true)
+        assertFalse(lookupNames("1999 - Prince", "", rules).cleaned)
+        assertFalse(lookupNames("7 Rings", "", rules).cleaned)
+    }
+
+    @Test
+    fun aNumberCanBeANameAndATaggedNumberStays() {
+        check("311 - Amber", "311", "Amber", "311", review = false)
+        check("99 - Toto", "Toto", "99", "Toto", review = false)
+        assertFalse(lookupNames("3. Adagio", "Beethoven", rules).cleaned)
+    }
+
+    @Test
+    fun guessedArtistsNeedALook() {
+        check("Symphony No. 5 - Allegro con brio", "", "Allegro con brio", "Symphony No. 5", review = true)
+        check("Nocturne No. 2 - Chopin (HD)", "Arthur Rubinstein", "Chopin", "Nocturne No. 2", review = true)
+        check("NSYNC - Bye Bye Bye (Lyrics)", "7clouds", "Bye Bye Bye", "NSYNC", review = true)
+    }
+
+    @Test
+    fun anArtistTagThatMatchesOneSideIsKept() {
+        check("Queen - Under Pressure (Official Video)", "Queen & David Bowie", "Under Pressure", "Queen & David Bowie", review = false)
+        check("Stan - Eminem", "Eminem feat. Dido", "Stan", "Eminem feat. Dido", review = false)
+        check("Dido - Stan (Audio)", "Eminem, Dido", "Stan", "Eminem, Dido", review = false)
+        check("BEYONCE - Halo", "Beyonc\u00e9", "Halo", "Beyonc\u00e9", review = false)
+        check("AC/DC - Thunderstruck", "AC/DC", "Thunderstruck", "AC/DC", review = false)
+        // Only looks alike: kept as well, but worth a look.
+        check("Juice WRLD - Robbery (Audio)", "JuiceWRLD999", "Robbery", "JuiceWRLD999", review = true)
+        check("Love - Seven (HD)", "Courtney Love", "Seven", "Courtney Love", review = true)
+    }
+
+    @Test
+    fun extrasAloneNeedNoLook() {
+        assertFalse(lookupNames("Perfect (Official Video)", "Ed Sheeran", rules).needsReview)
+        assertFalse(lookupNames("Perfect", "Ed Sheeran", rules).needsReview)
+    }
 }

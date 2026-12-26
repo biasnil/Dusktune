@@ -130,38 +130,86 @@ fun bestSongMatch(results: List<FoundInfo>, title: String, artist: String): Foun
  * What Find missing info searches with. [title] / [artist] are the tags
  * cleaned up -- "NSYNC - Bye Bye Bye (Lyrics)" by the channel "7clouds"
  * becomes Bye Bye Bye by NSYNC -- or the tags as they were when cleaning
- * isn't clearly right ([cleaned] false). [searches] are (title, artist)
- * pairs to try in order: the best guess, the same without any bracketed
- * extras, and the other reading.
+ * isn't clearly right ([cleaned] false). [needsReview]: the names are
+ * partly a guess, so someone should look before they go into a file.
+ * [searches] are (title, artist) pairs to try in order: the best guess,
+ * the same without any bracketed extras, and the other readings.
  */
 data class LookupNames(
     val title: String,
     val artist: String,
     val cleaned: Boolean,
     val searches: List<Pair<String, String>>,
+    val needsReview: Boolean = false,
 )
 
 private val BRACKETED = Regex("""\s*[(\[{（【「『][^)\]}）】」』]*[)\]}）】」』]""")
 /** " - Remastered 2011" is version information, not a title after an artist. */
 private val VERSION_WORDS = Regex("""(?i)\b(remaster\w*|version|edit|mix|live|mono|stereo|demo|acoustic|instrumental|bonus)\b""")
+/** "01 - ", "1. " or "07) " in front of a title: its place on the album, not part of its name. */
+private val TRACK_NUMBER = Regex("""^(\d{1,3})(?:\s+[-–—]\s+|\s*[.)]\s+)(?=\S)""")
+/** What stands between the names in an artist tag ("Queen & David Bowie", "Eminem feat. Dido"). */
+private val BETWEEN_ARTISTS = Regex("""(?i)\s*[&,;/+、]\s*|[\s(\[]+(?:feat\.?|ft\.?|featuring|and|with|x|vs\.?)\s+""")
 
 fun lookupNames(title: String, artist: String, rules: TitleRules): LookupNames {
     val typedTitle = title.trim()
     val typedArtist = artist.trim()
-    val suggestion = TitleCleaner.suggest(typedTitle, typedArtist, rules.copy(enabled = true))
+    // "311 - Amber" by 311 and "99 - Toto" by Toto: there the number is a name, not a track number.
+    val numberIsName = titleBesideArtist(TitleCleaner.sides(typedTitle, rules), typedArtist)?.sure == true
+    val number = if (numberIsName) null else TRACK_NUMBER.find(typedTitle)?.groupValues?.get(1)
+    val named = if (number == null) typedTitle else TRACK_NUMBER.replace(typedTitle, "")
+    val suggestion = TitleCleaner.suggest(named, typedArtist, rules.copy(enabled = true))
+    // The artist tag is one side of the title: the tag stays as it is ("Queen & David Bowie"
+    // isn't cut down to "Queen"), only the title gets shorter.
+    val beside = titleBesideArtist(TitleCleaner.sides(named, rules), typedArtist)
+    val newTitle = beside?.title ?: suggestion.title
+    val newArtist = if (beside != null) typedArtist else suggestion.artist
     // Split into a different artist (not just extras taken out of the title).
-    val split = normalizeName(suggestion.artist) != normalizeName(typedArtist)
+    val split = beside == null && normalizeName(suggestion.artist) != normalizeName(typedArtist)
+    val guessed = split || beside?.sure == false
+    // A number alone isn't taken off a tagged song: "3. Adagio" can be its real name.
+    val changed = beside != null || suggestion.changed || (number != null && typedArtist.isEmpty())
     // A tagged song's title isn't taken apart on a guess: only when the artist field is
     // empty, or the name was clearly a video's ("(Lyrics)" came out), and the part
-    // left as the title isn't version information.
-    val trusted = suggestion.changed && suggestion.title.isNotBlank() && !VERSION_WORDS.containsMatchIn(suggestion.title.replace(BRACKETED, "")) &&
-        (!split || typedArtist.isEmpty() || suggestion.removed.isNotEmpty())
-    val best = if (trusted) suggestion.title to suggestion.artist else typedTitle to typedArtist
-    val other = if (trusted) typedTitle to typedArtist else suggestion.title to suggestion.artist
-    val searches = listOf(best, best.first.replace(BRACKETED, "").trim() to best.second, other)
+    // left as the title isn't version information. A number is never the artist on a guess.
+    val trusted = changed && newTitle.isNotBlank() && !VERSION_WORDS.containsMatchIn(newTitle.replace(BRACKETED, "")) &&
+        (!guessed || typedArtist.isEmpty() || suggestion.removed.isNotEmpty()) &&
+        !(split && suggestion.artist.all { it.isDigit() })
+    val best = if (trusted) newTitle to newArtist else typedTitle to typedArtist
+    val searches = listOf(
+        best,
+        best.first.replace(BRACKETED, "").trim() to best.second,
+        suggestion.title to suggestion.artist,
+        typedTitle to typedArtist,
+    )
         .filter { it.first.isNotBlank() }
         .distinctBy { (it.first + "|" + it.second).lowercase(Locale.ROOT) }
-    return LookupNames(best.first, best.second, trusted, searches)
+    // "01" is surely a track number; "22 - Taylor Swift" might be a song's name.
+    val needsReview = trusted && (guessed || suggestion.needsReview || (number != null && !number.startsWith("0")))
+    return LookupNames(best.first, best.second, trusted, searches, needsReview)
+}
+
+/** The other side of a title whose one side is the artist; not [sure] when the names only look alike. */
+private class TitleBesideArtist(val title: String, val sure: Boolean)
+
+/** Looks for the [artist] tag, or one of the names in it, among the title's [sides]. */
+private fun titleBesideArtist(sides: List<Pair<String, String>>, artist: String): TitleBesideArtist? {
+    fun key(name: String) = normalizeName(name).replace(" ", "")
+    fun names(text: String) = text.split(BETWEEN_ARTISTS).map(::key).filter { it.isNotEmpty() }.toSet()
+    val whole = key(artist)
+    if (whole.isEmpty()) return null
+    val tagged = names(artist)
+    val words = " " + normalizeName(artist) + " "
+    // The whole tag, or whole names in it.
+    fun isArtist(side: String) = key(side) == whole || names(side).let { it.isNotEmpty() && tagged.containsAll(it) }
+    // Part of a name: "Queen" in "Queen Official", "Juice WRLD" in "JuiceWRLD999".
+    fun looksLikeArtist(side: String) = key(side).let {
+        it.isNotEmpty() && (" ${normalizeName(side)} " in words || it.length >= 4 && whole.startsWith(it))
+    }
+    fun beside(sure: Boolean, matches: (String) -> Boolean): TitleBesideArtist? =
+        (sides.firstOrNull { matches(it.first) }?.second ?: sides.lastOrNull { matches(it.second) }?.first)
+            ?.let { TitleBesideArtist(it, sure) }
+    return beside(true, ::isArtist) ?: beside(false, ::looksLikeArtist)
 }
 
 /** Like [bestSongMatch], for an album by name (and artist when known), with a cover. */
