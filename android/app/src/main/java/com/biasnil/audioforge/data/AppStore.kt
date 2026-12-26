@@ -155,6 +155,8 @@ data class AppSettings(
     val chartCountry: String = "",
     val podcastChartCountry: String = "",
     val chartKind: ChartKind = ChartKind.Songs,
+    /** Followed charts are checked once a day, with one notification when songs are new (ChartCheckWorker). */
+    val chartNotifications: Boolean = false,
     /** Library: music under 5 seconds or over 15 minutes is left out (see isOutsideLengthLimits) ... */
     val skipShortAndLong: Boolean = true,
     /** ... unless the user added it by hand (track URIs; imported songs are added too). */
@@ -267,6 +269,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 addedByHand = root.optJSONArray("addedByHand").toStringList().toSet(),
                 chartCountry = root.optString("chartCountry", ""),
                 podcastChartCountry = root.optString("podcastChartCountry", ""),
+                chartNotifications = root.optBoolean("chartNotifications", false),
                 chartKind = ChartKind.entries.firstOrNull { it.name == root.optString("chartKind") && it != ChartKind.Podcasts }
                     ?: ChartKind.Songs,
                 volumePercent = root.optInt("volumePercent", 100).coerceIn(0, AppSettings.MAX_VOLUME_PERCENT),
@@ -364,6 +367,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("chartCountry", settings.chartCountry)
             .put("podcastChartCountry", settings.podcastChartCountry)
             .put("chartKind", settings.chartKind.name)
+            .put("chartNotifications", settings.chartNotifications)
             .put("includePhoneLibrary", settings.includePhoneLibrary)
             .put("volumePercent", settings.volumePercent)
             .put("folders", JSONArray(settings.folders))

@@ -149,4 +149,59 @@ class AppleChartsTest {
         f.repo.unfollow(ChartKind.Songs, "us")
         assertFalse(f.repo.isFollowed(ChartKind.Songs, "us"))
     }
+
+    @Test
+    fun newEntriesAddUpUntilTheChartIsViewed() = runBlocking {
+        val f = Fixture(chartJson("a"))
+        val key = f.repo.key(ChartKind.Songs, "us")
+        f.repo.open(ChartKind.Songs, "us")
+        f.repo.follow(ChartKind.Songs, "us")
+        f.nowMs += 24 * 3600_000L
+        f.json = chartJson("a", "b")
+        assertEquals(mapOf(key to 1), f.repo.checkFollowed().newByChart)
+        f.nowMs += 24 * 3600_000L
+        f.json = chartJson("a", "b", "c")
+        assertEquals(mapOf(key to 1), f.repo.checkFollowed().newByChart)
+        assertEquals(setOf("b", "c"), f.repo.follows.value[key]!!.newIds)
+        f.repo.markViewed(ChartKind.Songs, "us")
+        assertEquals(setOf("b", "c"), f.repo.follows.value[key]!!.newIds)
+        f.nowMs += 24 * 3600_000L
+        assertTrue(f.repo.checkFollowed().newByChart.isEmpty())
+        assertTrue(f.repo.follows.value[key]!!.newIds.isEmpty())
+    }
+
+    @Test
+    fun aSecondCheckTheSameDayFindsNothing() = runBlocking {
+        val f = Fixture(chartJson("a"))
+        f.repo.open(ChartKind.Songs, "us")
+        f.repo.follow(ChartKind.Songs, "us")
+        f.nowMs += 24 * 3600_000L
+        f.json = chartJson("b")
+        assertEquals(1, f.repo.checkFollowed().newByChart.size)
+        assertTrue(f.repo.checkFollowed().newByChart.isEmpty())
+    }
+
+    @Test
+    fun followingBeforeTheChartLoadedMarksNothingNew() = runBlocking {
+        val f = Fixture(chartJson("a", "b"))
+        f.repo.follow(ChartKind.Songs, "us")
+        assertTrue(f.repo.checkFollowed().newByChart.isEmpty())
+        assertTrue(f.repo.follows.value[f.repo.key(ChartKind.Songs, "us")]!!.newIds.isEmpty())
+    }
+
+    @Test
+    fun aFailedCheckAsksToTryAgain() = runBlocking {
+        val f = Fixture(chartJson("a"))
+        f.repo.open(ChartKind.Songs, "us")
+        f.repo.follow(ChartKind.Songs, "us")
+        f.nowMs += 24 * 3600_000L
+        f.fail = IOException("timeout")
+        assertTrue(f.repo.checkFollowed().failed)
+    }
+
+    @Test
+    fun onlyRealChartKeysAreAccepted() {
+        assertEquals(ChartKind.Songs to "gb", parseChartKey("Songs:gb"))
+        for (bad in listOf("", "Songs", "Songs:", "Songs:GB", "Songs:../", "Other:gb", "https://x")) assertNull(parseChartKey(bad))
+    }
 }

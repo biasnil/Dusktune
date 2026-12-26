@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -55,6 +56,7 @@ import com.biasnil.audioforge.data.TrackSort
 import com.biasnil.audioforge.data.artistGroups
 import com.biasnil.audioforge.data.audioPermission
 import com.biasnil.audioforge.data.genreGroups
+import com.biasnil.audioforge.data.parseChartKey
 import com.biasnil.audioforge.data.tracksByArtist
 import com.biasnil.audioforge.data.tracksInAlbum
 import com.biasnil.audioforge.data.tracksInGenre
@@ -92,6 +94,17 @@ fun AudioForgeApp(container: AppContainer) {
                 }
             }
         }
+        // A "new songs in your charts" notification: the chart, on the Charts tab with nothing over it.
+        var chartsRequest by remember { mutableIntStateOf(0) }
+        LaunchedEffect(Unit) {
+            container.openChart.collect { key ->
+                val (kind, country) = key?.let(::parseChartKey) ?: return@collect
+                container.openChart.value = null
+                container.store.update { it.copy(chartKind = kind, chartCountry = country, hiddenTabs = it.hiddenTabs - LibraryTab.Charts.name) }
+                stack = emptyList()
+                chartsRequest++
+            }
+        }
         LaunchedEffect(Unit) {
             container.playback.errors.collect { error ->
                 val message = when (error) {
@@ -106,7 +119,7 @@ fun AudioForgeApp(container: AppContainer) {
             Box(Modifier.fillMaxSize()) {
                 // The library stays composed underneath the pages, so its tab,
                 // search text and scroll position are still there on the way back.
-                LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission)
+                LibraryScreen(onOpenPage = openPage, onRequestAudioPermission = requestAudioPermission, chartsRequest = chartsRequest)
                 // After the library's own back handlers (leave the More tab, end
                 // a selection): the last one registered wins, and an open page
                 // has to close first. A page's own handlers come later still.
@@ -193,7 +206,12 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
  * each tab under its large title.
  */
 @Composable
-private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: () -> Unit) {
+private fun LibraryScreen(
+    onOpenPage: (Page) -> Unit,
+    onRequestAudioPermission: () -> Unit,
+    /** Goes up each time the Charts tab has to be shown (a tapped notification). */
+    chartsRequest: Int,
+) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val tracks by container.library.tracks.collectAsStateWithLifecycle()
@@ -212,6 +230,14 @@ private fun LibraryScreen(onOpenPage: (Page) -> Unit, onRequestAudioPermission: 
     var moreTabName by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedKeys = barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()
     if (selectedKey !in selectedKeys) selectedKey = selectedKeys.first()
+    LaunchedEffect(chartsRequest) {
+        if (chartsRequest == 0) return@LaunchedEffect
+        val name = LibraryTab.Charts.name
+        if (barTabs.any { it.name == name }) selectedKey = name else {
+            selectedKey = MORE_KEY
+            moreTabName = name
+        }
+    }
     val moreTab = moreTabs.firstOrNull { it.name == moreTabName }
     BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) { moreTabName = null }
 

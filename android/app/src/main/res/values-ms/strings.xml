@@ -824,4 +824,13 @@
     <plurals name="length_add_all">
         <item quantity="other">Tambah kesemua %d</item>
     </plurals>
+    <string name="chart_notify">Maklumkan saya tentang lagu baharu</string>
+    <string name="chart_notify_note">AudioForge menyemak carta yang anda ikuti kira-kira sekali sehari, walaupun ia ditutup.</string>
+    <string name="chart_notify_refused">Pemberitahuan dimatikan untuk AudioForge. Anda boleh menghidupkannya dalam tetapan telefon. Lagu baharu masih ditanda Baharu di sini.</string>
+    <string name="chart_notify_open_settings">Buka tetapan</string>
+    <string name="chart_channel">Lagu baharu dalam carta anda</string>
+    <string name="chart_notification_text">Ketik untuk melihatnya dalam Carta.</string>
+    <plurals name="chart_notification">
+        <item quantity="other">%d lagu baharu dalam carta anda</item>
+    </plurals>
 </resources>

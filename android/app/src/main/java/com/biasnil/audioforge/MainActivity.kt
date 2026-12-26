@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.biasnil.audioforge.data.parseChartKey
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import com.biasnil.audioforge.playback.PlaybackService
 import com.biasnil.audioforge.ui.AudioForgeApp
@@ -51,12 +52,22 @@ class MainActivity : ComponentActivity() {
                 AudioForgeApp(container)
             }
         }
-        if (savedInstanceState == null) shareLink(intent)
+        if (savedInstanceState == null) {
+            shareLink(intent)
+            openChart(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         shareLink(intent)
+        openChart(intent)
+    }
+
+    /** A "new songs in your charts" notification was tapped. Anything that isn't a known chart is ignored. */
+    private fun openChart(intent: Intent?) {
+        val key = intent?.getStringExtra(EXTRA_CHART) ?: return
+        if (parseChartKey(key) != null) container.openChart.value = key
     }
 
     /** A link shared to the app ("Share" -> AudioForge, GitHub version only) goes to Download from link. */
@@ -99,6 +110,11 @@ class MainActivity : ComponentActivity() {
         } else {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         }
+
+    companion object {
+        /** A chart key ("Songs:us") to open. */
+        const val EXTRA_CHART = "com.biasnil.audioforge.CHART"
+    }
 }
 
 /** The first web link in shared text (apps often share "Title https://..."). */

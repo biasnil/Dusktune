@@ -29,6 +29,9 @@
          a normal permission, granted without asking. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- Charts -> Notify me about new songs. Asked for only when that is turned on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".AudioForgeApplication"
         android:allowBackup="true"
@@ -177,6 +180,19 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- WorkManager is only set up when it's first used (AudioForgeApplication
+             is its Configuration.Provider), not at every start of the app. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
         </provider>
 
         <!-- Android Auto: AudioForge shows up as a media app in the car. -->

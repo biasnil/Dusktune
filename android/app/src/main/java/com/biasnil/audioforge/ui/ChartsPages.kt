@@ -1,5 +1,16 @@
 package com.biasnil.audioforge.ui
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
+import com.biasnil.audioforge.charts.ChartCheckWorker
+import com.biasnil.audioforge.charts.canNotify
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -106,8 +117,13 @@ fun ChartsTab() {
     var actionsFor by remember { mutableStateOf<ChartEntry?>(null) }
     val unsupportedMessage = stringResource(R.string.chart_unsupported_country)
 
+    // Following and "Notify me" decide whether the daily check runs.
+    LaunchedEffect(follows.keys, settings.chartNotifications) {
+        if (follows.isNotEmpty() || settings.chartNotifications) ChartCheckWorker.sync(context.applicationContext, container)
+    }
     LaunchedEffect(key, retry) {
         val result = repo.open(kind, country)
+        repo.markViewed(kind, country)
         status = result
         when (result) {
             ChartLoad.Unsupported -> if (repo.chart(kind, country) == null && settings.chartCountry != lastGoodCountry) {
@@ -142,6 +158,7 @@ fun ChartsTab() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    ChartNotifyRow(settings.chartNotifications) { on -> store.update { it.copy(chartNotifications = on) } }
                 }
             }
         }
@@ -180,6 +197,58 @@ fun ChartsTab() {
                 openYouTubeSearch(context, entry)
             },
             onDismiss = { actionsFor = null },
+        )
+    }
+}
+
+/**
+ * "Notify me about new songs", for all followed charts. Android is only
+ * asked for permission when it's turned on; if that's refused it stays off,
+ * with a way to the system settings, and the New labels work all the same.
+ */
+@Composable
+private fun ChartNotifyRow(on: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var refused by remember { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (canNotify(context)) onChange(true) else refused = true
+    }
+    fun change(wanted: Boolean) = when {
+        !wanted -> onChange(false)
+        canNotify(context) -> onChange(true)
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else -> refused = true
+    }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = on, role = Role.Switch, onValueChange = ::change),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(stringResource(R.string.chart_notify))
+            Text(
+                stringResource(R.string.chart_notify_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
+    }
+    if (refused) {
+        AlertDialog(
+            onDismissRequest = { refused = false },
+            text = { Text(stringResource(R.string.chart_notify_refused)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    refused = false
+                    context.startActivity(
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    )
+                }) { Text(stringResource(R.string.chart_notify_open_settings)) }
+            },
+            dismissButton = { TextButton(onClick = { refused = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

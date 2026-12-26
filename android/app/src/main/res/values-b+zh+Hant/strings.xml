@@ -824,4 +824,13 @@
     <plurals name="length_add_all">
         <item quantity="other">全部加入（%d）</item>
     </plurals>
+    <string name="chart_notify">有新歌時通知我</string>
+    <string name="chart_notify_note">AudioForge 大約每天檢查一次你追蹤的排行榜，App 關閉時也會檢查。</string>
+    <string name="chart_notify_refused">AudioForge 的通知已關閉。你可以在手機設定中開啟。新歌仍會在這裡標為「新」。</string>
+    <string name="chart_notify_open_settings">開啟設定</string>
+    <string name="chart_channel">排行榜新歌</string>
+    <string name="chart_notification_text">點按即可在排行榜中查看。</string>
+    <plurals name="chart_notification">
+        <item quantity="other">你的排行榜有 %d 首新歌</item>
+    </plurals>
 </resources>

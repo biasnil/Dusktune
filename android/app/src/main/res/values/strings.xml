@@ -845,4 +845,14 @@
         <item quantity="one">Add %d file</item>
         <item quantity="other">Add all %d</item>
     </plurals>
+    <string name="chart_notify">Notify me about new songs</string>
+    <string name="chart_notify_note">AudioForge checks the charts you follow about once a day, even when it is closed.</string>
+    <string name="chart_notify_refused">Notifications are off for AudioForge. You can turn them on in the phone\'s settings. New songs are still marked New here.</string>
+    <string name="chart_notify_open_settings">Open settings</string>
+    <string name="chart_channel">New songs in your charts</string>
+    <string name="chart_notification_text">Tap to see them in Charts.</string>
+    <plurals name="chart_notification">
+        <item quantity="one">%d new song in your charts</item>
+        <item quantity="other">%d new songs in your charts</item>
+    </plurals>
 </resources>

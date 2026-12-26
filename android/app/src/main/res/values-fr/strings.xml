@@ -864,4 +864,15 @@
         <item quantity="many">Tout ajouter (%d)</item>
         <item quantity="other">Tout ajouter (%d)</item>
     </plurals>
+    <string name="chart_notify">Me prévenir des nouveaux titres</string>
+    <string name="chart_notify_note">AudioForge vérifie les classements suivis environ une fois par jour, même quand l\'app est fermée.</string>
+    <string name="chart_notify_refused">Les notifications sont désactivées pour AudioForge. Vous pouvez les activer dans les paramètres du téléphone. Les nouveaux titres restent marqués Nouveau ici.</string>
+    <string name="chart_notify_open_settings">Ouvrir les paramètres</string>
+    <string name="chart_channel">Nouveaux titres dans vos classements</string>
+    <string name="chart_notification_text">Touchez pour les voir dans Classements.</string>
+    <plurals name="chart_notification">
+        <item quantity="one">%d nouveau titre dans vos classements</item>
+        <item quantity="many">%d nouveaux titres dans vos classements</item>
+        <item quantity="other">%d nouveaux titres dans vos classements</item>
+    </plurals>
 </resources>

@@ -153,6 +153,7 @@ dependencies {
         exclude(group = "com.google.android.gms")
     }
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime) // Charts: the daily check behind "Notify me"
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

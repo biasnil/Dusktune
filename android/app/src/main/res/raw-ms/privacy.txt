@@ -22,7 +22,7 @@ GitHub (api.github.com): satu permintaan untuk nombor keluaran AudioForge yang t
 
 Apple (itunes.apple.com): perkataan yang anda taip semasa mencari podcast. Gambar rancangan dalam hasil carian dimuatkan daripada pelayan Apple.
 
-Apple (rss.marketingtools.apple.com dan itunes.apple.com), untuk Podcast teratas dan Carta: apabila anda membukanya, negara yang dipilih dan carta yang mana; paling banyak sekali sehari bagi setiap carta. Melanggan rancangan daripada Podcast teratas meminta alamat suapannya daripada Apple. Cari di YouTube membuka YouTube dengan artis dan tajuk lagu; tiada apa-apa dimuat turun.
+Apple (rss.marketingtools.apple.com dan itunes.apple.com), untuk Podcast teratas dan Carta: apabila anda membukanya, negara yang dipilih dan carta yang mana; paling banyak sekali sehari bagi setiap carta. Melanggan rancangan daripada Podcast teratas meminta alamat suapannya daripada Apple. Cari di YouTube membuka YouTube dengan artis dan tajuk lagu; tiada apa-apa dimuat turun. Mengikuti carta tidak mengubah apa-apa dengan sendirinya. Jika anda menghidupkan Maklumkan saya tentang lagu baharu, AudioForge meminta carta yang anda ikuti daripada Apple kira-kira sekali sehari, juga semasa aplikasi ditutup.
 
 Apple (itunes.apple.com), untuk tag dan kulit album yang tiada: apabila anda mengetik Cari maklumat yang tiada dalam penyunting tag, tajuk dan artis lagu; apabila anda menggunakan Cari kulit album yang tiada dalam Tetapan, nama dan artis setiap album, atau bagi lagu tanpa album, tajuk dan artisnya. Kulit album dimuat turun daripada pelayan Apple.
 

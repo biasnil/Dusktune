@@ -44,8 +44,39 @@ data class ChartEntry(
 /** A chart as last loaded, with when (only successful loads are kept). */
 data class CachedChart(val kind: ChartKind, val country: String, val entries: List<ChartEntry>, val fetchedMs: Long)
 
-/** A followed chart: what's been seen so far, and what was new at the last check. */
-data class ChartFollow(val seen: Set<String>, val newIds: Set<String> = emptySet())
+/**
+ * A followed chart: every entry that has been in it so far, and the ones to
+ * label New. [viewed] = the chart was looked at since [newIds] were found;
+ * until then, later checks add to them instead of replacing them.
+ */
+data class ChartFollow(val seen: Set<String>, val newIds: Set<String> = emptySet(), val viewed: Boolean = true)
+
+/** What the daily check of followed charts found. */
+data class ChartCheck(
+    /** Entries that weren't in their chart before, by chart key. */
+    val newByChart: Map<String, Int>,
+    /** A chart couldn't be loaded: worth trying again later. */
+    val failed: Boolean,
+)
+
+/** "Songs:gb" -> its chart, or null for anything that isn't one. */
+fun parseChartKey(key: String): Pair<ChartKind, String>? {
+    val kind = ChartKind.entries.firstOrNull { it.name == key.substringBefore(':') } ?: return null
+    val country = key.substringAfter(':', "")
+    if (country.length != 2 || !country.all { it in 'a'..'z' }) return null
+    return kind to country
+}
+
+/** [follow] after its chart was loaded again with [ids]. Moving up or down isn't new, nor is a first load. */
+fun ChartFollow.withEntries(ids: List<String>): ChartFollow {
+    val added = if (seen.isEmpty()) emptySet() else ids.filterNot { it in seen }.toSet()
+    return ChartFollow(
+        // The current entries last, so they're the ones kept when the list is cut (MAX_SEEN).
+        seen = (seen - ids.toSet()) + ids,
+        newIds = if (viewed) added else newIds.intersect(ids.toSet()) + added,
+        viewed = viewed && added.isEmpty(),
+    )
+}
 
 /** How opening a chart went. */
 enum class ChartLoad { Fresh, Updated, Failed, Unsupported }
@@ -173,8 +204,7 @@ class AppleChartRepository(
             _charts.update { it + (key to CachedChart(kind, country.lowercase(Locale.ROOT), entries, now())) }
             _follows.update { follows ->
                 val follow = follows[key] ?: return@update follows
-                val ids = entries.map { it.id }
-                follows + (key to ChartFollow(seen = follow.seen + ids, newIds = ids.filterNot { it in follow.seen }.toSet()))
+                follows + (key to follow.withEntries(entries.map { it.id }))
             }
             save()
             return ChartLoad.Updated
@@ -184,6 +214,43 @@ class AppleChartRepository(
     }
 
     fun isFollowed(kind: ChartKind, country: String) = key(kind, country) in _follows.value
+
+    /** The chart is on screen: its New labels stay until the next check, which may then replace them. */
+    suspend fun markViewed(kind: ChartKind, country: String) {
+        loaded.await()
+        val key = key(kind, country)
+        if (_follows.value[key]?.viewed != false) return
+        _follows.update { follows -> follows[key]?.let { follows + (key to it.copy(viewed = true)) } ?: follows }
+        save()
+    }
+
+    /** The followed charts, once they've been read from the phone. */
+    suspend fun followedKeys(): Set<String> {
+        loaded.await()
+        return _follows.value.keys
+    }
+
+    /**
+     * The daily check: loads each followed chart that isn't from today and
+     * counts what's new in it. Charts unfollowed meanwhile aren't counted.
+     */
+    suspend fun checkFollowed(): ChartCheck {
+        val found = LinkedHashMap<String, Int>()
+        var failed = false
+        for (key in followedKeys()) {
+            val (kind, country) = parseChartKey(key) ?: continue
+            val before = _follows.value[key]?.seen ?: continue
+            when (open(kind, country)) {
+                ChartLoad.Updated -> {
+                    val added = if (before.isEmpty()) 0 else _charts.value[key]?.entries.orEmpty().count { it.id !in before }
+                    if (added > 0) found[key] = added
+                }
+                ChartLoad.Failed -> failed = true
+                ChartLoad.Fresh, ChartLoad.Unsupported -> Unit
+            }
+        }
+        return ChartCheck(found.filterKeys { it in _follows.value }, failed)
+    }
 
     /** Starts following: what's in the chart now isn't "new". */
     fun follow(kind: ChartKind, country: String) {
@@ -236,6 +303,7 @@ class AppleChartRepository(
                 obj.optString("key") to ChartFollow(
                     seen = obj.optJSONArray("seen").strings().toSet(),
                     newIds = obj.optJSONArray("new").strings().toSet(),
+                    viewed = obj.optBoolean("viewed", true),
                 )
             }
             _charts.value = charts.associateBy { key(it.kind, it.country) } + _charts.value
@@ -273,6 +341,7 @@ class AppleChartRepository(
                     .put("key", key)
                     .put("seen", JSONArray(follow.seen.toList().takeLast(MAX_SEEN)))
                     .put("new", JSONArray(follow.newIds.toList()))
+                    .put("viewed", follow.viewed)
             }))
         withContext(Dispatchers.IO) {
             writeLock.withLock {
