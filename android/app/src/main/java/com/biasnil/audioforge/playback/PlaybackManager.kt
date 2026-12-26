@@ -96,6 +96,26 @@ sealed interface PlaybackError {
     data class Failed(override val name: String) : PlaybackError
 }
 
+/**
+ * Where music really plays, when that's not (only) here: Sync's "Play on".
+ * All but [chosen] are only called while this device follows the other's player.
+ */
+interface PlayerRouting {
+    /**
+     * The user chose [index] of [tracks]. True if it plays on the other
+     * device; [loadPaused] then makes it this device's queue, for coming back.
+     */
+    fun chosen(tracks: List<Track>, index: Int, loadPaused: () -> Unit): Boolean
+    fun play()
+    fun pause()
+    fun toggle()
+    fun next()
+    fun previous()
+    fun seekTo(positionMs: Long)
+    fun cycleShuffle()
+    fun cycleRepeat()
+}
+
 /** What the UI shows about playback. The position isn't in here -- it's polled, see [PlaybackManager.positionMs]. */
 data class PlaybackState(
     val current: Track? = null,
@@ -231,6 +251,19 @@ class PlaybackManager(
     /** Radio: the station's ICY title (see [PlaybackState.liveTitle]). */
     private var liveTitle: String? = null
 
+    /** Sync's "Play on": where buttons and chosen songs go. Null until Sync is used, as is [onChange]. */
+    var routing: PlayerRouting? = null
+    /** Tells Sync about a change; moved = another song, a jump, or play/pause. */
+    var onChange: ((moved: Boolean) -> Unit)? = null
+    /** Set while this device plays along with the other one's player; [queue] stays the user's own meanwhile. */
+    private var following: Following? = null
+    /** Playing on both, and this player leads. */
+    private var leading = false
+    /** The last pause was another app (or a call) taking the sound, or headphones unplugged. */
+    private var soundTaken = false
+    /** [rate], except on both: the other device only plays at normal speed. */
+    private val playRate: Float get() = if (leading || following != null) 1f else rate
+
     /** Spectrum of what's being heard, for the Now Playing visualizer. */
     val visualizer = VisualizerTap()
 
@@ -299,11 +332,34 @@ class PlaybackManager(
      */
     fun playQueue(tracks: List<Track>, startIndex: Int, from: String? = null, startMs: Long = 0L) {
         if (tracks.isEmpty()) return
+        val playsElsewhere = routing?.chosen(tracks, startIndex.coerceIn(tracks.indices)) {
+            openQueue(tracks, startIndex, from, startMs, play = false)
+        }
+        if (playsElsewhere != true) openQueue(tracks, startIndex, from, startMs)
+    }
+
+    /**
+     * [playQueue] on this device, wherever music plays now. [exactStart]:
+     * 0 is the start, also for a song that would resume. [inOrder] turns
+     * shuffle off: the list comes in the order it should play.
+     */
+    fun openQueue(
+        tracks: List<Track>,
+        startIndex: Int,
+        from: String? = null,
+        startMs: Long = 0L,
+        play: Boolean = true,
+        exactStart: Boolean = false,
+        inOrder: Boolean = false,
+    ) {
+        if (tracks.isEmpty()) return
+        forgetFollowing()
         abortHandOff()
         contextName = from
+        if (inOrder) queue.setShuffleMode(ShuffleMode.Off)
         queue.setQueue(tracks, startIndex)
         // 0 = where the song was left, for those that resume (see resumePositionFor).
-        queue.currentItem?.let { load(it, startMs, play = true) }
+        queue.currentItem?.let { load(it, startMs, play, exactStart) }
     }
 
     /** Plays an internet radio station: it replaces the queue. */
@@ -313,11 +369,13 @@ class PlaybackManager(
     fun playShuffled(tracks: List<Track>, from: String? = null) = playQueue(tracks.shuffled(), 0, from)
 
     fun togglePlayPause() {
+        leader?.let { return it.toggle() }
         if (active.player.isPlaying) pause() else play()
     }
 
     fun play() {
-        if (queue.isEmpty) return
+        leader?.let { return it.play() }
+        if (queue.isEmpty && following == null) return
         val held = heldForEdit
         if (held != null) {
             // Its file is being rewritten: it plays once it's back (preparing the empty player would end it).
@@ -333,10 +391,16 @@ class PlaybackManager(
         player.play() // a fading-in track follows along, see SlotListener.onPlayWhenReadyChanged
     }
 
-    fun pause() = active.player.pause()
+    fun pause() = leader?.pause() ?: active.player.pause()
 
     /** A manual skip always hard-cuts, discarding any fade in progress (same as the desktop). */
     fun next() {
+        leader?.let { return it.next() }
+        if (following != null) {
+            // Only finishing the song of a "Both" that ended: on to the user's own queue.
+            endFollowing()
+            return play()
+        }
         abortHandOff()
         queue.cancelPendingNext()
         advance(fromAutoAdvance = false)
@@ -344,6 +408,8 @@ class PlaybackManager(
 
     /** More than 3 s in: back to the start of this song (like iOS); otherwise the previous song. */
     fun previous() {
+        leader?.let { return it.previous() }
+        if (following != null) return seekTo(0)
         abortHandOff()
         queue.cancelPendingNext()
         if (active.track != null && active.player.currentPosition > active.beginMs + RESTART_THRESHOLD_MS) {
@@ -362,6 +428,7 @@ class PlaybackManager(
      * the same track, from its beginning.
      */
     fun seekTo(positionMs: Long) {
+        leader?.let { return it.seekTo(positionMs.coerceAtLeast(0)) }
         if (active.track?.isRadio == true) return // live: nothing to seek in
         abortHandOff()
         val target = positionMs.coerceAtLeast(0)
@@ -430,7 +497,7 @@ class PlaybackManager(
 
     /** Off -> mark A (here) -> mark B (here; loops A..B) -> off. */
     fun cycleAbRepeat() {
-        if (active.track == null) return
+        if (active.track == null || following != null) return
         val now = active.player.currentPosition
         abRepeat = when (val ab = abRepeat) {
             AbRepeat.Off -> AbRepeat.ASet(now)
@@ -446,9 +513,14 @@ class PlaybackManager(
 
     fun positionMs(): Long = active.player.currentPosition
 
-    fun cycleShuffleMode() = editQueue { queue.cycleShuffleMode() }
+    fun cycleShuffleMode() = leader?.cycleShuffle() ?: editQueue { queue.cycleShuffleMode() }
 
-    fun cycleRepeatMode() = editQueue { queue.cycleRepeatMode() }
+    fun cycleRepeatMode() = leader?.cycleRepeat() ?: editQueue { queue.cycleRepeatMode() }
+
+    /** This device's own mode, also while its buttons go to the other one. */
+    fun setShuffleMode(mode: ShuffleMode) = editQueue { queue.setShuffleMode(mode) }
+
+    fun setRepeatMode(mode: RepeatMode) = editQueue { queue.setRepeatMode(mode) }
 
     // --- Queue editing (Play next / Add to queue / Up next) -----------------
 
@@ -478,15 +550,27 @@ class PlaybackManager(
 
     fun removeUpcoming(entryId: Long) = editQueue { queue.removeUpcoming(entryId) }
 
-    fun clearUpcoming() = editQueue { queue.clearUpcoming() }
+    fun clearUpcoming() {
+        if (following == null) editQueue { queue.clearUpcoming() }
+    }
 
     /** Just the "Playing Next" songs. */
-    fun clearQueued() = editQueue { queue.clearQueued() }
+    fun clearQueued() {
+        if (following == null) editQueue { queue.clearQueued() }
+    }
 
     /** Plays queue entry [entryId] now (a tap in Up next). */
     fun jumpTo(entryId: Long) {
+        if (following != null) return // Up next shows no other songs then
+        val route = routing
+        val track = if (route == null) null else _queue.value.let { it.upcoming + it.played }.firstOrNull { it.id == entryId }?.item
+        val playsElsewhere = track != null && route?.chosen(listOf(track), 0) { jumpTo(entryId, play = false) } == true
+        if (!playsElsewhere) jumpTo(entryId, play = true)
+    }
+
+    private fun jumpTo(entryId: Long, play: Boolean) {
         abortHandOff()
-        if (queue.jumpTo(entryId)) queue.currentItem?.let(::load)
+        if (queue.jumpTo(entryId)) queue.currentItem?.let { load(it, 0L, play) }
     }
 
     /** Every song in the queue, in queue order (for Save as playlist). */
@@ -504,7 +588,154 @@ class PlaybackManager(
         queue.restore(resolved)
         val track = queue.currentItem ?: return
         val startMs = position?.takeIf { it.uri == track.uri }?.positionMs ?: 0L
+        following?.let { // the player is busy with the other device's song
+            it.ownPositionMs = startMs
+            return publish()
+        }
         load(track, startMs = startMs, play = false)
+    }
+
+    // --- Sync: "Play on" ---------------------------------------------------
+
+    /** The song on both, which only the other device's player chooses. */
+    private class Following(var ownPositionMs: Long, val ownCountedUri: String?) {
+        var track: Track? = null
+        /** The connection went: this song plays to its end, with its own buttons again. */
+        var finishing = false
+        var shuffleMode = ShuffleMode.Off
+        var repeatMode = RepeatMode.Off
+    }
+
+    /** Whether this player's buttons go to the other device now. */
+    val isFollowing: Boolean get() = following?.finishing == false
+    private val leader: PlayerRouting? get() = if (isFollowing) routing else null
+
+    /** Sound comes out, or will as soon as it's loaded. */
+    val isSounding: Boolean
+        get() = active.player.run {
+            playWhenReady && playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+                (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING)
+        }
+
+    /** It would play, but a call or another app has the sound. */
+    val isInterrupted: Boolean
+        get() = active.player.run {
+            if (playWhenReady) playbackSuppressionReason != Player.PLAYBACK_SUPPRESSION_REASON_NONE else soundTaken
+        }
+
+    val hasNext: Boolean get() = queue.hasNext
+
+    /** The queue in play order and the current song's place in it. */
+    fun playOrder(): Pair<List<Track>, Int> = queue.playOrder()
+
+    /** Radio, podcasts and audiobooks only play on one device. */
+    fun canShare(track: Track): Boolean = !track.isRadio && !isPodcast(track.uri)
+
+    /** Plays at normal speed while the other device follows. */
+    fun setLeading(on: Boolean) {
+        if (leading == on) return
+        leading = on
+        playRateChanged()
+    }
+
+    private fun playRateChanged() {
+        slots.forEach(::applyRate)
+        updateBitPerfect()
+        publish()
+    }
+
+    /** Music comes back from the other device: [track] in the queue if it's there, alone if not. */
+    fun continueWith(track: Track, positionMs: Long, play: Boolean) {
+        endFollowing()
+        abortHandOff()
+        queue.cancelPendingNext()
+        when {
+            queue.currentItem?.uri == track.uri && active.player.mediaItemCount > 0 -> {
+                seekTo(positionMs)
+                if (play) play() else pause()
+            }
+            queue.currentItem?.uri == track.uri || queue.jumpToFirst { it.uri == track.uri } ->
+                queue.currentItem?.let { load(it, positionMs, play, exactStart = true) }
+            else -> openQueue(listOf(track), 0, startMs = positionMs, play = play, exactStart = true)
+        }
+    }
+
+    /** Puts the user's own song aside, paused, to play what the other device plays. */
+    fun startFollowing() {
+        following?.let {
+            it.finishing = false
+            return
+        }
+        abortHandOff()
+        queue.cancelPendingNext()
+        active.player.pause()
+        rememberLongTrackPosition()
+        abRepeat = AbRepeat.Off
+        following = Following(heldForEdit?.positionMs ?: active.player.currentPosition, countedUri)
+        playRateChanged()
+    }
+
+    /** Plays [track] from exactly there, or waits there. */
+    fun followSong(track: Track, positionMs: Long, play: Boolean) {
+        val follow = following ?: return
+        val loaded = follow.track?.uri == track.uri && active.player.mediaItemCount > 0 &&
+            active.player.playbackState != Player.STATE_IDLE
+        follow.track = track
+        if (loaded) {
+            if (!play) active.player.pause()
+            active.player.seekTo(positionMs)
+            if (play) active.player.play()
+            publish()
+        } else {
+            load(track, positionMs, play, exactStart = true)
+        }
+    }
+
+    /** Pauses only here; at [positionMs], if given. */
+    fun followPause(positionMs: Long?) {
+        if (following == null) return
+        active.player.pause()
+        if (positionMs != null && following?.track != null) active.player.seekTo(positionMs)
+    }
+
+    /** The other player's modes, for the buttons that change them. */
+    fun followModes(shuffle: ShuffleMode, repeat: RepeatMode) {
+        val follow = following ?: return
+        if (follow.shuffleMode == shuffle && follow.repeatMode == repeat) return
+        follow.shuffleMode = shuffle
+        follow.repeatMode = repeat
+        publish()
+    }
+
+    /** Gives the user's own queue back, paused where it was; with [finishSong], once this song has ended. */
+    fun endFollowing(finishSong: Boolean = false) {
+        val follow = following ?: return
+        if (finishSong && isSounding) {
+            follow.finishing = true
+            publish()
+            return
+        }
+        forgetFollowing()
+        val own = queue.currentItem
+        if (own != null) {
+            load(own, follow.ownPositionMs, play = false, exactStart = true)
+            countedUri = follow.ownCountedUri // the same play goes on
+        } else {
+            active.player.pause()
+            active.player.stop()
+            active.player.clearMediaItems()
+            publish()
+        }
+    }
+
+    private fun forgetFollowing() {
+        if (following == null) return
+        // Closes its play in the log; without a track, nothing of it is saved as the user's own.
+        val heard = listening.finish()
+        if (heard != null) playLog.append(heard) else playLog.checkpoint(null)
+        following = null
+        active.track = null
+        playRateChanged()
     }
 
     /**
@@ -583,13 +814,25 @@ class PlaybackManager(
             slot.player.setMediaItem(updated.toMediaItem(), hold.positionMs)
             slot.player.prepare()
         }
+        following?.let { if (it.track?.uri == updated.uri) it.track = updated }
         if (hold === fileEdit) fileEdit = null
         publish()
+        onChange?.invoke(true)
     }
 
     // --- Internals ---------------------------------------------------------
 
     private fun advance(fromAutoAdvance: Boolean) {
+        following?.let { follow ->
+            // The other device chooses what's next; here, the end of the song is the end.
+            if (follow.finishing) {
+                endFollowing()
+            } else if (sleepTimer == SleepTimer.EndOfTrack) {
+                setSleepTimer(SleepTimer.Off)
+                pause()
+            }
+            return
+        }
         if (queue.isEmpty) return
         if (fromAutoAdvance && sleepTimer == SleepTimer.EndOfTrack) {
             // Sleep timer "end of current song": stop here, rewound.
@@ -614,8 +857,9 @@ class PlaybackManager(
     /** Hard cut to [track] on the active player. */
     private fun load(track: Track) = load(track, startMs = 0L, play = true)
 
-    private fun load(track: Track, startMs: Long, play: Boolean) {
+    private fun load(track: Track, startMs: Long, play: Boolean, exactStart: Boolean = false) {
         rememberLongTrackPosition() // of the song being left
+        if (!play) active.player.pause()
         val slot = active
         // Back to a song whose file is still being rewritten: resumeAfterFileEdit loads it.
         val edit = fileEdit?.takeIf { it.uri == track.uri && !it.isOverdue }
@@ -626,7 +870,7 @@ class PlaybackManager(
         prepareSlot(slot, track)
         songStarted()
         slot.player.volume = 1f
-        val start = if (startMs == 0L) resumePositionFor(track) ?: slot.beginMs else startMs
+        val start = if (startMs == 0L && !exactStart) resumePositionFor(track) ?: slot.beginMs else startMs
         if (edit != null) {
             edit.positionMs = start
         } else {
@@ -635,6 +879,7 @@ class PlaybackManager(
         }
         if (play) slot.player.play()
         publish()
+        onChange?.invoke(true)
     }
 
     /** Sets [slot] up for [track]: its analysis, silence trim (smart transitions), normal speed, gain. */
@@ -654,6 +899,7 @@ class PlaybackManager(
     private fun applyTrim(slot: Slot) {
         slot.beginMs = 0L
         slot.endMs = Long.MAX_VALUE
+        if (following != null) return // the other device's positions count from the real start
         val analysis = slot.analysis ?: return
         if (!store.settings.value.smartEnabled) return
         if (analysis.audioStartMs > 300) slot.beginMs = (analysis.audioStartMs - 50).coerceAtLeast(0)
@@ -665,10 +911,10 @@ class PlaybackManager(
     }
 
     private fun applyRate(slot: Slot) {
-        slot.player.playbackParameters = PlaybackParameters(rate * slot.rateFactor, pitch)
+        slot.player.playbackParameters = PlaybackParameters(playRate * slot.rateFactor, pitch)
     }
 
-    private fun effectiveRate(slot: Slot): Float = rate * slot.rateFactor
+    private fun effectiveRate(slot: Slot): Float = playRate * slot.rateFactor
 
     /** Bookkeeping when a new song becomes the current one. */
     private fun songStarted() {
@@ -738,6 +984,16 @@ class PlaybackManager(
         val length = player.knownDurationMs ?: return
         val cursor = player.currentPosition
         listening.setLength(length)
+
+        if (following != null) {
+            // Joined somewhere in the song, so only what was really heard counts; and the position isn't the user's own.
+            if (listening.counted != null && countedUri != track.uri) {
+                countedUri = track.uri
+                songData.recordPlay(track.uri)
+            }
+            updateSleepFade(cursor, length)
+            return
+        }
 
         // While playing, remember the position every few seconds in case the app is killed.
         if (player.isPlaying && now - lastPositionSaveMs >= POSITION_SAVE_INTERVAL_MS) {
@@ -837,6 +1093,7 @@ class PlaybackManager(
         if (index > 0) slot.player.removeMediaItems(0, index) // the finished song
         if (slot.beginMs > 0) slot.player.seekTo(slot.beginMs)
         publish()
+        onChange?.invoke(true)
     }
 
     /** Takes a queued gapless song back out of the active player. */
@@ -866,7 +1123,7 @@ class PlaybackManager(
             if (end != null) {
                 volume = ((end - System.currentTimeMillis()) / 30_000f).coerceIn(0f, 1f)
             } else if (sleepTimer == SleepTimer.EndOfTrack) {
-                volume = ((length - cursor) / rate / 10_000f).coerceIn(0f, 1f)
+                volume = ((length - cursor) / playRate / 10_000f).coerceIn(0f, 1f)
             }
         }
         setSleepVolume(volume)
@@ -892,6 +1149,7 @@ class PlaybackManager(
     /** Saves (or clears, near the start or end) the position of the long track or episode that's playing. */
     private fun rememberLongTrackPosition() {
         val track = active.track ?: return
+        if (following != null) return
         if (heldForEdit != null) return // the empty player is at 0; saved when it was stopped
         val duration = active.player.knownDurationMs ?: track.durationMs
         if (!remembersPosition(track.uri, duration)) return
@@ -1024,6 +1282,7 @@ class PlaybackManager(
             it.liveTitle = liveTitle
         }
         publish()
+        onChange?.invoke(true)
     }
 
     /**
@@ -1100,7 +1359,7 @@ class PlaybackManager(
         val settings = store.settings.value
         val track = slot.track
         val skip = when {
-            track == null || track.isRadio -> false
+            track == null || track.isRadio || following != null -> false
             isPodcast(track.uri) -> settings.skipSilencePodcasts
             !settings.skipSilenceSongs -> false
             !slot.effects.heardSound -> true
@@ -1126,7 +1385,7 @@ class PlaybackManager(
         val state = when {
             !settings.bitPerfectUsb -> BitPerfectState.Off
             !bitPerfect.hasDevice() -> BitPerfectState.NoDevice
-            rate != 1f || pitch != 1f -> BitPerfectState.Blocked
+            playRate != 1f || pitch != 1f -> BitPerfectState.Blocked
             format == null || format.sampleRate <= 0 -> _bitPerfectState.value // not playing yet: keep it as it is
             bitPerfect.request(format.sampleRate, format.channelCount) -> BitPerfectState.Active(format.sampleRate, format.channelCount)
             else -> BitPerfectState.Unsupported(format.sampleRate, format.channelCount)
@@ -1166,21 +1425,30 @@ class PlaybackManager(
 
     private fun publish() {
         val player = active.player
+        val follow = following
+        val current = follow?.track ?: queue.currentItem
         _state.value = PlaybackState(
-            current = queue.currentItem,
+            current = current,
             isPlaying = player.isPlaying,
-            durationMs = player.knownDurationMs ?: queue.currentItem?.durationMs ?: 0L,
-            shuffleMode = queue.shuffleMode,
-            repeatMode = queue.repeatMode,
+            durationMs = player.knownDurationMs ?: current?.durationMs ?: 0L,
+            shuffleMode = follow?.shuffleMode ?: queue.shuffleMode,
+            repeatMode = follow?.repeatMode ?: queue.repeatMode,
             volumePercent = volumePercent,
-            rate = rate,
+            rate = playRate,
             sleepTimer = sleepTimer,
             sleepEndsAtMs = sleepEndsAtMs,
             abRepeat = abRepeat,
             liveTitle = liveTitle,
         )
-        if (queue.version != publishedQueueVersion) {
+        val queueChanged = queue.version != publishedQueueVersion
+        if (queueChanged) {
             publishedQueueVersion = queue.version
+            scheduleQueueSave()
+        }
+        if (follow != null) {
+            // Up next would show the user's own songs under one that isn't among them.
+            _queue.value = QueueSnapshot(current = current?.let { QueueEntry(FOLLOWED_ENTRY, it) })
+        } else if (queueChanged || _queue.value.current?.id == FOLLOWED_ENTRY) {
             _queue.value = QueueSnapshot(
                 played = queue.played(),
                 current = queue.currentEntry,
@@ -1189,8 +1457,8 @@ class PlaybackManager(
                 queuedCount = queue.queuedCount(),
                 contextName = contextName,
             )
-            scheduleQueueSave()
         }
+        onChange?.invoke(false)
     }
 
     /** Saves the queue a moment after it last changed, so a burst of edits is one write. */
@@ -1210,7 +1478,7 @@ class PlaybackManager(
             if (isPlaying) consecutiveFailures = 0
             // Paused (or stopped): where to resume next launch.
             if (!isPlaying) {
-                slot.track?.let { queueStore.savePosition(it.uri, slot.player.currentPosition) }
+                if (following == null) slot.track?.let { queueStore.savePosition(it.uri, slot.player.currentPosition) }
                 rememberLongTrackPosition()
             }
             publish()
@@ -1236,6 +1504,18 @@ class PlaybackManager(
             if (slot === active && crossfading) {
                 incoming.player.playWhenReady = playWhenReady
             }
+            if (slot !== active) return
+            soundTaken = !playWhenReady && (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS ||
+                reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)
+            onChange?.invoke(true)
+        }
+
+        override fun onPlaybackSuppressionReasonChanged(playbackSuppressionReason: Int) {
+            if (slot === active) onChange?.invoke(true)
+        }
+
+        override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+            if (slot === active && reason == Player.DISCONTINUITY_REASON_SEEK) onChange?.invoke(true)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -1265,6 +1545,12 @@ class PlaybackManager(
                 slot.player.prepare()
                 return
             }
+            if (slot === active && following != null) {
+                // Not the user's queue: nothing to skip to, and no message for a song they didn't choose here.
+                Log.w(TAG, "Couldn't play along", error)
+                if (following?.finishing == true) endFollowing() else publish()
+                return
+            }
             if (slot === active) {
                 val track = slot.track
                 Log.w(TAG, "Couldn't play ${track?.fileName}", error)
@@ -1288,6 +1574,8 @@ class PlaybackManager(
     }
 
     companion object {
+        /** The one song in [queueState] while following. */
+        private const val FOLLOWED_ENTRY = -1L
         /** Tracks this long get ±15 s buttons and remember where you stopped. */
         const val LONG_TRACK_MS = 10 * 60_000L
         /** A podcast episode counts as played once this close to its end (outros, ads). */
