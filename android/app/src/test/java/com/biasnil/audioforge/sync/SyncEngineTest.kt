@@ -129,7 +129,7 @@ class SyncEngineTest {
         assertEquals("A - Only phone.mp3", pcFiles.names.last())
         assertTrue(phone.parts().isEmpty() && pc.parts().isEmpty())
         eventually("The app may be closed again") { !phone.running && !pc.running }
-        assertEquals(1, phoneFiles.scans)
+        assertEquals(2, phoneFiles.scans) // before comparing, and when the new song is there
 
         for (side in listOf(pc, phone)) {
             assertEquals(CopyState.Done(0, 0, 0, false), side.copyAll())
@@ -428,6 +428,36 @@ class SyncEngineTest {
         phone.copyAll()
         assertEquals(40, phoneFiles.files.size)
         assertEquals(40, phoneFiles.files.values.map { it.bytes.contentHashCode() }.toSet().size)
+    }
+
+    @Test
+    fun aSecondCopyInAPlaylistStaysAlone() = both {
+        val a = phoneFiles.add("a.mp3", file("A", "X", 100_000, size = 5000))
+        val b = phoneFiles.add("a.flac", file("A", "X", 100_000, size = 9000))
+        pcFiles.add("a.m4a", file("A", "X", 100_100, size = 7000))
+        phoneFiles.lists.value = listOf(LocalPlaylist("1", "One", listOf(a)), LocalPlaylist("2", "Two", listOf(b)))
+        phone.engine.start()
+        phone.plan()
+        phone.engine.copy(emptySet(), emptySet())
+        phone.done()
+        assertEquals(listOf(listOf(a), listOf(b)), phoneFiles.lists.value.map { it.uris })
+        assertEquals(listOf(1, 1), pcFiles.lists.value.map { it.uris.size })
+    }
+
+    @Test
+    fun listsStayWhenTheyAreTurnedOffOnTheOtherSide() = both {
+        val a = phoneFiles.add("a.mp3", file("A", "X", 100_000), loved = true)
+        val b = pcFiles.add("a.mp3", file("A", "X", 100_000))
+        phoneFiles.lists.value = listOf(LocalPlaylist("1", "Mine", listOf(a)))
+        pcFiles.lists.value = listOf(LocalPlaylist("1", "Theirs", listOf(b)))
+        phone.lists = false
+        pc.engine.start()
+        pc.plan()
+        pc.engine.copy(emptySet(), emptySet())
+        pc.done()
+        assertEquals(listOf("Mine"), phoneFiles.lists.value.map { it.name })
+        assertEquals(listOf("Theirs"), pcFiles.lists.value.map { it.name })
+        assertFalse(pcFiles.files.getValue(b).loved)
     }
 
     @Test
@@ -749,7 +779,7 @@ class SyncEngineTest {
         val half = CopyProgress(done = 1, total = 2)
         val all = CopyProgress(done = 1, failed = 1, total = 2)
         assertTrue(filesMove(CopyState.Copying(all, half, waiting = false, byOther = true)))
-        assertFalse(filesMove(CopyState.Copying(all, half, waiting = true, byOther = true)))
+        assertTrue(filesMove(CopyState.Copying(all, half, waiting = true, byOther = true)))
         assertFalse(filesMove(CopyState.Copying(all, all, waiting = false, byOther = false)))
         assertFalse(filesMove(CopyState.Copying(CopyProgress(), CopyProgress(), waiting = false, byOther = true)))
         assertFalse(filesMove(CopyState.Idle))

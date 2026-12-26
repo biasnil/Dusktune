@@ -1071,7 +1071,7 @@
     <string name="sync_both">Les deux</string>
     <string name="sync_play_here_note">La musique est lue ici.</string>
     <string name="sync_play_there_note">La musique est lue sur %s. Ce téléphone se tait et sert de télécommande.</string>
-    <string name="sync_play_both_note">Les deux lisent le même titre, piloté par ce téléphone. Un léger décalage est possible.</string>
+    <string name="sync_play_both_note">Les deux lisent le même titre. Un léger décalage est possible.</string>
     <string name="sync_play_music_only">Les podcasts, livres audio et radios ne sont lus que sur ce téléphone.</string>
     <string name="sync_play_needs_update">AudioForge sur %s doit être mis à jour pour cela.</string>
     <string name="sync_play_here">Écouter sur ce téléphone</string>

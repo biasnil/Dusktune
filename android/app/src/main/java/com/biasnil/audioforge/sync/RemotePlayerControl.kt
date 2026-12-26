@@ -222,8 +222,11 @@ class RemotePlayerControl(
                 startJob?.cancel()
                 local.followPause(null) // or it would go on by itself after the call
             }
-            // Started again on this device.
-            if (role == Role.None && _playOn.value == PlayOn.There && now.playing && !choosing.isLocked) _playOn.value = PlayOn.Here
+            // Started again on this device, on the lock screen for example: the music is here now, not on both.
+            if (role == Role.None && _playOn.value == PlayOn.There && now.playing && !choosing.isLocked) {
+                _playOn.value = PlayOn.Here
+                if (_player.value?.playing == true) command("pause")
+            }
         }
     }
 
@@ -543,7 +546,8 @@ class RemotePlayerControl(
     private suspend fun bringBack(pauseThere: Boolean): Boolean {
         val there = lastHeard
         val connected = link.peer.value != null
-        val position = there?.positionAt(link.clock()) ?: 0
+        // Without a connection nobody knows how far it went on: the last state it sent counts.
+        val position = there?.let { if (connected) it.positionAt(link.clock()) else it.posMs } ?: 0
         val track = there?.e?.takeIf { !there.live }?.let { e -> pairs.mine(e) ?: copied.entries.firstOrNull { it.value == e }?.key }?.let(trackOf)
         leaveGroup()
         _playOn.value = PlayOn.Here
@@ -798,6 +802,8 @@ class RemotePlayerControl(
     private inner class Routing : PlayerRouting {
         override fun chosen(tracks: List<Track>, index: Int, loadPaused: () -> Unit): Boolean {
             val track = tracks.getOrNull(index) ?: return false
+            choices++ // a copy that is still on its way for "Copy it and play" is not played any more
+            missing = null
             if (role == Role.Follower) {
                 if (!local.canShare(track)) {
                     launched { leaveGroup() }

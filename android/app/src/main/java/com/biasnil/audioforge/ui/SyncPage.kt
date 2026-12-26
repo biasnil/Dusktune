@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -58,6 +59,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.audioPermission
 import com.biasnil.audioforge.sync.CopyState
 import com.biasnil.audioforge.sync.FoundDevice
 import com.biasnil.audioforge.sync.LinkProblem
@@ -87,7 +89,8 @@ fun SyncPage(onOpenPage: (Page) -> Unit, modifier: Modifier = Modifier) {
     LifecycleStartEffect(Unit) {
         if (method == PairMethod.Show && pairing.state.value == PairState.Off) pairing.showCode()
         onStopOrDispose {
-            if (!context.isTurning() && pairing.state.value is PairState.Showing) pairing.stop()
+            // Also while it waits for Wi-Fi: it would go on in the background with nobody looking.
+            if (!context.isTurning() && method == PairMethod.Show && pairing.state.value !is PairState.Paired) pairing.stop()
         }
     }
     DisposableEffect(Unit) {
@@ -121,6 +124,22 @@ fun SyncPage(onOpenPage: (Page) -> Unit, modifier: Modifier = Modifier) {
         copying.start()
     }
     val startSync = rememberAskNotificationsFirst(::syncNow)
+    var noMusicAccess by rememberSaveable { mutableStateOf(false) }
+    val askMusic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        container.library.onAppResumed()
+        if (allowed) startSync() else noMusicAccess = true
+    }
+    if (noMusicAccess) AlertDialog(
+        onDismissRequest = { noMusicAccess = false },
+        text = { Text(stringResource(R.string.library_needs_permission)) },
+        confirmButton = {
+            TextButton(onClick = {
+                noMusicAccess = false
+                openScreen(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) // Android doesn't ask again after two refusals
+            }) { Text(stringResource(R.string.sync_camera_settings)) }
+        },
+        dismissButton = { TextButton(onClick = { noMusicAccess = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 
     val name = plainText(pairedName.orEmpty()).ifEmpty { stringResource(R.string.sync_other_device) }
     val step = syncStep(pair, pairedName, copy, method, another)
@@ -157,7 +176,11 @@ fun SyncPage(onOpenPage: (Page) -> Unit, modifier: Modifier = Modifier) {
             sync = sync,
             name = plainText(step.name).ifEmpty { name },
             justPaired = step.justPaired,
-            onSync = startSync,
+            onSync = {
+                // Without it the phone would seem to have no songs at all.
+                if (container.store.settings.value.includePhoneLibrary && !container.library.hasAudioPermission.value) askMusic.launch(audioPermission)
+                else startSync()
+            },
             onPairAnother = {
                 pairing.stop()
                 another = true

@@ -189,6 +189,7 @@ class SyncEngine(
         handle("sync.stop") { session?.let { s -> scope.launch { close(s, if (s.driver || s.copying) result(s, stopped = true) else CopyState.Idle) } } }
         handle("lists.put") { message ->
             val s = session?.takeIf { !it.driver && !it.closing } ?: throw SyncException("bad")
+            if (!withLists()) return@handle // turned off on this device: nothing is taken, and nothing given
             s.inLists = true
             _state.value = CopyState.Lists
             lists.merge(SyncLists.read(message.json)).forEach { (name, count) -> s.missing.merge(name, count, Int::plus) }
@@ -196,7 +197,7 @@ class SyncEngine(
         handle("lists.get") { message ->
             val s = session?.takeIf { !it.driver && !it.closing } ?: throw SyncException("bad")
             val from = message.json.optInt("from", 0)
-            if (from == 0) s.pages = lists.pages()
+            if (from == 0) s.pages = if (withLists()) lists.pages() else SyncLists.pages(SentLists(emptyList(), emptyList()))
             val index = if (from == 0) 0 else s.pages.indexOfFirst { it.optInt("next", -1) == from } + 1
             if (from != 0 && index == 0) throw SyncException("bad")
             message.answer("lists", s.pages[index])
@@ -384,6 +385,7 @@ class SyncEngine(
 
     private suspend fun makePlan(s: Session): SyncPlan {
         songs.hold(true)
+        library.rescan() // what came or went since the last look would be copied twice, or missed
         val theirs = songs.readTheirs()
         songs.readMine()
         val compared = songs.compare()
@@ -501,6 +503,8 @@ class SyncEngine(
         songs.hold(true)
         show(s)
         s.scope.launch { watchConnection(s) }
+        // As in makePlan(). If it takes longer, the driver's lib.get waits for it.
+        withTimeoutOrNull(RESCAN_WAIT_MS) { library.rescan() }
         ready(message)
     }
 
@@ -531,6 +535,7 @@ class SyncEngine(
         s.wantParts = ArrayList()
         s.copying = true
         s.inLists = false
+        s.missing.clear() // after a reconnect the lists come again
         val before = s.part
         s.part = s.scope.launch {
             before?.cancelAndJoin()
@@ -613,7 +618,10 @@ class SyncEngine(
                 val fetched = receiver.fetch(song, s.device.orEmpty()) { s.current = it }
                 // Not to be cut in half by Stop: a song that is there but not known here would come twice.
                 withContext(NonCancellable) {
-                    s.arrived(song, library.save(fetched.file, safeSongName(fetched.name), song.ext))
+                    val uri = library.save(fetched.file, safeSongName(fetched.name), song.ext)
+                    s.arrived(song, uri)
+                    // At once: the app may be closed before the last song is there.
+                    s.device?.let { memory.addPairs(it, listOf(library.entryId(uri) to song.e)) }
                     withContext(Dispatchers.IO) { fetched.file.parentFile?.listFiles { file -> file.name.startsWith(song.e) }?.forEach { it.delete() } }
                 }
             } catch (e: CancellationException) {
@@ -709,6 +717,8 @@ class SyncEngine(
     }
 
     private companion object {
+        /** The driver waits 15 s for the answer. */
+        const val RESCAN_WAIT_MS = 10_000L
         /** Ids in one "sync.want", and altogether. */
         const val MAX_IDS = 20_000
         const val MAX_WANT = 100_000

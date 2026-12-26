@@ -3,6 +3,7 @@ package com.biasnil.audioforge.sync
 import com.biasnil.audioforge.data.writeAtomically
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -12,6 +13,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * What Sync remembers about a device, by its fingerprint: which song there
@@ -22,6 +24,7 @@ class SyncMemory(private val file: File, private val scope: CoroutineScope) {
 
     private val lock = Mutex()
     private val writeLock = Mutex()
+    private val writeWaits = AtomicBoolean()
     private var devices: HashMap<String, Device>? = null
 
     /** (own entry, theirs). */
@@ -38,8 +41,12 @@ class SyncMemory(private val file: File, private val scope: CoroutineScope) {
 
     private suspend fun change(device: String, add: (Device) -> Boolean) {
         val changed = lock.withLock { add(load().getOrPut(device) { Device() }) }
-        // Written beside the caller, which may be holding up the connection.
-        if (changed) scope.launch(Dispatchers.IO) { writeLock.withLock { write() } }
+        // Written beside the caller, which may be holding up the connection, and once for a burst of songs.
+        if (changed && writeWaits.compareAndSet(false, true)) scope.launch(Dispatchers.IO) {
+            delay(WRITE_DELAY_MS)
+            writeWaits.set(false)
+            writeLock.withLock { write() }
+        }
     }
 
     private suspend fun load(): HashMap<String, Device> = devices ?: withContext(Dispatchers.IO) { read() }.also { devices = it }
@@ -86,5 +93,6 @@ class SyncMemory(private val file: File, private val scope: CoroutineScope) {
 
     private companion object {
         const val MAX = 300_000
+        const val WRITE_DELAY_MS = 500L
     }
 }

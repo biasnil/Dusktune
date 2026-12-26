@@ -120,7 +120,12 @@ class LibraryRepository(
                 val hasPermission = checkAudioPermission()
                 _hasAudioPermission.value = hasPermission
                 val (phone, folders) = withContext(Dispatchers.IO) {
-                    val phone = if (settings.includePhoneLibrary && hasPermission) mediaStore.queryMusic() else emptyList()
+                    val phone = when {
+                        settings.includePhoneLibrary -> if (hasPermission) mediaStore.queryMusic() else emptyList()
+                        // Songs that Sync brought still show without the rest of the phone's music.
+                        settings.addedByHand.isEmpty() -> emptyList()
+                        else -> mediaStore.queryMusic().filter { it.uri in settings.addedByHand && it.folderKey.endsWith("|Music/AudioForge/") }
+                    }
                     phone to settings.folders.flatMap { folderSource.scan(it) }
                 }
                 phoneTracks = phone

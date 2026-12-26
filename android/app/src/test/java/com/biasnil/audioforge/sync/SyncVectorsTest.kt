@@ -22,7 +22,7 @@ class SyncVectorsTest {
     private fun JSONArray.objects() = (0 until length()).map(::getJSONObject)
     private fun JSONArray.strings() = (0 until length()).map(::getString)
     private fun hex(text: String) = text.hexToBytes(text.length / 2)!!
-    private fun song(o: JSONObject) = SyncSong(o.optString("e", "?"), o.getString("title"), o.getString("artist"), durMs = o.getLong("durMs"), size = o.getLong("size"))
+    private fun song(o: JSONObject) = SyncSong(o.optString("e", "?"), o.getString("title"), o.getString("artist"), durMs = o.getLong("durMs"), size = o.getLong("size"), hidden = o.optBoolean("hidden"))
 
     @Test
     fun codes() = vectors.getJSONArray("codes").objects().forEach {
@@ -101,6 +101,18 @@ class SyncVectorsTest {
         assertEquals(listOf("q3"), result.phoneOnly.map { it.e })
         assertEquals("q1", result.phoneOf["p1"])
         assertEquals(listOf("p3"), result.pcToCheck.map { it.e })
+    }
+
+    @Test
+    fun hiddenSongsAreNeverPlayed() = vectors.getJSONArray("standIns").objects().forEach { v ->
+        val pc = v.getJSONArray("pc").objects().map(::song)
+        val phone = v.getJSONArray("phone").objects().map(::song)
+        val shown = (pc + phone).filterNot { it.hidden }.mapTo(HashSet()) { it.e }
+        fun JSONObject.map() = keys().asSequence().associateWith(::getString)
+        val result = SongMatch.partners(pc, phone)
+        assertEquals(v.getJSONObject("phoneOf").map(), result.phoneOf.filter { it.key in shown && it.value in shown })
+        assertEquals(v.getJSONObject("pcOf").map(), result.pcOf.filter { it.key in shown && it.value in shown })
+        assertEquals(emptyList<String>(), result.phoneOnly.map { it.e } - "q3")
     }
 
     @Test

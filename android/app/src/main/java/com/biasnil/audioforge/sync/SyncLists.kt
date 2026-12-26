@@ -44,7 +44,9 @@ class SyncLists(private val library: LocalLibrary, private val songs: SyncSongs)
                 own[key(name)] = LocalPlaylist(library.createPlaylist(name, uris), name, uris)
             } else {
                 val have = list.uris.toHashSet()
-                val new = uris.filter { it !in have }
+                // Of two copies here the other device knows one: the list may hold the second.
+                val haveThere = list.uris.mapNotNullTo(HashSet()) { uri -> mine.byUri[uri]?.let { songs.theirs(it.song.e) } }
+                val new = entries.filter { it !in haveThere }.mapNotNull { here(it)?.uri }.distinct().filter { it !in have }
                 if (new.isNotEmpty()) {
                     library.addToPlaylist(list.id, new)
                     own[key(name)] = list.copy(uris = list.uris + new)

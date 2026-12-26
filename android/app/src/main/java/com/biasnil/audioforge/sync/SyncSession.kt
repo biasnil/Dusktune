@@ -111,7 +111,7 @@ internal class SyncSession(
         waiting[id] = mine
         try {
             if (!isOpen) throw SyncException(SyncException.LOST)
-            val got = withTimeoutOrNull(times.answer) {
+            val got = withTimeoutOrNull(if (transfer) times.answer * 4 else times.answer) { // it may stand behind a lot of file data
                 send(Out(message(type, fields).put("id", id)))
                 mine.answer.await()
             } ?: throw SyncException(SyncException.LOST)

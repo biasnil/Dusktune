@@ -298,6 +298,104 @@
    ]
   ]
  },
+ "standIns": [
+  {
+   "pc": [
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 200000,
+     "size": 0,
+     "e": "p1"
+    },
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 201000,
+     "size": 0,
+     "e": "p2"
+    },
+    {
+     "title": "Hello",
+     "artist": "Adele",
+     "durMs": 206000,
+     "size": 0,
+     "e": "p3"
+    },
+    {
+     "title": "Only PC",
+     "artist": "A",
+     "durMs": 200000,
+     "size": 0,
+     "e": "p4"
+    }
+   ],
+   "phone": [
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 201200,
+     "size": 0,
+     "e": "q1"
+    },
+    {
+     "title": "Hello",
+     "artist": "Adele",
+     "durMs": 200000,
+     "size": 0,
+     "e": "q2"
+    },
+    {
+     "title": "Only phone",
+     "artist": "A",
+     "durMs": 200000,
+     "size": 0,
+     "e": "q3"
+    }
+   ],
+   "phoneOf": {
+    "p2": "q1",
+    "p1": "q1"
+   },
+   "pcOf": {
+    "q1": "p2"
+   }
+  },
+  {
+   "pc": [
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 200000,
+     "size": 0,
+     "e": "p1"
+    }
+   ],
+   "phone": [
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 200000,
+     "size": 0,
+     "e": "h0",
+     "hidden": true
+    },
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 201000,
+     "size": 0,
+     "e": "h1"
+    }
+   ],
+   "phoneOf": {
+    "p1": "h1"
+   },
+   "pcOf": {
+    "h1": "p1"
+   }
+  }
+ ],
  "songs": [
   {
    "a": {

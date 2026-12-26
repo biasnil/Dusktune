@@ -110,7 +110,8 @@ def compare(a, b):
 
 
 def partners(pc, phone):
-    """One-to-one pairs (pc id, phone id, result), the same on both devices. Entries also have "e"."""
+    """One-to-one pairs (pc id, phone id, result), the same on both devices. Entries also have "e".
+    For playing, playlists and Loved see stand_ins()."""
     found = []
     for p in pc:
         for q in phone:
@@ -124,6 +125,21 @@ def partners(pc, phone):
             used |= {("pc", p), ("phone", q)}
             pairs.append([p, q, result])
     return pairs
+
+
+def stand_ins(pc, phone):
+    """The song to use on the other device: {pc id: phone id}, {phone id: pc id}. Only "same", second copies
+    too, and never a hidden song: if the one-to-one partner is hidden, the first shown "same" song."""
+    pairs = [(p, q) for p, q, result in partners(pc, phone) if result == "same"]
+    hidden = {s["e"] for s in pc + phone if s.get("hidden")}
+    found = sorted((abs(p["durMs"] - q["durMs"]) if p["durMs"] and q["durMs"] else 1 << 60, p["e"], q["e"])
+                   for p in pc for q in phone if compare(p, q) == "same")
+    phone_of, pc_of = {}, {}
+    for p, q in pairs + [(p, q) for _, p, q in found]:
+        if p not in hidden and q not in hidden:
+            phone_of.setdefault(p, q)
+            pc_of.setdefault(q, p)
+    return phone_of, pc_of
 
 
 # --- Vectors --------------------------------------------------------------------------
@@ -182,6 +198,8 @@ def vectors():
     pc = [dict(song("Halo", "Beyonce"), e="p1"), dict(song("Halo", "Beyonce", 201000), e="p2"), dict(song("Hello", "Adele", 206000), e="p3"),
           dict(song("Only PC", "A"), e="p4")]
     phone = [dict(song("Halo", "Beyonce", 201200), e="q1"), dict(song("Hello", "Adele"), e="q2"), dict(song("Only phone", "A"), e="q3")]
+    # Hidden "h0" is the closest, but only the shown "h1" can be played.
+    hidden_pc, hidden_phone = [dict(song("Halo", "Beyonce"), e="p1")], [dict(song("Halo", "Beyonce"), e="h0", hidden=True), dict(song("Halo", "Beyonce", 201000), e="h1")]
     typed = ["K7QF-2M9X", " k7qf 2m9x ", "KOQF-ILMX", "K7QF-2M9", "K7QF-2M9U", ""]
     return {
         "protocol": 1,
@@ -195,6 +213,7 @@ def vectors():
         "titles": [dict(zip(("title", "name", "versions", "words"), (t, *title_parts(t)))) for t in
                    ["Hello (Live)", "Hello - Live at the Hall", "Song - Other Part", "[Untitled]", "Creep [Acoustic Version]", "One (feat. Two) (Remix)", "Wall (Part 1)"]],
         "partners": {"pc": pc, "phone": phone, "pairs": partners(pc, phone)},
+        "standIns": [dict(zip(("pc", "phone", "phoneOf", "pcOf"), (a, b, *stand_ins(a, b)))) for a, b in ((pc, phone), (hidden_pc, hidden_phone))],
         "songs": [{"a": a, "b": b, "result": compare(a, b)} for a, b in cases],
     }
 

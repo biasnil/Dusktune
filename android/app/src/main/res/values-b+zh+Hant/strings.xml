@@ -1001,7 +1001,7 @@
     <string name="sync_both">兩台裝置</string>
     <string name="sync_play_here_note">音樂在這裡播放。</string>
     <string name="sync_play_there_note">音樂在 %s 上播放。這支手機不出聲，作為遙控器使用。</string>
-    <string name="sync_play_both_note">兩台裝置播放同一首歌，由這支手機控制。聲音可能略有先後。</string>
+    <string name="sync_play_both_note">兩台裝置播放同一首歌。聲音可能略有先後。</string>
     <string name="sync_play_music_only">Podcast、有聲書和電台只能在這支手機上播放。</string>
     <string name="sync_play_needs_update">需要更新 %s 上的 AudioForge 才能使用。</string>
     <string name="sync_play_here">在這支手機上播放</string>

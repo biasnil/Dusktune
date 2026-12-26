@@ -41,6 +41,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
+import java.security.UnrecoverableKeyException
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -186,14 +187,25 @@ class SyncConnection(
 
     // --- Connecting ----------------------------------------------------------
 
-    private suspend fun me(): SyncIdentity = identityLock.withLock {
-        identity ?: blocking({}) {
-            try {
-                identities.load() ?: identities.make()
-            } catch (e: Exception) {
-                throw IOException("No key", e)
-            }
-        }.also { identity = it }
+    /** With [renew] (the user is pairing), a key that can't be read any more is replaced: nothing else would ever help. */
+    private suspend fun me(renew: Boolean = false): SyncIdentity = identityLock.withLock {
+        // Not to be left half-way: a key made after all would take the place of the next one.
+        identity ?: withContext(NonCancellable) {
+            blocking({}) {
+                try {
+                    val saved = try {
+                        identities.load()
+                    } catch (e: UnrecoverableKeyException) {
+                        if (!renew) throw e
+                        null
+                    }
+                    saved ?: identities.make()
+                } catch (e: Exception) {
+                    SyncLog.log("No key", e)
+                    throw IOException("No key", e)
+                }
+            }.also { identity = it }
+        }
     }
 
     /** This device's identity, or null if it isn't the one that was paired: then it's not paired any more. */
@@ -284,9 +296,9 @@ class SyncConnection(
             null
         }
         attempt(store.addresses)?.let { return it }
-        val tried = HashSet<SyncAddress>()
+        val tried = HashSet<String>() // one go for each device, however many answers it sends
         return SyncFinder.find(network, ports.find, times.askAt, times.listen)
-            .filter { it.device.kind == "pc" && it.device.key == paired.key && tried.add(it.device.address) }
+            .filter { it.device.kind == "pc" && it.device.key == paired.key && tried.add(it.device.address.host) }
             .mapNotNull { attempt(listOf(it.device.address)) }
             .firstOrNull() ?: throw failure
     }
@@ -457,7 +469,8 @@ class SyncConnection(
         idle.cancel()
         // It broke off while a file was on its way. Whoever waits for the rest of it learns that
         // from the connection as a whole: it goes, and comes back in a second.
-        if (!done && session.idleMs() < times.silence + 5_000) main.close()
+        // (Not when this device let go of both: then the goodbye is still on its way.)
+        if (!done && control === main && session.idleMs() < times.silence + 5_000) main.close()
     }
 
     // --- Listening -------------------------------------------------------------
@@ -620,7 +633,7 @@ class SyncConnection(
     override fun showCode() {
         synchronized(lock) { if (run?.showing == true && run?.job?.isActive == true) return }
         start(PairState.Off, showing = true) {
-            val me = me()
+            val me = me(renew = true)
             if (listens) return@start showCodes(me)
             val hearing = network.hearBroadcasts()
             try {
@@ -684,7 +697,7 @@ class SyncConnection(
             // Two phones, or two PCs, have nothing to connect with.
             if (qr.kind == self.kind) throw LinkFailure(LinkProblem.NotFound)
             if (!hasNetwork()) throw LinkFailure(LinkProblem.NoWifi)
-            val me = me()
+            val me = me(renew = true)
             join(me, connectAny(me, qr.addresses, qr.fingerprint, times.connect), "qr", qr.secret)
         }
     }
@@ -740,7 +753,7 @@ class SyncConnection(
 
     /** Tries the code with each of [devices], all with the name the user knows: a false answer can carry any name. */
     private suspend fun PairRun.joinAny(devices: List<FoundDevice>, code: String) {
-        val me = me()
+        val me = me(renew = true)
         var failure = LinkFailure(LinkProblem.NotFound)
         for (device in devices) {
             try {
@@ -765,6 +778,7 @@ class SyncConnection(
     }
 
     override fun connectNow() {
+        if (_peer.value == null) _problem.value = null // it's being tried again
         again.trySend(Unit)
         asked.trySend(Unit)
     }

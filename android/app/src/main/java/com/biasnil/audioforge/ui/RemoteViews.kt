@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -81,6 +82,7 @@ import com.biasnil.audioforge.sync.SyncFeature
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -533,6 +535,7 @@ fun RemoteNotices(sync: SyncFeature, snackbar: SnackbarHostState) {
     val owner = LocalLifecycleOwner.current
     val name by rememberUpdatedState(pairedDeviceName(sync))
     val notice by sync.remote.notices.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     LaunchedEffect(sync, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             sync.remote.notices.collect { said ->
@@ -564,6 +567,7 @@ fun RemoteNotices(sync: SyncFeature, snackbar: SnackbarHostState) {
                 TextButton(onClick = {
                     sync.remote.copyAndPlay()
                     sync.remote.noticeShown()
+                    scope.launch { snackbar.showSnackbar(context.getString(R.string.sync_copying)) }
                 }) { Text(stringResource(R.string.sync_copy_and_play)) }
             },
             dismissButton = { TextButton(onClick = sync.remote::noticeShown) { Text(stringResource(R.string.cancel)) } },

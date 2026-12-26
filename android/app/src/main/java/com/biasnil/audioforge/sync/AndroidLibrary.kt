@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.os.StatFs
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.system.Os
 import android.system.OsConstants
@@ -64,6 +65,8 @@ class AndroidLibrary(
         // Without the permission the app sees none of the phone's songs, and would have them all copied again.
         if (readsPhone && !library.hasAudioPermission.value) throw IOException("No access to the music")
         return withContext(Dispatchers.IO) {
+            // A card that is out has no songs either, and they would all be copied again.
+            settings.folders.forEach { if (!canList(Uri.parse(it))) throw IOException("An added folder can't be read") }
             val shown = library.tracks.value
             val shownUris = shown.mapTo(HashSet()) { it.uri }
             // With the phone's own music turned off it is still there, also what Sync has saved.
@@ -71,6 +74,13 @@ class AndroidLibrary(
             // One file seen twice (phone library and an added folder) is one song, and the shown one.
             mergeSources(shown, rest.filter { it.uri !in shownUris }).map { it.toLocal(hidden = it.uri !in shownUris) }
         }
+    }
+
+    private fun canList(tree: Uri): Boolean = try {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        resolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { true } ?: false
+    } catch (e: Exception) {
+        false
     }
 
     private fun Track.toLocal(hidden: Boolean): LocalSong {

@@ -20,17 +20,24 @@ import java.io.File
 /** Paused this long with the app closed, the phone lets the connection go. */
 private const val KEEP_AFTER_PAUSE_MS = 10 * 60_000L
 
+private const val KEEP_AFTER_LEAVING_MS = 5_000L
+
 /** Puts the parts of Sync together. On the main thread; reads no files itself. */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun createSync(context: Context, app: AppContainer): SyncFeature {
-    if (BuildConfig.DEBUG) SyncLog.out = { text, cause -> Log.d("Sync", text, cause) }
+    if (BuildConfig.DEBUG) SyncLog.out = { text, cause -> Log.d("Sync", if (cause == null) text else "$text: $cause") }
     val scope = app.appScope
     val copyingNow = MutableStateFlow(false)
     val playedLately = app.playback.state.map { it.isPlaying }.distinctUntilChanged().transformLatest { playing ->
         if (!playing) delay(KEEP_AFTER_PAUSE_MS)
         emit(playing)
     }.stateIn(scope, SharingStarted.Eagerly, false)
-    val persistent = combine(app.appVisible, copyingNow) { visible, copying -> visible || copying }.stateIn(scope, SharingStarted.Eagerly, app.appVisible.value)
+    // Turning the phone, or a look at another app, is no reason to hang up.
+    val visible = app.appVisible.transformLatest { on ->
+        if (!on) delay(KEEP_AFTER_LEAVING_MS)
+        emit(on)
+    }
+    val persistent = combine(visible, copyingNow) { visible, copying -> visible || copying }.stateIn(scope, SharingStarted.Eagerly, app.appVisible.value)
     val wanted = combine(persistent, playedLately) { a, b -> a || b }.stateIn(scope, SharingStarted.Eagerly, app.appVisible.value)
 
     val link = SyncConnection.create(context, scope.coroutineContext[Job], wanted, persistent)
@@ -52,7 +59,7 @@ fun createSync(context: Context, app: AppContainer): SyncFeature {
         coverOf = { app.coverArt.forOtherDevice(it) },
     )
     scope.launch {
-        copying.engine.state.collect { copyingNow.value = it is CopyState.Reading || it is CopyState.Copying || it is CopyState.Lists }
+        copying.engine.state.collect { copyingNow.value = it is CopyState.Reading || it is CopyState.Ready || it is CopyState.Copying || it is CopyState.Lists }
     }
     return SyncFeature(link, link, copying.engine, remote)
 }

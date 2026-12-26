@@ -1001,7 +1001,7 @@
     <string name="sync_both">Kedua-duanya</string>
     <string name="sync_play_here_note">Muzik dimainkan di sini.</string>
     <string name="sync_play_there_note">Muzik dimainkan pada %s. Telefon ini senyap dan menjadi alat kawalan jauh.</string>
-    <string name="sync_play_both_note">Kedua-duanya memainkan lagu yang sama, diterajui telefon ini. Bunyinya mungkin sedikit tidak serentak.</string>
+    <string name="sync_play_both_note">Kedua-duanya memainkan lagu yang sama. Bunyinya mungkin sedikit tidak serentak.</string>
     <string name="sync_play_music_only">Podcast, buku audio dan radio hanya dimainkan pada telefon ini.</string>
     <string name="sync_play_needs_update">AudioForge pada %s perlu dikemas kini untuk ini.</string>
     <string name="sync_play_here">Mainkan pada telefon ini</string>

@@ -1037,7 +1037,7 @@
     <string name="sync_both">Both</string>
     <string name="sync_play_here_note">The music plays here.</string>
     <string name="sync_play_there_note">The music plays on %s. This phone goes quiet and works as a remote control.</string>
-    <string name="sync_play_both_note">Both play the same song, led by this phone. The sound may be slightly apart.</string>
+    <string name="sync_play_both_note">Both play the same song. The sound may be slightly apart.</string>
     <string name="sync_play_music_only">Podcasts, audiobooks and radio play only on this phone.</string>
     <string name="sync_play_needs_update">AudioForge on %s needs an update for this.</string>
     <string name="sync_play_here">Play on this phone</string>

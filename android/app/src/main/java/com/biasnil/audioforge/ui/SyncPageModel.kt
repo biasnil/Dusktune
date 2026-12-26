@@ -159,7 +159,7 @@ data class PlanTotals(
 }
 
 /** What always stays free on a device; the one that receives a song refuses it otherwise. */
-const val KEEP_FREE_BYTES = 500_000_000L
+const val KEEP_FREE_BYTES = com.biasnil.audioforge.sync.FileReceiver.KEEP_FREE
 
 private fun shortBy(need: Long, free: Long): Long {
     if (need <= 0) return 0 // nothing goes there, however full it is

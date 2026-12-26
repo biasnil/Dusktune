@@ -626,7 +626,7 @@ class PlaybackManager(
     val hasNext: Boolean get() = queue.hasNext
 
     /** The queue in play order and the current song's place in it. */
-    fun playOrder(): Pair<List<Track>, Int> = queue.playOrder()
+    fun playOrder(): Pair<List<Track>, Int> = following?.track?.let { listOf(it) to 0 } ?: queue.playOrder()
 
     /** Radio, podcasts and audiobooks only play on one device. */
     fun canShare(track: Track): Boolean = !track.isRadio && !isPodcast(track.uri)
@@ -634,6 +634,8 @@ class PlaybackManager(
     /** Plays at normal speed while the other device follows. */
     fun setLeading(on: Boolean) {
         if (leading == on) return
+        // The other device's song, still playing to its end, becomes this device's own.
+        if (on) following?.takeIf { it.finishing }?.track?.let { continueWith(it, active.player.currentPosition, isSounding) }
         leading = on
         playRateChanged()
     }
@@ -680,6 +682,9 @@ class PlaybackManager(
         val follow = following ?: return
         val loaded = follow.track?.uri == track.uri && active.player.mediaItemCount > 0 &&
             active.player.playbackState != Player.STATE_IDLE
+        // The leader goes on a little before this player has reached the end itself.
+        val timerDue = play && sleepTimer == SleepTimer.EndOfTrack && follow.track != null && follow.track?.uri != track.uri &&
+            (active.player.knownDurationMs ?: 0L) - active.player.currentPosition < TIMER_MARGIN_MS
         follow.track = track
         if (loaded) {
             if (!play) active.player.pause()
@@ -687,7 +692,11 @@ class PlaybackManager(
             if (play) active.player.play()
             publish()
         } else {
-            load(track, positionMs, play, exactStart = true)
+            load(track, positionMs, play && !timerDue, exactStart = true)
+        }
+        if (timerDue) {
+            setSleepTimer(SleepTimer.Off)
+            pause() // on both, as when the timer ends on the leader
         }
     }
 
@@ -1426,13 +1435,14 @@ class PlaybackManager(
     private fun publish() {
         val player = active.player
         val follow = following
+        val theirs = follow?.takeIf { !it.finishing } // after that the buttons are this device's own again
         val current = follow?.track ?: queue.currentItem
         _state.value = PlaybackState(
             current = current,
             isPlaying = player.isPlaying,
             durationMs = player.knownDurationMs ?: current?.durationMs ?: 0L,
-            shuffleMode = follow?.shuffleMode ?: queue.shuffleMode,
-            repeatMode = follow?.repeatMode ?: queue.repeatMode,
+            shuffleMode = theirs?.shuffleMode ?: queue.shuffleMode,
+            repeatMode = theirs?.repeatMode ?: queue.repeatMode,
             volumePercent = volumePercent,
             rate = playRate,
             sleepTimer = sleepTimer,
@@ -1574,6 +1584,8 @@ class PlaybackManager(
     }
 
     companion object {
+        /** With this little left, the leader's next song counts as the end of this one. */
+        private const val TIMER_MARGIN_MS = 15_000L
         /** The one song in [queueState] while following. */
         private const val FOLLOWED_ENTRY = -1L
         /** Tracks this long get ±15 s buttons and remember where you stopped. */

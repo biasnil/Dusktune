@@ -1,7 +1,8 @@
 # AudioForge Sync: plan and protocol, version 1
 
-Status: checked once for security, for the PC and Android code, and for gaps; 27 December
-2026. Nothing here is built yet, and no connection between a real phone and the PC was tried.
+Status: the Android side is built (not released). It was tried on an Android emulator against a
+separate test program that plays the PC, over a real encrypted connection. Not yet tried: a real phone,
+real Wi-Fi, and the real PC app. Section 15 has the exact rules that came out of that work: read it too.
 
 This is the one description that the Android app and the PC app are both built
 from. If the code and this file disagree, change one of them on purpose and tell
@@ -681,3 +682,159 @@ Do step 2 early. It is the part most likely to bring a surprise.
 - A second sync right after the first copies nothing, also with songs that have no tags.
 - Next pressed ten times quickly from the other device.
 - Both: pause on one, next on the other, take the phone out of the Wi-Fi.
+
+---
+
+## 15. Clarifications
+
+Exact rules for places where the sections above leave a choice. If a rule here and the text
+above differ, this rule counts. The number in brackets is the section it belongs to.
+
+### Pairing
+
+1. (4.1) The certificate **must** have an EC P-256 key. Any other kind is refused in the handshake.
+2. (4.2) In the QR text a space **must** be written `%20` and a plus sign `%2B`, never a bare `+`. The reader
+   **must** decode every value and accept `:` and `,` in `a` both plain and percent-encoded, and the
+   fields in any order.
+3. (4.2) The join side **must** try all addresses in `a` at the same time. Addresses of virtual adapters may be among them.
+4. (4.2) After a right proof the show side **must not** make a new code. The code counts as used until `pair.done`
+   comes, the connection ends, or 10 seconds have passed. Then the page shows "Paired".
+5. (4.2, 4.3) The show side **must** keep the secrets of the one code before the current one. A proof that is
+   wrong for the current code but right for that one gets `expired`, not `wrong_code`, and does not count
+   as a wrong try. It never pairs. A proof for a code that ended while the exchange was going on also gets `expired`.
+6. (4.3) The show side **must** answer a `pair.start` with missing or wrong fields, or from a device of its own `kind`, with
+   the error `bad`. The join side **must** leave out found devices of its own kind, and refuse a QR code or a `pair.nonce` of its own kind.
+7. (4.3) `v` in `pair.nonce` **must** be the highest version both sides know: a version 1 app answers `1` to any
+   `v` of 1 or more. A join side that gets a `v` it does not know stops and says that this app needs an update.
+8. (4.3) Before it has read the first message, the listening side **must not** send anything, not even `hello`. The first
+   message says what the connection is: `pair.start` or `hello`. The only exception is the `bye` of rule 10.
+9. (4.3) The join side **must** send `pair.proof` within 10 seconds after `pair.nonce`. It waits for `pair.ok` until its own 30 seconds are over.
+10. (4.3) An unknown device that comes when no code is on screen gets `bye` with `not_paired`, also when it wanted to pair. The join
+    side **must** show a `bye` during pairing as "That code has expired".
+11. (4.3) A remembered device that sends `pair.start` when no code is on screen **must** get the error `expired`. Its old pairing stays.
+12. (4.3) If `pair.done` is lost, both sides are paired all the same. The show side **must not** undo it.
+13. (4.3, 4.4) `port` and `addresses` in `pair.ok` are for a phone that joined. When the phone is the show side,
+    the PC **must** ignore them: the phone does not listen afterwards.
+14. (4.4) A PC that scanned or typed the phone's code **must** save the pairing before it sends `pair.done` or closes. The phone **must not** open
+    `control` before the pairing connection has ended or 10 seconds have passed.
+15. (11, rule 8) The question whether to replace the paired device **must** come before a code is shown, scanned or
+    typed. The old device stays paired until the new pairing is saved. Then, if it is connected, it gets `bye` with `not_paired`.
+16. (3) After a failed proof the join side tries the same code with the other devices that answered with the name the user knows, and
+    with no others.
+
+### Connection
+
+17. (3) The ask is any JSON object with exactly the two fields `"af":"find"` and `"v":1`, in any order. The
+    answering side **must** answer it and ignore everything else.
+18. (5.1) TLS session resumption **must** be off on every connection, not only in pairing.
+19. (5.3) On a normal connection the phone sends its `hello` first. The PC **must** send its `hello` only after it has read the phone's.
+    With no version in common it still sends its `hello`, then closes, so that both sides know which app is too old.
+20. (4.5, 5.1) `not_paired` is the only `why`. For every other end (app closed, connection replaced, no common version)
+    the socket is closed without `bye`. A `bye` with another `why` **must** be read as a plain close.
+21. (5.1) Whoever sends a last message (`bye`, or `error` in pairing) **must** then close only its sending direction, read and
+    throw away what still comes (at most 64 KiB, at most 2 seconds), and then close. A socket that is closed with unread data can
+    lose that last message. The reader **must** accept an end of the connection without a TLS close message.
+22. (4.5, 5.1) A device that gets `bye` with `not_paired` **must** keep its saved pairing, show "Not paired any more" and stop
+    trying. It tries once more each time the user asks for it or opens the Sync page. Only "Forget" or a new pairing removes the saved one.
+23. (4.4) The phone's own listener is only for pairing. It closes any other connection from the remembered PC, without `bye`.
+24. (5.1) Only the phone closes `transfer` when it is idle. The PC **must not** close it for that reason.
+25. (5.1) If `transfer` breaks during a file while `control` still works, the phone closes `control` too and connects again. The PC
+    **must** treat this like any lost connection and go on after the `sync.start` with `resume`.
+26. (5.3) `ping` **must** be answered on both connections, also while a file is sent or a checksum is worked out. The 25 seconds count for each connection by itself.
+
+### Library
+
+27. (6) If a device cannot read its music now (no permission, not scanned yet), it **must not** answer `lib.get` with an empty list: everything
+    would be copied again. The phone answers `open_app`, the PC answers `bad`. For `open_app` here the PC says "Open AudioForge on
+    your phone and allow access to its music".
+28. (6) `from` missing means 0. A `from` that is below 0 or past the end gets `bad`.
+29. (6, 7.3) "Characters" in a length limit are UTF-16 units. Never cut a surrogate pair in half.
+30. (8) Pairs from `sync.pairs` take part in the one-to-one order as `same` pairs. They are sorted with the others, by the same rules,
+    and do not come first.
+31. (8) A stored pair **must** count at once, before the new song is in the copy of the other library. An entry in `sync.pairs`
+    whose first id is not in the receiver's own list is ignored.
+32. (8) A pair with a hidden song means "not missing", but it is never used for playing, playlists or Loved. If the
+    one-to-one partner of a shown song is hidden, its first `same` pair with a shown song, in the sort order, **must** be used instead. This is `stand_ins()` in `sync_reference.py`, with `standIns` in the test values.
+33. (7.1, 8) "To check" counts songs, not pairs: each song that is left over with `check` as its best answer is one line, on
+    whichever device it is. A doubtful pair is two lines. A tick copies that one song to the other device.
+
+### Copying
+
+34. (7.1) `free` is the real free space in bytes, with nothing taken off. The driver **must** take off the 500 MB itself, and
+    "how much is missing" includes them.
+35. (7.1, 7.2) 500 MB is 524,288,000 bytes, in the plan and in the receiver.
+36. (7.1) The button says "Copy all missing" only when exactly all missing songs are ticked. Otherwise it says "Copy 12 songs". With
+    nothing missing, nothing to check and `lists` off it says "Done" and sends `sync.end`.
+37. (7.1) A device whose own `sync.start` was already answered with `sync.ready` **must** answer `busy`, also while it shows its
+    plan. When both are still waiting for an answer, the PC wins as in 7.1.
+38. (7.1) `sync.start` without `resume` **must** replace a sync that the other device started and that is still held, also when the connection was
+    lost and `sync.stop` could not be sent. A user can also stop a held sync on their own device.
+    Before it compares, each side **must** look at its music files again: the driver before the plan, the other side before `sync.ready`.
+39. (7.1) `sync.want` when no sync from the other side is running gets `not_found`. `lists.put` and `lists.get` get `bad` then.
+40. (7.1) The receiver of `sync.want` **must** read the other library again if its `rev` has changed. An id it still does not know counts as `failed`.
+41. (7.1) After `resume` the receiver stops its part and waits for the new `sync.want`. It **must** accept `sync.want` after
+    its own `sync.done`, and then sends all its `sync.pairs` and its `sync.done` again. The driver always sends `sync.want`, its
+    `sync.pairs` and its `sync.done` again, also when only step 7 is left.
+42. (7.1) After `resume` the driver starts step 7 when its own part is finished and it has ever had `sync.done` in this sync. The other side **must** accept
+    `lists.put` then, also when its own second `sync.done` has not been sent yet.
+43. (7.1) A song that failed is not tried again in the same sync, also not after `resume`. `copied` and `failed` in `sync.done` count the whole sync.
+44. (7.2) After `file.begin` one more answer with the same `re` is allowed: `error`. The receiver **must** handle it in order with the byte
+    frames, and give up that file. The code is `changed` when the file changed or became shorter, and `not_found` when it could not be read.
+45. (7.2) The sender **must** send `file.begin` before it reads the file. With a large `at` the first bytes can take
+    long, because the checksum covers the whole file. The receiver **must** wait 60 seconds without new bytes before it gives up.
+46. (7.2) After 60 seconds without bytes, or when only `transfer` was lost, the receiver asks again with `at` and `ver`, at
+    most 5 times for one file. After that it asks for no more files in this sync and counts the rest as failed.
+47. (7.2) A new `file.get` means that the one before was given up. The sender **must** stop the old file without `file.end`
+    and send the new one. A request that was still waiting for its turn gets `busy`.
+48. (7.2) `at` over 0 without `ver`, or `at` below 0, gets `bad`. `at` past the end of the file gets `changed`.
+49. (7.2) `name` is "Artist - Title" only when both tags are there. When one is missing it is the own file name without its ending.
+50. (7.3) The 120 characters and 200 bytes are for the name without ` (2)` and without the ending. On Windows a name whose
+    part before the first dot is a reserved name **must** get `_` in front.
+
+### Lists
+
+51. (7.1, 7.4) `lists` in `sync.start` is the driver's switch. If the switch on the other device is off, that device still answers:
+    `lists.put` with `ok`, but it takes nothing, and `lists.get` with empty `loved` and `playlists`.
+52. (7.1, 7.4) With `lists`, the other side **must** read the driver's library and work out the pairs before it sends `sync.done`, also when
+    it has nothing to fetch. Then it can answer each `lists.put` within 15 seconds.
+53. (7.4) All ids in `lists` and `lists.put` are the sender's own entry ids. Hidden songs are left out.
+54. (7.4) `next` in `lists` is a whole number, larger than the `from` that was asked. It has no other meaning: the reader
+    **must** send it back unchanged as `from`. A `from` that was not given out gets `bad`. A missing `from` is 0, and starts again with a fresh list.
+55. (7.4) One `lists` or `lists.put` has at most 20,000 ids and at most 900 KiB, whichever comes first.
+56. (7.4) A playlist with a new name is made also when it is empty or none of its songs are here. If the receiver has several
+    playlists with that name, the first one gets the songs. Each song is added once.
+57. (7.4) If `lists.put` comes again after `resume`, the counts of songs that are not here **must** start again from 0.
+
+### Player
+
+58. (9.1) The state and covers are sent also when "Allow control" is off. The switch is only for `player.do`, `group.start` and `group.play`.
+59. (9.1) A cover is at most 307,200 bytes as a JPEG, before base64. Base64 is the standard kind with `=` and without line breaks.
+60. (9.2) `open` **must** turn the receiver's shuffle off, because `songs` is already in play order. Its repeat stays as it is.
+    The sender then sets repeat with its own `repeat` command if it is different.
+61. (9.2) In `open`, unknown ids are left out. If the song at `index` is unknown or does not open, the answer is `not_found` and nothing
+    changes on the receiver. `play` missing means true.
+62. (9.2) `play`, `next`, `prev` and `seek` with nothing loaded are answered `ok` and do nothing. `prev` more than 3 seconds into a song goes to its start.
+63. (9.2) Commands **must** be carried out in the order they came. The sender waits for each answer before the next command.
+64. (9.2) While dragging, only the newest `volume` or `seek` value is kept, and one is sent at most every 200 ms. The value at the end of the drag **must** be sent.
+65. (9.3) If this device is paused and the other one is already playing, choosing the other device **must** only move the control
+    there. The list here is not sent, and the music there is not replaced.
+66. (9.3) "Back to this device" works also without a connection, from the last state. `pause` is sent only when connected and the other device plays.
+    If the user starts music on this device while it only controls the other one, this device sends `pause` to the other one.
+
+### Both
+
+67. (9.4) With "Allow control" off, `group.start` and `group.play` get `denied`, and so do the follower's buttons on a leader with it off.
+68. (9.4) A follower **must** answer `player.do` from the leader with `bad`, except `volume` and `open`. Sent on, it would go round in a circle. `open` ends Both and plays there.
+69. (9.4) A song chosen on the follower is sent to the leader as `open`, with the leader's ids. The leader plays it and Both goes on: the leader **must not** end the group.
+70. (9.4) If the leader is paused when Both starts, it sends only `group.pause`. The follower gets the song with the next `group.play`.
+71. (9.4) `startAt` missing, more than 60 seconds in the past or more than 5 seconds ahead means "now". `group.play` without a running group gets `bad`.
+72. (9.4) For `not_found` the leader goes on with Both. For any other error to `group.play` it ends Both. So a follower **must** use `not_found` only for a song it lacks or cannot open.
+73. (9.4, step 8) `group.play` without `e` has no title. The leader **must** send its `player.state` at every song change, also then. The
+    follower takes the title from it, and waits up to 400 ms for it.
+74. (9.4, step 7) During Both the leader **must** send `player.state` every 10 seconds. The follower corrects its position only from a state with
+    `"playing":true` about the song of the last `group.play`, and not in the first second after a `group.play`. All other states change nothing in its playing.
+75. (9.4, step 7) A `player.state` with `"playing":false` **must not** pause the follower. Only `group.pause` does.
+76. (9.4, step 2) The follower measures the clock difference itself too, with its own 5 pings, to use `at`. Without a result it counts from when the message arrived.
+77. (9.4) `player.state` and `group.play` for the same change can come in either order.
+78. (9.4, steps 4 and 9) `group.pause` and `group.stop` have no `id`. With an `id` they are answered `ok`.
+79. (9.4, steps 9 and 11) At `group.stop` the follower **must** stop at once and get its own list back, paused. Only after a lost connection does it finish its song first.

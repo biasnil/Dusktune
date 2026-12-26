@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.provider.MediaStore
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import java.io.IOException
 
 /**
  * The phone's own music index (needs [audioPermission]). Fast: no file is opened.
@@ -37,7 +38,8 @@ class MediaStoreSource(private val resolver: ContentResolver) {
         val tracks = ArrayList<Track>()
         val selection = "${MediaStore.Audio.AudioColumns.IS_MUSIC} != 0 OR ${MediaStore.Audio.AudioColumns.IS_PODCAST} != 0" +
             " OR ${MediaStore.Audio.AudioColumns.IS_AUDIOBOOK} != 0"
-        resolver.query(collection, projection, selection, null, null)?.use { cursor ->
+        val found = resolver.query(collection, projection, selection, null, null) ?: throw IOException("The phone's music can't be read now")
+        found.use { cursor ->
             val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
             val title = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.TITLE)
             val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.ARTIST)

@@ -251,12 +251,16 @@ private fun PlanSongRow(row: PlanRow, ticked: Boolean, name: String, onTick: (Bo
 
 @Composable
 internal fun CopyingStep(state: CopyState.Copying, name: String, onStop: () -> Unit, modifier: Modifier) {
+    // Started on the other device, whose user still looks at what is missing.
+    val planning = state.byOther && !state.waiting && state.here.total == 0 && state.there.total == 0
     StepColumn(modifier) {
-        StepTitle(stringResource(if (state.waiting) R.string.sync_waiting else R.string.sync_copying))
+        StepTitle(stringResource(if (state.waiting) R.string.sync_waiting else if (planning) R.string.sync_reading else R.string.sync_copying))
         if (state.waiting) StepText(stringResource(R.string.sync_waiting_text))
         if (state.byOther) StepText(stringResource(R.string.sync_started_by, name))
-        Direction(stringResource(R.string.sync_to_this_phone), state.here)
-        Direction(stringResource(R.string.sync_to_device, name), state.there)
+        if (!planning) {
+            Direction(stringResource(R.string.sync_to_this_phone), state.here)
+            Direction(stringResource(R.string.sync_to_device, name), state.there)
+        }
         OtherButton(stringResource(R.string.analysis_stop), onStop)
         StepText(stringResource(R.string.sync_copying_note))
     }

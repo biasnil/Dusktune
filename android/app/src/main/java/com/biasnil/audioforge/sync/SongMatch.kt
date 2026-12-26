@@ -198,6 +198,14 @@ object SongMatch {
             if (f.p.song.e !in usedPc) phoneOf.putIfAbsent(f.p.song.e, f.q.song.e)
             if (f.q.song.e !in usedPhone) pcOf.putIfAbsent(f.q.song.e, f.p.song.e)
         }
+        // A hidden partner says "not missing", but can't be played or listed: a shown copy stands in for it.
+        val hidden = HashSet<String>()
+        for (s in pc) if (s.hidden) hidden += s.e
+        for (s in phone) if (s.hidden) hidden += s.e
+        for (f in found) if (f.match == Match.Same && !f.p.song.hidden && !f.q.song.hidden) {
+            if (phoneOf[f.p.song.e] in hidden) phoneOf[f.p.song.e] = f.q.song.e
+            if (pcOf[f.q.song.e] in hidden) pcOf[f.q.song.e] = f.p.song.e
+        }
         val anyPc = found.mapTo(HashSet()) { it.p.song.e }
         val anyPhone = found.mapTo(HashSet()) { it.q.song.e }
         return Result(

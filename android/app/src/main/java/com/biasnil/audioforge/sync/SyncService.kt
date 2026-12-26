@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
 
 /** Whether files are moving now, so that the processor has to stay awake. Not while the other side's user looks at the plan. */
 internal fun filesMove(state: CopyState): Boolean = when (state) {
-    is CopyState.Copying -> !state.waiting && listOf(state.here, state.there).any { it.done + it.failed < it.total }
+    // Also without a connection: only this device can bring it back, and it must not sleep between its tries.
+    is CopyState.Copying -> listOf(state.here, state.there).any { it.done + it.failed < it.total }
     CopyState.Lists -> true
     else -> false
 }
@@ -72,7 +73,7 @@ class SyncService : Service() {
         if (intent?.action == ACTION_STOP) {
             copying?.invoke()?.stop()
             // The notification's button can start a service that is gone already.
-            if (!watching) stopSelf(startId)
+            if (!watching || !wanted) stopSelf(startId)
             return START_NOT_STICKY
         }
         ensureChannel()
@@ -117,6 +118,8 @@ class SyncService : Service() {
     override fun onDestroy() {
         if (running === this) running = null
         scope.cancel()
+        // The last step may have been shown just after Android took the notification away.
+        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         wakeLock?.let { if (it.isHeld) it.release() }
         super.onDestroy()
     }
