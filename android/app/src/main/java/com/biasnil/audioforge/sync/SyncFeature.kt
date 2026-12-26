@@ -174,8 +174,8 @@ interface RemoteControl {
 sealed interface RemoteNotice {
     /** The other device doesn't have the song that plays here; [target] was asked for. */
     data class SongMissing(val title: String, val target: PlayOn) : RemoteNotice
-    /** On both, and only the leader plays this one. */
-    data class OnlyHere(val title: String) : RemoteNotice
+    /** On both, and only the leader plays this one. [here] is false when this device is the one without the song. */
+    data class OnlyHere(val title: String, val here: Boolean = true) : RemoteNotice
     /** Control is turned off over there. */
     data object NotAllowed : RemoteNotice
     data object DidNotWork : RemoteNotice

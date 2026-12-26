@@ -103,6 +103,19 @@ class QueueForwardingPlayer(
     // Resuming from the system (Bluetooth play button with nothing loaded...): through the manager.
     override fun play() = manager.play()
 
+    // Sync, playing on both: these buttons belong to the other device's player.
+    override fun pause() = if (manager.isFollowing) manager.pause() else super.pause()
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) = when {
+        !manager.isFollowing -> super.setPlayWhenReady(playWhenReady)
+        playWhenReady -> manager.play()
+        else -> manager.pause()
+    }
+
+    override fun seekBack() = if (manager.isFollowing) manager.skipBy(-seekBackIncrement) else super.seekBack()
+
+    override fun seekForward() = if (manager.isFollowing) manager.skipBy(seekForwardIncrement) else super.seekForward()
+
     override fun prepare() = Unit // the manager prepares its players itself
 
     private companion object {

@@ -2,9 +2,18 @@ package com.biasnil.audioforge.playback
 
 import kotlin.random.Random
 
-enum class ShuffleMode { Off, Random, Smart }
+enum class ShuffleMode {
+    Off, Random, Smart;
 
-enum class RepeatMode { Off, All, One }
+    /** What the shuffle button changes to. */
+    fun next(): ShuffleMode = entries[(ordinal + 1) % entries.size]
+}
+
+enum class RepeatMode {
+    Off, All, One;
+
+    fun next(): RepeatMode = entries[(ordinal + 1) % entries.size]
+}
 
 /**
  * One place in the queue. [id] tells two copies of the same song apart and
@@ -106,25 +115,23 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         changed()
     }
 
-    fun cycleRepeatMode() {
-        repeatMode = when (repeatMode) {
-            RepeatMode.Off -> RepeatMode.All
-            RepeatMode.All -> RepeatMode.One
-            RepeatMode.One -> RepeatMode.Off
-        }
+    fun cycleRepeatMode() = setRepeatMode(repeatMode.next())
+
+    fun setRepeatMode(mode: RepeatMode) {
+        if (mode == repeatMode) return
+        repeatMode = mode
         clearPending() // whether there's a next track can depend on it
         changed()
     }
 
     /** Songs added with Play next / Add to queue stay first in line in the new mode. */
-    fun cycleShuffleMode() {
+    fun cycleShuffleMode() = setShuffleMode(shuffleMode.next())
+
+    fun setShuffleMode(mode: ShuffleMode) {
+        if (mode == shuffleMode) return
         val waiting = upcomingIds().filter { it in userQueued }
         clearPending()
-        shuffleMode = when (shuffleMode) {
-            ShuffleMode.Off -> ShuffleMode.Random
-            ShuffleMode.Random -> ShuffleMode.Smart
-            ShuffleMode.Smart -> ShuffleMode.Off
-        }
+        shuffleMode = mode
         when (shuffleMode) {
             ShuffleMode.Smart -> if (queue.isNotEmpty()) resetSmartShuffle(waiting)
             ShuffleMode.Off -> moveAfterCurrent(waiting)
@@ -378,6 +385,42 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
     fun continuesAfterUpcoming(): Boolean =
         current != null && (repeatMode == RepeatMode.All ||
             (shuffleMode == ShuffleMode.Random && history.size < queue.size))
+
+    /** Whether Next would find a song. Unlike [peekNext], picks nothing. */
+    val hasNext: Boolean
+        get() = current != null && (repeatMode == RepeatMode.All || when (shuffleMode) {
+            ShuffleMode.Off -> currentIndex < queue.lastIndex
+            ShuffleMode.Smart -> shufflePos < shuffleOrder.lastIndex
+            ShuffleMode.Random -> userQueued.isNotEmpty() || history.size < queue.size
+        })
+
+    /**
+     * The whole queue in the order it plays, and the current song's place in
+     * it, to go on with it on another device. Random only picks as it goes:
+     * there, the songs not heard yet follow in a random order.
+     */
+    fun playOrder(): Pair<List<T>, Int> {
+        val playing = current ?: return emptyList<T>() to 0
+        val ids = when (shuffleMode) {
+            ShuffleMode.Off -> queue.map { it.id }
+            ShuffleMode.Smart -> shuffleOrder.takeIf { it.size == queue.size && playing.id in it } ?: queue.map { it.id }
+            ShuffleMode.Random -> {
+                val waiting = userQueued.filter { it != playing.id }
+                val placed = waiting.toHashSet() + playing.id
+                val heard = history.filter { it !in placed }.distinct()
+                val rest = (queue.map { it.id } - placed - heard.toHashSet()).shuffled(random)
+                heard + playing.id + waiting + rest
+            }
+        }
+        val byId = queue.associateBy { it.id }
+        return ids.map { byId.getValue(it).item } to ids.indexOf(playing.id)
+    }
+
+    /** [jumpTo] the first entry that [matches], upcoming ones before played ones. */
+    fun jumpToFirst(matches: (T) -> Boolean): Boolean {
+        val entry = upcoming().firstOrNull { matches(it.item) } ?: queue.firstOrNull { it.id != current?.id && matches(it.item) }
+        return entry != null && jumpTo(entry.id)
+    }
 
     /** Replaces queued items in place (same positions, e.g. after a tag edit). */
     fun updateItems(transform: (T) -> T) {
