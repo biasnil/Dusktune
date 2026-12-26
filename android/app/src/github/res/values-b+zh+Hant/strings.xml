@@ -47,4 +47,5 @@
     <plurals name="link_select_all_description">
         <item quantity="other">全選 %d 首歌曲</item>
     </plurals>
+    <string name="link_bot_check">YouTube 想確認你不是機器人，所以暫時封鎖了這個連結。你的網路沒有問題。請稍後再試，或換一個網路。</string>
 </resources>

@@ -51,4 +51,5 @@
         <item quantity="many">Sélectionner les %d titres</item>
         <item quantity="other">Sélectionner les %d titres</item>
     </plurals>
+    <string name="link_bot_check">YouTube veut vérifier que vous n\'êtes pas un robot et bloque ce lien pour l\'instant. Votre connexion fonctionne. Réessayez plus tard ou sur un autre réseau.</string>
 </resources>

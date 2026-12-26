@@ -28,6 +28,8 @@ data class LinkLookupState(
     val looking: Boolean = false,
     /** The last look-up failed; [info] is still the list from before it, if there was one. */
     val failed: Boolean = false,
+    /** It failed because the site wants a person to confirm; the link and the connection are fine. */
+    val botCheck: Boolean = false,
 ) {
     fun isPicked(entry: LinkEntry): Boolean = !entry.unavailable && (picked == null || entry.key in picked)
 
@@ -40,7 +42,7 @@ data class LinkLookupState(
 
     /** A look-up of [link] starts; the list on screen stays until there's a new one. */
     fun asking(link: String): LinkLookupState {
-        val next = copy(asked = link, looking = true, failed = false)
+        val next = copy(asked = link, looking = true, failed = false, botCheck = false)
         // Picks restored for a list that was never shown again don't belong to another link.
         return if (info == null && link != asked) next.copy(picked = null, edits = emptyMap()) else next
     }
@@ -56,6 +58,9 @@ data class LinkLookupState(
         )
     }
 }
+
+/** YouTube's "Sign in to confirm you're not a bot": it comes and goes by network, so later or another Wi-Fi often works. */
+fun isBotCheck(e: Throwable): Boolean = Regex("confirm you.{1,3}re not a bot", RegexOption.IGNORE_CASE).containsMatchIn(e.message.orEmpty())
 
 /**
  * One Download from link page's look-up. [LinkDownloads.lookup] holds it, so
@@ -83,7 +88,7 @@ class LinkLookup(val id: String = UUID.randomUUID().toString(), start: LinkLooku
                 throw e
             } catch (e: Exception) {
                 ensureActive() // stopped or replaced: its error isn't this link's
-                _state.update { it.copy(looking = false, failed = true) }
+                _state.update { it.copy(looking = false, failed = true, botCheck = isBotCheck(e)) }
             }
         }
     }

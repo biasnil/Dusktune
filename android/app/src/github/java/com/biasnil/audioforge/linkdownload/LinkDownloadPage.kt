@@ -209,7 +209,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                         CenteredText(stringResource(R.string.link_getting_details))
                     }
                 }
-                state.failed && found?.entries.isNullOrEmpty() -> item(key = "failed") { CenteredText(stringResource(R.string.link_look_failed), Modifier.fillMaxWidth().padding(32.dp)) }
+                state.failed && found?.entries.isNullOrEmpty() -> item(key = "failed") { CenteredText(stringResource(if (state.botCheck) R.string.link_bot_check else R.string.link_look_failed), Modifier.fillMaxWidth().padding(32.dp)) }
                 found != null && found.entries.isEmpty() -> item(key = "nothing") {
                     CenteredText(stringResource(R.string.link_nothing), Modifier.fillMaxWidth().padding(32.dp))
                 }
@@ -224,7 +224,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                             // The list from before stays, with its picks.
                             if (state.failed) {
                                 Text(
-                                    stringResource(R.string.link_look_failed),
+                                    stringResource(if (state.botCheck) R.string.link_bot_check else R.string.link_look_failed),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.padding(bottom = 8.dp),

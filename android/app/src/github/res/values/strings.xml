@@ -49,4 +49,5 @@
         <item quantity="one">Select the %d song</item>
         <item quantity="other">Select all %d songs</item>
     </plurals>
+    <string name="link_bot_check">YouTube wants to confirm you\'re not a bot, so it blocked this link for now. Your connection is fine. Try again later, or on another network.</string>
 </resources>

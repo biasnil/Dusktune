@@ -47,4 +47,5 @@
     <plurals name="link_select_all_description">
         <item quantity="other">Pilih kesemua %d lagu</item>
     </plurals>
+    <string name="link_bot_check">YouTube mahu mengesahkan anda bukan bot, jadi pautan ini disekat buat masa ini. Sambungan anda tiada masalah. Cuba lagi kemudian, atau pada rangkaian lain.</string>
 </resources>

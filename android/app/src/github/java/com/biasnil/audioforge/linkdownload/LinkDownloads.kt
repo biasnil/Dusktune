@@ -68,7 +68,14 @@ object LinkDownloads {
         val appContext = context.applicationContext
         YtDlp.init(appContext)
         YtDlp.updateOnce(appContext)
-        runInterruptible { YtDlp.list(url) }
+        try {
+            runInterruptible { YtDlp.list(url) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Couldn't look up a link", e) // yt-dlp's own words; the page only says it failed
+            throw e
+        }
     }
 
     /**
