@@ -470,6 +470,14 @@ private fun PlaybackSettings() {
             onCheckedChange = { on -> store.update { it.copy(rememberLongTrackPosition = on) } },
         )
     }
+    SettingAnchor("playback.search_queue") {
+        SettingsSwitchRow(
+            label = stringResource(R.string.settings_search_queue),
+            info = stringResource(R.string.settings_search_queue_explanation),
+            checked = settings.searchKeepsQueue,
+            onCheckedChange = { on -> store.update { it.copy(searchKeepsQueue = on) } },
+        )
+    }
 }
 
 /**

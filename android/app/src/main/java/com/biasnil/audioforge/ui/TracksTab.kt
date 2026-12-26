@@ -78,8 +78,11 @@ class SongsTabState {
     }
 }
 
-/** The songs as listed (searched + sorted), and the first row of each letter for the A-Z index. */
-class ShownSongs(val songs: List<Track>, val letterTargets: List<Pair<String, Int>>)
+/**
+ * The songs as listed (searched + sorted), and the first row of each letter
+ * for the A-Z index. [found]: they are search results, and [all] is the list without the search.
+ */
+class ShownSongs(val songs: List<Track>, val all: List<Track>, val found: Boolean, val letterTargets: List<Pair<String, Int>>)
 
 /**
  * The Songs tab's list, worked out in the background (waiting for typing in
@@ -119,21 +122,23 @@ private data class SongsInputs(val groups: LibraryGroups, val query: String, val
 private fun shownSongs(inputs: SongsInputs, analysisFor: (Track) -> SongAnalysis?): ShownSongs {
     val (groups, query, sort) = inputs
     // A-Z is already sorted by the library; other sorts start from it too (stable order for ties).
-    val searched = searchTracks(groups.byTitle, query)
-    val songs = if (sort == TrackSort.Title) searched else sortTracks(searched, sort, analysisFor)
+    fun sorted(tracks: List<Track>) = if (sort == TrackSort.Title) tracks else sortTracks(tracks, sort, analysisFor)
+    val songs = sorted(searchTracks(groups.byTitle, query))
+    val found = query.isNotBlank()
     val letters = if (!sort.isAlphabetical) emptyList() else {
         val seen = LinkedHashMap<String, Int>()
         songs.forEachIndexed { index, track -> seen.putIfAbsent(indexLetter(track, sort), index) }
         seen.toList()
     }
-    return ShownSongs(songs, letters)
+    return ShownSongs(songs, if (found) sorted(groups.byTitle) else songs, found, letters)
 }
 
 /** How long typing must pause before the library is searched. */
 const val SEARCH_DELAY_MS = 300L
 
 /**
- * The Songs tab: search, the list (tapping a song queues exactly this list),
+ * The Songs tab: search, the list (tapping a song queues exactly this list,
+ * but a search result only comes before the queue, unless Settings say so),
  * an A-Z index on alphabetical sorts, and multi-select.
  */
 @Composable
@@ -191,7 +196,13 @@ fun TracksTab(state: SongsTabState, shownSongs: ShownSongs?, onRequestAudioPermi
                             TrackRow(
                                 track = track,
                                 isCurrent = track.uri == playback.current?.uri,
-                                onClick = { container.playback.playQueue(shown, index, from = songsLabel) },
+                                onClick = {
+                                    if (shownSongs.found && container.store.settings.value.searchKeepsQueue) {
+                                        container.playback.playFound(track, shownSongs.all, from = songsLabel)
+                                    } else {
+                                        container.playback.playQueue(shown, index, from = songsLabel)
+                                    }
+                                },
                                 onLongClick = { trackActions.showMenu(track) },
                                 trailing = detail?.let { text ->
                                     {

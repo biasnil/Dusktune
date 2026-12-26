@@ -311,6 +311,12 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         setUpcoming(added.map { it.id } + upcoming, added)
     }
 
+    /** Moves on to [item] at once; what was upcoming follows it as before. */
+    fun playNow(item: T) {
+        playNext(listOf(item))
+        upcoming().firstOrNull()?.let { jumpTo(it.id) }
+    }
+
     /** After the current song and anything else added with Play next / Add to queue. */
     fun addToQueue(items: List<T>) {
         if (items.isEmpty() || current == null) return

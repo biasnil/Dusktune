@@ -337,6 +337,8 @@
     <string name="duplicates_group">%1$s — %2$d copies</string>
 
     <string name="settings_resume_long_explanation">Songs of 10 minutes or more (audiobooks, mixes) continue where you stopped them.</string>
+    <string name="settings_search_queue">Keep the queue when playing from search</string>
+    <string name="settings_search_queue_explanation">A song you tap in a search plays at once, and your queue goes on after it. Off: the search results replace the queue.</string>
 
     <!-- Language. The language names themselves are never translated (AppLanguage.nativeName). -->
     <string name="settings_language">Language</string>

@@ -329,6 +329,8 @@
     <string name="duplicates_group">%1$s — %2$d salinan</string>
 
     <string name="settings_resume_long_explanation">Lagu yang 10 minit atau lebih (buku audio, campuran) bersambung dari tempat anda menghentikannya.</string>
+    <string name="settings_search_queue">Kekalkan baris gilir semasa memainkan daripada carian</string>
+    <string name="settings_search_queue_explanation">Lagu yang anda ketik dalam carian dimainkan serta-merta, kemudian baris gilir anda bersambung. Dimatikan: hasil carian menggantikan baris gilir.</string>
 
     <!-- Language -->
     <string name="settings_language">Bahasa</string>

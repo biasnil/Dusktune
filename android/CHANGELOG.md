@@ -55,6 +55,9 @@
 
 ### Fixed and improved
 
+- **Playing a song from a search keeps your queue.** The song plays at once
+  and the queue goes on after it; before, the search results replaced the
+  queue. Settings → Playback has a switch for the old way.
 - **Starts faster.** Saved podcasts, genres, song analysis and play counts
   are read next to the first screen instead of before it, and the second
   player is only made for a crossfade.

@@ -329,6 +329,8 @@
     <string name="duplicates_group">%1$s — %2$d 份</string>
 
     <string name="settings_resume_long_explanation">10 分鐘或更長的歌曲（有聲書、混音）會從上次停止的位置繼續播放。</string>
+    <string name="settings_search_queue">從搜尋播放時保留待播清單</string>
+    <string name="settings_search_queue_explanation">在搜尋結果中輕觸的歌曲會立即播放，之後繼續播放原本的待播清單。關閉後，搜尋結果會取代待播清單。</string>
 
     <!-- Language -->
     <string name="settings_language">語言</string>

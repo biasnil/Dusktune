@@ -345,6 +345,8 @@
     <string name="duplicates_group">%1$s — %2$d copies</string>
 
     <string name="settings_resume_long_explanation">Les titres de 10 minutes ou plus (livres audio, mixes) reprennent là où vous les avez arrêtés.</string>
+    <string name="settings_search_queue">Garder la file d\'attente depuis la recherche</string>
+    <string name="settings_search_queue_explanation">Un titre touché dans une recherche est lu tout de suite, puis votre file d\'attente continue. Désactivé : les résultats remplacent la file d\'attente.</string>
 
     <!-- Language -->
     <string name="settings_language">Langue</string>

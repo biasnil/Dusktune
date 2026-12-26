@@ -329,6 +329,8 @@
     <string name="duplicates_group">%1$s — %2$d 份</string>
 
     <string name="settings_resume_long_explanation">10 分钟或更长的歌曲（有声书、混音）会从上次停止的位置继续播放。</string>
+    <string name="settings_search_queue">从搜索播放时保留队列</string>
+    <string name="settings_search_queue_explanation">在搜索结果中点按的歌曲会立即播放，之后继续播放原来的队列。关闭后，搜索结果会取代队列。</string>
 
     <!-- Language -->
     <string name="settings_language">语言</string>

@@ -121,6 +121,8 @@ data class AppSettings(
     val sleepFadeOut: Boolean = true,
     /** Tracks of 10+ minutes continue where you stopped. */
     val rememberLongTrackPosition: Boolean = true,
+    /** A song tapped in a search plays at once and the queue goes on after it; off: the results become the queue. */
+    val searchKeepsQueue: Boolean = true,
     // Smart Options (need "Analyze Your Songs' Key and BPM" to have run once).
     val analysisCompleted: Boolean = false,
     /** Same-album songs play gapless, crossfades start at the real fade-out, silence is skipped. */
@@ -248,6 +250,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 hiddenTabs = root.optJSONArray("hiddenTabs").toStringList().toSet() - "Tracks",
                 sleepFadeOut = root.optBoolean("sleepFadeOut", true),
                 rememberLongTrackPosition = root.optBoolean("rememberLongTrackPosition", true),
+                searchKeepsQueue = root.optBoolean("searchKeepsQueue", true),
                 analysisCompleted = root.optBoolean("analysisCompleted", false),
                 smartTransitions = root.optBoolean("smartTransitions", false),
                 beatMatchedCrossfade = root.optBoolean("beatMatchedCrossfade", false),
@@ -351,6 +354,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("accentColor", settings.accentColor)
             .put("sleepFadeOut", settings.sleepFadeOut)
             .put("rememberLongTrackPosition", settings.rememberLongTrackPosition)
+            .put("searchKeepsQueue", settings.searchKeepsQueue)
             .put("analysisCompleted", settings.analysisCompleted)
             .put("smartTransitions", settings.smartTransitions)
             .put("beatMatchedCrossfade", settings.beatMatchedCrossfade)

@@ -38,6 +38,46 @@ class PlaybackQueueTest {
         return heard
     }
 
+    // --- A song from a search ---------------------------------------------------------
+
+    @Test
+    fun playNowGoesBeforeTheRestOfTheQueue() {
+        val q = queue(start = 1)
+        q.addToQueue(listOf("added"))
+        q.playNow("x")
+        assertEquals("x", q.currentItem)
+        assertEquals(listOf("added", "c", "d", "e"), q.upcomingItems())
+        assertEquals(1, q.queuedCount()) // the one that was added, not the one playing
+        assertTrue(q.movePrevious())
+        assertEquals("b", q.currentItem)
+    }
+
+    @Test
+    fun playNowKeepsTheShuffledOrder() {
+        for (mode in listOf(ShuffleMode.Smart, ShuffleMode.Random)) for (seed in 1..20) {
+            val q = queue(shuffle = mode, seed = seed)
+            q.addToQueue(listOf("added"))
+            val before = q.upcomingItems()
+            q.playNow("x")
+            assertEquals("x", q.currentItem)
+            assertEquals(before, q.upcomingItems())
+            q.playNow("y") // and another one after it
+            assertEquals("y", q.currentItem)
+            assertEquals(before, q.upcomingItems())
+        }
+    }
+
+    @Test
+    fun playNowAfterTheLastSong() {
+        val q = queue(start = 4, repeat = RepeatMode.One)
+        q.playNow("x")
+        assertEquals("x", q.currentItem)
+        assertEquals(emptyList<String>(), q.upcomingItems())
+        val empty = PlaybackQueue<String>()
+        empty.playNow("x")
+        assertTrue(empty.isEmpty)
+    }
+
     // --- Starting -------------------------------------------------------------------
 
     @Test

@@ -339,6 +339,28 @@ class PlaybackManager(
     }
 
     /**
+     * A song found by searching: plays at once, and the queue goes on after
+     * it. Without music in the queue, it starts [library] (the whole song
+     * list) from that song, as a tap without a search does: a book or an
+     * episode wouldn't go on where it was left, but with its next part.
+     */
+    fun playFound(track: Track, library: List<Track>, from: String? = null) {
+        val index = library.indexOfFirst { it.uri == track.uri }
+        val tracks = if (index >= 0) library else listOf(track)
+        if (queue.currentItem?.let(::canShare) != true) return playQueue(tracks, index.coerceAtLeast(0), from)
+        val playsElsewhere = routing?.chosen(tracks, index.coerceAtLeast(0)) { insertNow(track, play = false) }
+        if (playsElsewhere != true) insertNow(track, play = true)
+    }
+
+    private fun insertNow(track: Track, play: Boolean) {
+        forgetFollowing()
+        abortHandOff()
+        // The song that's playing already starts again, rather than being there twice.
+        if (queue.currentItem?.uri != track.uri) queue.playNow(track)
+        load(queue.currentItem ?: return, 0L, play)
+    }
+
+    /**
      * [playQueue] on this device, wherever music plays now. [exactStart]:
      * 0 is the start, also for a song that would resume. [inOrder] turns
      * shuffle off: the list comes in the order it should play.

@@ -77,6 +77,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("playback.crossfade", SettingsSection.Playback, R.string.settings_crossfade, aliases = listOf("fade", "transition", "gap", "mix")),
     SettingEntry("playback.sleep_fade", SettingsSection.Playback, R.string.settings_sleep_fade, aliases = listOf("sleep timer", "timer")),
     SettingEntry("playback.resume_long", SettingsSection.Playback, R.string.settings_resume_long, R.string.settings_resume_long_explanation, listOf("resume", "continue", "position", "remember")),
+    SettingEntry("playback.search_queue", SettingsSection.Playback, R.string.settings_search_queue, R.string.settings_search_queue_explanation, listOf("search", "queue", "play next", "up next", "tap")),
     // Smart
     SettingEntry("smart.analysis", SettingsSection.Smart, R.string.analysis_start, aliases = listOf("key", "bpm", "tempo", "analyze", "analyse")),
     SettingEntry("smart.genres", SettingsSection.Smart, R.string.genre_start, aliases = listOf("genre", "detect")),
