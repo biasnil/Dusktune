@@ -1014,6 +1014,7 @@
     <string name="sync_song_missing_text">要把“%s”复制过去并播放吗？</string>
     <string name="sync_copy_and_play">复制并播放</string>
     <string name="sync_only_here">%1$s 上没有“%2$s”，因此只在这部手机上播放。</string>
+    <string name="sync_only_there">这部手机上没有“%2$s”，因此只在 %1$s 上播放。</string>
     <string name="sync_not_allowed">%s 不允许此操作。请在它的“同步”页面允许另一台设备控制。</string>
     <string name="sync_did_not_work">操作未成功，请重试。</string>
 </resources>

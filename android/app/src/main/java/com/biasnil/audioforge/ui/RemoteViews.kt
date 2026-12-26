@@ -33,6 +33,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -215,6 +216,47 @@ private fun PlayOnSheet(sync: SyncFeature, onClose: () -> Unit) {
                     modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
                 )
                 RemotePlayerPanel(sync, name, Modifier.padding(horizontal = 24.dp))
+            }
+        }
+    }
+}
+
+/** The mini player while the music plays on the other device. */
+@Composable
+fun RemoteMiniPlayer(sync: SyncFeature, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val name = pairedDeviceName(sync)
+    val player by sync.remote.player.collectAsStateWithLifecycle()
+    val cover by rememberRemoteCover(sync)
+    val playing = player?.playing == true
+    Surface(
+        onClick = onOpen,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(16.dp),
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Row(Modifier.padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            RemoteCover(cover, Modifier.size(40.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    plainText(player?.title.orEmpty()).ifEmpty { stringResource(if (player == null) R.string.sync_not_connected else R.string.sync_nothing_playing) },
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    stringResource(R.string.sync_playing_on, name),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (player != null) {
+                IconButton(onClick = { if (playing) sync.remote.pause() else sync.remote.play() }) {
+                    Icon(if (playing) AppIcons.Pause else AppIcons.Play, contentDescription = stringResource(if (playing) R.string.pause else R.string.play))
+                }
+                IconButton(onClick = sync.remote::next, enabled = player?.hasNext == true) {
+                    Icon(AppIcons.FastForward, contentDescription = stringResource(R.string.next))
+                }
             }
         }
     }
@@ -495,7 +537,8 @@ fun RemoteNotices(sync: SyncFeature, snackbar: SnackbarHostState) {
         owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             sync.remote.notices.collect { said ->
                 val text = when (said) {
-                    is RemoteNotice.OnlyHere -> context.getString(R.string.sync_only_here, name, plainText(said.title))
+                    is RemoteNotice.OnlyHere -> if (said.here) context.getString(R.string.sync_only_here, name, plainText(said.title))
+                        else context.getString(R.string.sync_only_there, name, plainText(said.title))
                     RemoteNotice.NotAllowed -> context.getString(R.string.sync_not_allowed, name)
                     RemoteNotice.DidNotWork -> context.getString(R.string.sync_did_not_work)
                     is RemoteNotice.SongMissing, null -> return@collect

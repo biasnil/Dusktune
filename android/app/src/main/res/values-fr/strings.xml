@@ -1084,6 +1084,7 @@
     <string name="sync_song_missing_text">Y copier « %s » et le lire ?</string>
     <string name="sync_copy_and_play">Copier et lire</string>
     <string name="sync_only_here">%1$s n\'a pas « %2$s », qui n\'est donc lu que sur ce téléphone.</string>
+    <string name="sync_only_there">Ce téléphone n\'a pas « %2$s », qui n\'est donc lu que sur %1$s.</string>
     <string name="sync_not_allowed">%s ne l\'autorise pas. Activez le contrôle depuis l\'autre appareil sur sa page Synchronisation.</string>
     <string name="sync_did_not_work">Cela n\'a pas fonctionné. Réessayez.</string>
 </resources>

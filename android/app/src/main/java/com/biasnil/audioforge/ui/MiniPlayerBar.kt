@@ -38,6 +38,7 @@ import com.biasnil.audioforge.playback.PlaybackState
  */
 @Composable
 fun MiniPlayerBar(state: PlaybackState, onOpenNowPlaying: () -> Unit, modifier: Modifier = Modifier) {
+    playsOnOther()?.let { return RemoteMiniPlayer(it, onOpenNowPlaying, modifier) }
     val track = state.current ?: return
     val playback = LocalAppContainer.current.playback
     val position by rememberPlaybackPositionMs()

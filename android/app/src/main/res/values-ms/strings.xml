@@ -1014,6 +1014,7 @@
     <string name="sync_song_missing_text">Salin “%s” ke sana dan mainkannya?</string>
     <string name="sync_copy_and_play">Salin dan mainkan</string>
     <string name="sync_only_here">%1$s tiada “%2$s”, jadi ia hanya dimainkan pada telefon ini.</string>
+    <string name="sync_only_there">Telefon ini tiada “%2$s”, jadi ia hanya dimainkan pada %1$s.</string>
     <string name="sync_not_allowed">%s tidak membenarkannya. Hidupkan kawalan daripada peranti lain pada halaman Segeraknya.</string>
     <string name="sync_did_not_work">Itu tidak berjaya. Cuba lagi.</string>
 </resources>

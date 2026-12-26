@@ -76,7 +76,10 @@ class SyncConnection(
     class Ports(val find: Int = SyncFinder.PORT, val answer: Int = SyncFinder.PORT, val tls: Int = SyncExchange.DEFAULT_PORT)
 
     // A bug in here must not close the app while music plays.
-    private val scope = CoroutineScope(SupervisorJob(parent) + Dispatchers.IO + CoroutineExceptionHandler { _, _ -> })
+    private val scope = CoroutineScope(SupervisorJob(parent) + Dispatchers.IO + CoroutineExceptionHandler { _, e -> SyncLog.log("Bug in the connection", e) })
+    /** The paired device, the same for as long as it is paired: its certificate's fingerprint. */
+    fun deviceId(): String? = store.paired.value?.fingerprintHex
+
     private val listens = self.kind == "pc"
 
     private val _peer = MutableStateFlow<SyncPeer?>(null)
@@ -243,6 +246,7 @@ class SyncConnection(
                 }
                 if (store.paired.value !== paired) awaitCancellation()
                 if (problem != null) _problem.value = problem
+                SyncLog.log("Connection over: $problem")
                 if (problem == LinkProblem.NotPairedAnyMore) {
                     asked.tryReceive()
                     asked.receive()
@@ -307,6 +311,7 @@ class SyncConnection(
                 try {
                     results.send(Result.success(SyncSocket.connect(me, network, address, fingerprint, connectMs, times.stranger)))
                 } catch (e: IOException) {
+                    SyncLog.log("No connection to $address", e)
                     results.send(Result.failure(e))
                 }
             }

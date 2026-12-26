@@ -134,6 +134,7 @@ internal class SyncSocket private constructor(
         suspend fun accept(me: SyncIdentity, raw: Socket, from: String, handshakeMs: Long): SyncSocket = try {
             handshake(me, raw, SyncAddress(from, raw.port), server = true, null, handshakeMs)
         } catch (e: Throwable) {
+            SyncLog.log("$from came, but no TLS", e)
             abort(raw)
             throw e
         }

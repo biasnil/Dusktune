@@ -39,7 +39,6 @@
     <!-- Sync: keeps going with the screen off. A connected-device service needs
          one of the Wi-Fi permissions next to its own; this one is asked of nobody. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
-    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Settings -> Sync: scanning the PC's pairing code. Asked for when Scan
          is tapped; the code can be typed instead, so no camera is needed. -->
     <uses-permission android:name="android.permission.CAMERA" />

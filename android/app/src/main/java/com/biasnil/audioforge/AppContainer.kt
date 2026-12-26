@@ -32,6 +32,8 @@ import com.biasnil.audioforge.lyrics.LyricsRepository
 import com.biasnil.audioforge.playback.OutputDeviceMonitor
 import com.biasnil.audioforge.playback.PlaybackManager
 import com.biasnil.audioforge.playback.QueueStore
+import com.biasnil.audioforge.sync.SyncFeature
+import com.biasnil.audioforge.sync.createSync
 import com.biasnil.audioforge.tags.NameCleanUp
 import com.biasnil.audioforge.tags.NameFix
 import com.biasnil.audioforge.tags.TagEditor
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /** App-wide singletons, created once in [AudioForgeApplication]. */
@@ -103,7 +106,7 @@ class AppContainer(context: Context) {
     /** Top Podcasts and the Charts tab; made (and its cache read) the first time a chart is opened. */
     val charts: AppleChartRepository by lazy { AppleChartRepository(File(context.filesDir, "charts.json"), appScope) }
     /** Sync with the PC app (Settings -> Sync, Play on); made the first time it's needed. */
-    val sync: com.biasnil.audioforge.sync.SyncFeature by lazy { TODO("joined after the parts are built") }
+    val sync: SyncFeature by lazy { createSync(context.applicationContext, this) }
     /** Whether a device is paired, without making [sync]. Reads the disk: not on the main thread. */
     fun syncPaired(): Boolean = pairedDeviceFile.exists()
     private val pairedDeviceFile by lazy { File(context.noBackupFilesDir, "sync/paired.json") }
@@ -147,6 +150,8 @@ class AppContainer(context: Context) {
 
     init {
         RemoteImages.watchConnection(context)
+        // With a PC paired, it can be reached (and reach this phone) without the Sync page being opened first.
+        appScope.launch { if (withContext(Dispatchers.IO) { syncPaired() }) sync }
         // A song that was being written when the app was closed is finished first of all.
         appScope.launch { if (tagEditor.finishInterrupted()) library.refresh() }
         // Pending settings are saved as soon as the app leaves the screen, in case it's closed.

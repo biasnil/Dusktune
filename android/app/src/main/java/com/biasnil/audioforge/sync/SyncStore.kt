@@ -14,6 +14,7 @@ import java.security.SecureRandom
 class PairedDevice(val fingerprint: ByteArray, val kind: String, val own: ByteArray) {
     /** How it is called in a "here" answer. */
     val key: String = keyOf(fingerprint)
+    val fingerprintHex: String = fingerprint.toHex()
 
     companion object {
         fun keyOf(fingerprint: ByteArray): String = fingerprint.toHex().take(8)

@@ -287,8 +287,8 @@ class RemotePlayerControl(
         val now = RemotePlayer(
             playing = json.optBoolean("playing"),
             e = (json.opt("e") as? String)?.takeIf { it.isNotEmpty() && it.length <= MAX_TEXT },
-            title = json.text("title"),
-            artist = json.text("artist"),
+            title = json.shortText("title"),
+            artist = json.shortText("artist"),
             durMs = json.millis("durMs") ?: 0,
             posMs = json.millis("posMs") ?: 0,
             at = at - age,
@@ -877,7 +877,7 @@ private fun JSONObject.number(name: String): Double? = (opt(name) as? Number)?.t
 private fun JSONObject.millis(name: String): Long? = number(name)?.takeIf { it >= 0 }?.coerceAtMost(1e15)?.toLong()
 
 /** Text for the screen: no control or direction characters, not endless. */
-private fun JSONObject.text(name: String): String =
+private fun JSONObject.shortText(name: String): String =
     (opt(name) as? String).orEmpty().take(500).filterNot { it.isISOControl() || it in '\u202a'..'\u202e' || it in '\u2066'..'\u2069' }
 
 /** Width and height from a JPEG's header, without decoding it. Null if it isn't one. */

@@ -1050,6 +1050,7 @@
     <string name="sync_song_missing_text">Copy “%s” there and play it?</string>
     <string name="sync_copy_and_play">Copy and play</string>
     <string name="sync_only_here">%1$s doesn\'t have “%2$s”, so it plays only on this phone.</string>
+    <string name="sync_only_there">This phone doesn\'t have “%2$s”, so it plays only on %1$s.</string>
     <string name="sync_not_allowed">%s doesn\'t allow this. Turn on control from the other device on its Sync page.</string>
     <string name="sync_did_not_work">That didn\'t work. Try again.</string>
 </resources>

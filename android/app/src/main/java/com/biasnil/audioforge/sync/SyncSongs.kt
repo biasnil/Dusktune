@@ -129,6 +129,9 @@ class SyncSongs(
         }
     }
 
+    /** Where the song with entry [e] of this device is, for playing it; null for one that isn't in the Songs list. */
+    fun shownUri(e: String): String? = mine?.byEntry?.get(e)?.takeIf { !it.song.hidden }?.uri
+
     private suspend fun answerPage(message: SyncIncoming) {
         val from = message.json.optInt("from", 0)
         val list = try {
