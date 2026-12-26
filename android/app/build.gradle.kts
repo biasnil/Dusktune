@@ -153,6 +153,11 @@ dependencies {
         exclude(group = "com.google.android.gms")
     }
     implementation(libs.androidx.activity.compose)
+    // Sync with a PC: the pairing QR code, shown (ZXing) and scanned (CameraX + ZXing).
+    implementation(libs.zxing.core)
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
     implementation(libs.androidx.work.runtime) // Charts: the daily check behind "Notify me"
 
     implementation(platform(libs.androidx.compose.bom))

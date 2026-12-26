@@ -16,6 +16,9 @@ jaudiotagger = "3.0.1"
 litert = "2.2.0"
 # The once-a-day check of followed charts (only scheduled when its notification is turned on).
 work = "2.10.5"
+# Sync: showing and scanning the pairing QR code.
+zxing = "3.5.3"
+camerax = "1.4.2"
 junit = "4.13.2"
 json = "20240303"
 # Song editor: saving edited MP3s as MP3 (LAME in plain Java; Android has no MP3 encoder). LGPL 2.1.
@@ -35,6 +38,10 @@ jaudiotagger = { group = "net.jthink", name = "jaudiotagger", version.ref = "jau
 litert = { group = "com.google.ai.edge.litert", name = "litert", version.ref = "litert" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 androidx-work-runtime = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
+zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
+androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
+androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }

@@ -102,6 +102,8 @@ class AppContainer(context: Context) {
 
     /** Top Podcasts and the Charts tab; made (and its cache read) the first time a chart is opened. */
     val charts: AppleChartRepository by lazy { AppleChartRepository(File(context.filesDir, "charts.json"), appScope) }
+    /** Sync with the PC app (Settings -> Sync, Play on); made the first time it's needed. */
+    val sync: com.biasnil.audioforge.sync.SyncFeature by lazy { TODO("joined after the parts are built") }
     /** AutoEq headphone correction profiles (Equalizer -> Effects). */
     val headphoneProfiles = HeadphoneProfileRepository(context)
     val wallpapers = WallpaperRepository(context, store)

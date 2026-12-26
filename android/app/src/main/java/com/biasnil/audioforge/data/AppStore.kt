@@ -161,6 +161,10 @@ data class AppSettings(
     val skipShortAndLong: Boolean = true,
     /** ... unless the user added it by hand (track URIs; imported songs are added too). */
     val addedByHand: Set<String> = emptySet(),
+    /** Sync: playlists and Loved too. */
+    val syncLists: Boolean = true,
+    /** Sync: the paired device may control this phone's player. */
+    val syncAllowControl: Boolean = true,
     /** Whether the user was told, once, that songs were left out for their length. */
     val lengthNoticeShown: Boolean = false,
 ) {
@@ -268,6 +272,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 albumLayout = AlbumLayout.entries.firstOrNull { it.name == root.optString("albumLayout") } ?: AlbumLayout.Grid,
                 titleRules = root.optJSONObject("titleRules")?.let(::readTitleRules) ?: TitleRules(),
                 skipShortAndLong = root.optBoolean("skipShortAndLong", true),
+                syncLists = root.optBoolean("syncLists", true),
+                syncAllowControl = root.optBoolean("syncAllowControl", true),
                 addedByHand = root.optJSONArray("addedByHand").toStringList().toSet(),
                 lengthNoticeShown = root.optBoolean("lengthNoticeShown", false),
                 chartCountry = root.optString("chartCountry", ""),
@@ -366,6 +372,8 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("albumLayout", settings.albumLayout.name)
             .put("titleRules", writeTitleRules(settings.titleRules))
             .put("skipShortAndLong", settings.skipShortAndLong)
+            .put("syncLists", settings.syncLists)
+            .put("syncAllowControl", settings.syncAllowControl)
             .put("addedByHand", JSONArray(settings.addedByHand.toList()))
             .put("lengthNoticeShown", settings.lengthNoticeShown)
             .put("chartCountry", settings.chartCountry)

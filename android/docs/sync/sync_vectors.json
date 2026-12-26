@@ -1,0 +1,858 @@
+{
+ "protocol": 1,
+ "codes": [
+  {
+   "typed": "K7QF-2M9X",
+   "code": "K7QF2M9X"
+  },
+  {
+   "typed": " k7qf 2m9x ",
+   "code": "K7QF2M9X"
+  },
+  {
+   "typed": "KOQF-ILMX",
+   "code": "K0QF11MX"
+  },
+  {
+   "typed": "K7QF-2M9",
+   "code": null
+  },
+  {
+   "typed": "K7QF-2M9U",
+   "code": null
+  },
+  {
+   "typed": "",
+   "code": null
+  }
+ ],
+ "pairing": {
+  "iterations": 600000,
+  "cases": [
+   {
+    "secret": "K7QF2M9X",
+    "certShow": "cffedd4d303111dc4e87caf1cf4c83a4b7ef792ebe37a66e15cc0898d489aae7",
+    "certJoin": "a0159c792ec7d6a64a2fd3991483c90d273ecbfadecfc43fc9dabe39b9bf1d60",
+    "nonceShow": "000102030405060708090a0b0c0d0e0f",
+    "nonceJoin": "101112131415161718191a1b1c1d1e1f",
+    "proofJoin": "904428fa5601c8a6069f386c42099a2ffbf6922a75b0ad88f355f629336246e9",
+    "proofShow": "55d953ba545559fa3d1acba8741fd2a1f064ccad92c460c221c9986a7594ee0e"
+   },
+   {
+    "secret": "ZGVmZ2hpamtsbW5vcHFycw",
+    "certShow": "cffedd4d303111dc4e87caf1cf4c83a4b7ef792ebe37a66e15cc0898d489aae7",
+    "certJoin": "a0159c792ec7d6a64a2fd3991483c90d273ecbfadecfc43fc9dabe39b9bf1d60",
+    "nonceShow": "000102030405060708090a0b0c0d0e0f",
+    "nonceJoin": "101112131415161718191a1b1c1d1e1f",
+    "proofJoin": "3a61b0422d6a31c95ff229f581028fb2447bc78ca4534385f3f6ffe73609bb95",
+    "proofShow": "ec2dd6908540146a2f77912c86108fde4f9d88ccc98e53ca232d0ddba3ba01b3"
+   }
+  ]
+ },
+ "frames": [
+  {
+   "type": 1,
+   "payloadUtf8": "{\"t\":\"ping\",\"id\":1}",
+   "hex": "00000014017b2274223a2270696e67222c226964223a317d"
+  },
+  {
+   "type": 2,
+   "payloadHex": "00000007aabbcc",
+   "hex": "000000080200000007aabbcc"
+  }
+ ],
+ "norm": [
+  {
+   "text": "Beyoncé",
+   "norm": "beyonce"
+  },
+  {
+   "text": "AC/DC",
+   "norm": "ac dc"
+  },
+  {
+   "text": "Don’t Stop",
+   "norm": "dont stop"
+  },
+  {
+   "text": "Simon & Garfunkel",
+   "norm": "simon and garfunkel"
+  },
+  {
+   "text": "Ｈｅｌｌｏ",
+   "norm": "hello"
+  },
+  {
+   "text": "がき",
+   "norm": "がき"
+  },
+  {
+   "text": "İstanbul",
+   "norm": "istanbul"
+  },
+  {
+   "text": "Ⅳ",
+   "norm": "iv"
+  },
+  {
+   "text": "ไทย",
+   "norm": "ไทย"
+  },
+  {
+   "text": "ΟΔΟΣ",
+   "norm": "οδοσ"
+  },
+  {
+   "text": "Ñandú",
+   "norm": "nandu"
+  }
+ ],
+ "artists": [
+  {
+   "artist": "Queen & David Bowie",
+   "names": [
+    "david bowie",
+    "queen"
+   ]
+  },
+  {
+   "artist": "Eminem feat. Dido",
+   "names": [
+    "dido",
+    "eminem"
+   ]
+  },
+  {
+   "artist": "A WITH B",
+   "names": [
+    "a",
+    "b"
+   ]
+  },
+  {
+   "artist": "əx B",
+   "names": [
+    "b",
+    "ə"
+   ]
+  },
+  {
+   "artist": "A wıth B",
+   "names": [
+    "a wıth b"
+   ]
+  },
+  {
+   "artist": "X",
+   "names": [
+    "x"
+   ]
+  },
+  {
+   "artist": "Lil Nas X",
+   "names": [
+    "lil nas"
+   ]
+  },
+  {
+   "artist": "Ñandú",
+   "names": [
+    "nandu"
+   ]
+  },
+  {
+   "artist": "",
+   "names": []
+  }
+ ],
+ "titles": [
+  {
+   "title": "Hello (Live)",
+   "name": "hello",
+   "versions": [
+    "live"
+   ],
+   "words": [
+    "live"
+   ]
+  },
+  {
+   "title": "Hello - Live at the Hall",
+   "name": "hello",
+   "versions": [
+    "live"
+   ],
+   "words": [
+    "at",
+    "hall",
+    "live",
+    "the"
+   ]
+  },
+  {
+   "title": "Song - Other Part",
+   "name": "song other part",
+   "versions": [],
+   "words": []
+  },
+  {
+   "title": "[Untitled]",
+   "name": "untitled",
+   "versions": [],
+   "words": []
+  },
+  {
+   "title": "Creep [Acoustic Version]",
+   "name": "creep",
+   "versions": [
+    "acoustic"
+   ],
+   "words": [
+    "acoustic"
+   ]
+  },
+  {
+   "title": "One (feat. Two) (Remix)",
+   "name": "one",
+   "versions": [
+    "remix"
+   ],
+   "words": [
+    "remix"
+   ]
+  },
+  {
+   "title": "Wall (Part 1)",
+   "name": "wall",
+   "versions": [],
+   "words": [
+    "1",
+    "part"
+   ]
+  }
+ ],
+ "partners": {
+  "pc": [
+   {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 200000,
+    "size": 0,
+    "e": "p1"
+   },
+   {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 201000,
+    "size": 0,
+    "e": "p2"
+   },
+   {
+    "title": "Hello",
+    "artist": "Adele",
+    "durMs": 206000,
+    "size": 0,
+    "e": "p3"
+   },
+   {
+    "title": "Only PC",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0,
+    "e": "p4"
+   }
+  ],
+  "phone": [
+   {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 201200,
+    "size": 0,
+    "e": "q1"
+   },
+   {
+    "title": "Hello",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0,
+    "e": "q2"
+   },
+   {
+    "title": "Only phone",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0,
+    "e": "q3"
+   }
+  ],
+  "pairs": [
+   [
+    "p2",
+    "q1",
+    "same"
+   ],
+   [
+    "p3",
+    "q2",
+    "check"
+   ]
+  ]
+ },
+ "songs": [
+  {
+   "a": {
+    "title": "Bye Bye Bye",
+    "artist": "*NSYNC",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Bye Bye Bye",
+    "artist": "NSYNC",
+    "durMs": 201500,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Hello",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Hello",
+    "artist": "Lionel Richie",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "Hello",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Hello (Live)",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "Hello - Live at the Hall",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Hello (Live)",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Perfect (Official Video)",
+    "artist": "Ed Sheeran",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Perfect",
+    "artist": "Ed Sheeran",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Under Pressure",
+    "artist": "Queen & David Bowie",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Under Pressure",
+    "artist": "David Bowie",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Under Pressure - Remastered 2011",
+    "artist": "Queen",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Under Pressure",
+    "artist": "Queen",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "Beyoncé",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "HALO",
+    "artist": "Beyonce",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 200800,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 202000,
+    "size": 0
+   },
+   "result": "check"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 0,
+    "size": 0
+   },
+   "b": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "check"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 206000,
+    "size": 0
+   },
+   "result": "check"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Halo",
+    "artist": "Beyonce",
+    "durMs": 240000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "Halo",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 5123456
+   },
+   "b": {
+    "title": "Halo",
+    "artist": "B",
+    "durMs": 260000,
+    "size": 5123456
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "Track01",
+    "artist": "",
+    "durMs": 200000,
+    "size": 5123456
+   },
+   "b": {
+    "title": "Hello",
+    "artist": "Adele",
+    "durMs": 200400,
+    "size": 5123456
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Another Brick in the Wall (Part 1)",
+    "artist": "Pink Floyd",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Another Brick in the Wall (Part 2)",
+    "artist": "Pink Floyd",
+    "durMs": 202000,
+    "size": 0
+   },
+   "result": "check"
+  },
+  {
+   "a": {
+    "title": "Song (Skrillex Remix)",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Song (Cazzette Remix)",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "check"
+  },
+  {
+   "a": {
+    "title": "Song (Clean)",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Song (Explicit)",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "check"
+  },
+  {
+   "a": {
+    "title": "Song (Explicit)",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Song",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "???",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "!!!",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "???",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": " ???",
+    "artist": "A",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Hello - x Live",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Hello (x Live)",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "ΟΔΟΣ",
+    "artist": "Α",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Οδός",
+    "artist": "Α",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "告白氣球",
+    "artist": "周杰倫feat.蔡依林",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "告白氣球",
+    "artist": "蔡依林",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Ñandú",
+    "artist": "Ñandú",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Nandu",
+    "artist": "Nandu",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Hello – Live",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Hello (Live)",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "𠮷野家",
+    "artist": "歌手",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "𠮷野家",
+    "artist": "歌手",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "稻香",
+    "artist": "周杰倫",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "稻香 (Live)",
+    "artist": "周杰倫",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "かき",
+    "artist": "歌手",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "がき",
+    "artist": "歌手",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "Ｈｅｌｌｏ",
+    "artist": "Adele",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Hello",
+    "artist": "ADELE",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "(I Can't Get No) Satisfaction",
+    "artist": "The Rolling Stones",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Satisfaction",
+    "artist": "The Rolling Stones",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "[Untitled]",
+    "artist": "X",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Untitled",
+    "artist": "X",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "한국어 노래",
+    "artist": "가수",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "한국어 노래",
+    "artist": "가수",
+    "durMs": 202900,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Creep (Acoustic Version)",
+    "artist": "Radiohead",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Creep - Acoustic",
+    "artist": "Radiohead",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "same"
+  },
+  {
+   "a": {
+    "title": "Love Story (Taylor's Version)",
+    "artist": "Taylor Swift",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Love Story",
+    "artist": "Taylor Swift",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "1",
+    "artist": "X",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "1",
+    "artist": "Y",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  },
+  {
+   "a": {
+    "title": "Believe (Club Remix)",
+    "artist": "Cher",
+    "durMs": 200000,
+    "size": 0
+   },
+   "b": {
+    "title": "Believe",
+    "artist": "Cher",
+    "durMs": 200000,
+    "size": 0
+   },
+   "result": "different"
+  }
+ ]
+}
