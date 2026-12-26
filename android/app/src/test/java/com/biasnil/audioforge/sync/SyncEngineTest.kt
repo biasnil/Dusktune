@@ -169,9 +169,9 @@ class SyncEngineTest {
         phone.copyAll()
         val onPhone = phoneFiles.files.keys.last()
         val onPc = pcFiles.files.keys.last()
-        // [where the file came from, new id on the device that copied it]
-        assertEquals("""[["${pcFiles.entryId(b)}","${phoneFiles.entryId(onPhone)}"]]""", phone.sent("sync.pairs").single().getJSONArray("pairs").toString())
-        assertEquals("""[["${phoneFiles.entryId(a)}","${pcFiles.entryId(onPc)}"]]""", pc.sent("sync.pairs").single().getJSONArray("pairs").toString())
+        // [where the file came from, new id on the device that copied it]; at once, and all again at the end
+        assertEquals("""[["${pcFiles.entryId(b)}","${phoneFiles.entryId(onPhone)}"]]""", phone.sent("sync.pairs").map { it.getJSONArray("pairs").toString() }.distinct().single())
+        assertEquals("""[["${phoneFiles.entryId(a)}","${pcFiles.entryId(onPc)}"]]""", pc.sent("sync.pairs").map { it.getJSONArray("pairs").toString() }.distinct().single())
         assertEquals(pcFiles.entryId(onPc), phone.songs.theirs(phoneFiles.entryId(a)))
         assertEquals(phoneFiles.entryId(onPhone), phone.songs.mine(pcFiles.entryId(b)))
         assertEquals(phoneFiles.entryId(onPhone), pc.songs.theirs(pcFiles.entryId(b)))
@@ -428,6 +428,21 @@ class SyncEngineTest {
         phone.copyAll()
         assertEquals(40, phoneFiles.files.size)
         assertEquals(40, phoneFiles.files.values.map { it.bytes.contentHashCode() }.toSet().size)
+    }
+
+    @Test
+    fun nothingIsComparedWhileAFolderIsOutOfReach() = both {
+        pcFiles.add("a.mp3", file("A", "X", 100_000))
+        phoneFiles.folderGone = true
+        phone.engine.start()
+        phone.until("the folder message") { it == CopyState.Failed(CopyProblem.FolderHere) }
+        pc.idle()
+        pc.engine.start()
+        pc.until("a refusal") { it is CopyState.Failed }
+        eventually("The phone is free again") { !phone.running }
+        assertTrue(phoneFiles.files.isEmpty())
+        phoneFiles.folderGone = false
+        assertEquals(CopyState.Done(0, 1, 0, false), pc.copyAll())
     }
 
     @Test

@@ -108,6 +108,10 @@ class LibraryRepository(
     private var scanJob: Job? = null
     private var scanGeneration = 0
 
+    /** The last scan broke off: the list is an old one, or empty. */
+    @Volatile var scanFailed = false
+        private set
+
     /** Full rescan: picks up new files and drops ones that are gone. */
     fun refresh() {
         scanJob?.cancel()
@@ -123,19 +127,21 @@ class LibraryRepository(
                     val phone = when {
                         settings.includePhoneLibrary -> if (hasPermission) mediaStore.queryMusic() else emptyList()
                         // Songs that Sync brought still show without the rest of the phone's music.
-                        settings.addedByHand.isEmpty() -> emptyList()
-                        else -> mediaStore.queryMusic().filter { it.uri in settings.addedByHand && it.folderKey.endsWith("|Music/AudioForge/") }
+                        settings.savedBySync.isEmpty() -> emptyList()
+                        else -> mediaStore.queryMusic().filter { it.uri in settings.savedBySync }
                     }
                     phone to settings.folders.flatMap { folderSource.scan(it) }
                 }
                 phoneTracks = phone
                 addedFolderTracks = folders
                 publish()
+                scanFailed = false
                 Log.i(TAG, "Library scan: ${phone.size} phone + ${folders.size} folder songs in ${SystemClock.elapsedRealtime() - started} ms")
             } catch (e: CancellationException) {
                 throw e // superseded by a newer refresh()
             } catch (e: Exception) {
                 // e.g. permission revoked mid-scan -- keep the previous list rather than crash.
+                scanFailed = true
                 Log.w(TAG, "Library scan failed", e)
             } finally {
                 // A newer refresh() may have replaced this one; only the latest clears the flag.

@@ -22,6 +22,8 @@ class MemoryLibrary(private val name: String) : LocalLibrary {
     /** Sizes and lengths aren't known: only the tags, or the pairs, say what is what. */
     var bare = false
     var broken = false
+    /** A card is out: some songs are only out of reach. */
+    var folderGone = false
     /** What reading a file gives, for one that changes or breaks while it's sent. */
     var stream: (Song) -> InputStream = { ByteArrayInputStream(it.bytes) }
     var onSave: () -> Unit = {}
@@ -85,6 +87,10 @@ class MemoryLibrary(private val name: String) : LocalLibrary {
 
     override suspend fun rescan() {
         scans++
+    }
+
+    override suspend fun checkComplete() {
+        if (folderGone) throw SyncException(LocalLibrary.FOLDER)
     }
 
     override suspend fun playlists(): List<LocalPlaylist> = lists.value

@@ -1028,6 +1028,7 @@
     <string name="sync_fail_not_connected">There is no connection to %s. Open AudioForge there and use the same Wi-Fi on both.</string>
     <string name="sync_fail_busy">The other device is already syncing. Wait until it has finished.</string>
     <string name="sync_fail_open_app">Open AudioForge on your phone, then tap Sync again.</string>
+    <string name="sync_fail_folder">AudioForge can\'t read one of the folders you added, so it can\'t tell which songs are missing. Put the memory card back, or remove that folder from the library, then try again.</string>
     <string name="sync_fail_space_here">There isn\'t enough space on this phone. Free up some space, then sync again. Songs that have arrived stay.</string>
     <string name="sync_fail_space_there">There isn\'t enough space on %s. Free up some space there, then sync again. Songs that have arrived stay.</string>
     <string name="sync_fail_other">Something went wrong. Songs that have arrived stay. Try again.</string>

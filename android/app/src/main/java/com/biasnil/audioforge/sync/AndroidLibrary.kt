@@ -60,13 +60,12 @@ class AndroidLibrary(
     override suspend fun songs(): List<LocalSong> {
         library.scanning.first { !it }
         if (library.scanned.value.isEmpty()) scan() // it may have failed; a phone without any music is scanned once more for nothing
+        if (library.scanned.value.isEmpty() && library.scanFailed) throw IOException("The scan failed")
         val settings = store.settings.value
         val readsPhone = settings.includePhoneLibrary
         // Without the permission the app sees none of the phone's songs, and would have them all copied again.
         if (readsPhone && !library.hasAudioPermission.value) throw IOException("No access to the music")
         return withContext(Dispatchers.IO) {
-            // A card that is out has no songs either, and they would all be copied again.
-            settings.folders.forEach { if (!canList(Uri.parse(it))) throw IOException("An added folder can't be read") }
             val shown = library.tracks.value
             val shownUris = shown.mapTo(HashSet()) { it.uri }
             // With the phone's own music turned off it is still there, also what Sync has saved.
@@ -74,6 +73,12 @@ class AndroidLibrary(
             // One file seen twice (phone library and an added folder) is one song, and the shown one.
             mergeSources(shown, rest.filter { it.uri !in shownUris }).map { it.toLocal(hidden = it.uri !in shownUris) }
         }
+    }
+
+    override suspend fun checkComplete() {
+        if (library.scanFailed) throw IOException("The scan failed")
+        val lost = withContext(Dispatchers.IO) { store.settings.value.folders.any { !canList(Uri.parse(it)) } }
+        if (lost) throw SyncException(LocalLibrary.FOLDER)
     }
 
     private fun canList(tree: Uri): Boolean = try {
@@ -156,7 +161,7 @@ class AndroidLibrary(
             val uri = scanUri(target)
             // Before it can be seen, or the length limits could leave it out for a moment.
             withContext(Dispatchers.Main) {
-                store.update { it.copy(addedByHand = it.addedByHand + uri) }
+                store.update { it.copy(addedByHand = it.addedByHand + uri, savedBySync = it.savedBySync + uri) }
                 store.flush()
             }
             val shown = resolver.update(target, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)

@@ -1062,6 +1062,7 @@
     <string name="sync_fail_not_connected">Il n\'y a pas de connexion avec %s. Ouvrez-y AudioForge et utilisez le même Wi-Fi sur les deux.</string>
     <string name="sync_fail_busy">L\'autre appareil est déjà en cours de synchronisation. Attendez qu\'il ait terminé.</string>
     <string name="sync_fail_open_app">Ouvrez AudioForge sur votre téléphone, puis touchez à nouveau Synchroniser.</string>
+    <string name="sync_fail_folder">AudioForge ne peut pas lire un des dossiers ajoutés et ne sait donc pas quels titres manquent. Remettez la carte mémoire ou retirez ce dossier de la bibliothèque, puis réessayez.</string>
     <string name="sync_fail_space_here">Il n\'y a pas assez d\'espace sur ce téléphone. Libérez de l\'espace, puis synchronisez à nouveau. Les titres déjà arrivés restent.</string>
     <string name="sync_fail_space_there">Il n\'y a pas assez d\'espace sur %s. Libérez-y de l\'espace, puis synchronisez à nouveau. Les titres déjà arrivés restent.</string>
     <string name="sync_fail_other">Un problème est survenu. Les titres déjà arrivés restent. Réessayez.</string>

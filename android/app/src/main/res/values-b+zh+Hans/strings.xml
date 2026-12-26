@@ -992,6 +992,7 @@
     <string name="sync_fail_not_connected">没有连接到 %s。请在那台设备上打开 AudioForge，并让两台设备使用同一个 Wi-Fi。</string>
     <string name="sync_fail_busy">另一台设备正在同步，请等它完成。</string>
     <string name="sync_fail_open_app">请在手机上打开 AudioForge，然后再次点按“同步”。</string>
+    <string name="sync_fail_folder">AudioForge 无法读取你添加的某个文件夹，因此无法判断缺少哪些歌曲。请重新插入存储卡，或从音乐库中移除该文件夹，然后重试。</string>
     <string name="sync_fail_space_here">这部手机空间不足。请清理空间后再同步，已复制的歌曲会保留。</string>
     <string name="sync_fail_space_there">%s 空间不足。请在那台设备上清理空间后再同步，已复制的歌曲会保留。</string>
     <string name="sync_fail_other">出了点问题，已复制的歌曲会保留。请重试。</string>

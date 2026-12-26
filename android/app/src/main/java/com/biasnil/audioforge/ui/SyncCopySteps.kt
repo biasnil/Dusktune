@@ -323,6 +323,7 @@ internal fun copyProblemText(problem: CopyProblem): Int = when (problem) {
     CopyProblem.NotConnected -> R.string.sync_fail_not_connected
     CopyProblem.Busy -> R.string.sync_fail_busy
     CopyProblem.OpenAppOnPhone -> R.string.sync_fail_open_app
+    CopyProblem.FolderHere -> R.string.sync_fail_folder
     CopyProblem.NoSpaceHere -> R.string.sync_fail_space_here
     CopyProblem.NoSpaceThere -> R.string.sync_fail_space_there
     CopyProblem.Failed -> R.string.sync_fail_other

@@ -684,7 +684,8 @@ class PlaybackManager(
             active.player.playbackState != Player.STATE_IDLE
         // The leader goes on a little before this player has reached the end itself.
         val timerDue = play && sleepTimer == SleepTimer.EndOfTrack && follow.track != null && follow.track?.uri != track.uri &&
-            (active.player.knownDurationMs ?: 0L) - active.player.currentPosition < TIMER_MARGIN_MS
+            // Not known while a song is still being opened: then it hasn't come near its end.
+            active.player.knownDurationMs?.let { it - active.player.currentPosition < TIMER_MARGIN_MS } == true
         follow.track = track
         if (loaded) {
             if (!play) active.player.pause()

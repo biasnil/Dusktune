@@ -46,6 +46,11 @@ interface LocalLibrary {
     suspend fun save(part: File, name: String, ext: String): String
     /** Looks for new files; the saved songs are in [songs] when it returns. */
     suspend fun rescan()
+    /**
+     * Throws when [songs] lacks some that are only out of reach (a card that
+     * is out, a scan that failed): comparing would have them copied again.
+     */
+    suspend fun checkComplete()
 
     suspend fun playlists(): List<LocalPlaylist>
     /** Returns the new playlist's id. */
@@ -53,6 +58,11 @@ interface LocalLibrary {
     /** Adds at the end what isn't in it. */
     suspend fun addToPlaylist(id: String, uris: List<String>)
     suspend fun love(uris: List<String>)
+
+    companion object {
+        /** An added folder can't be read. Only for this device's own page: never sent. */
+        const val FOLDER = "folder"
+    }
 }
 
 /** Keeps the app running while a Sync does; Android stops it otherwise. */

@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /** Everything about songs in Sync, put together: the lists, the pairs and copying. */
 class SyncCopying(
@@ -386,6 +387,7 @@ class SyncEngine(
     private suspend fun makePlan(s: Session): SyncPlan {
         songs.hold(true)
         library.rescan() // what came or went since the last look would be copied twice, or missed
+        library.checkComplete()
         val theirs = songs.readTheirs()
         songs.readMine()
         val compared = songs.compare()
@@ -505,6 +507,12 @@ class SyncEngine(
         s.scope.launch { watchConnection(s) }
         // As in makePlan(). If it takes longer, the driver's lib.get waits for it.
         withTimeoutOrNull(RESCAN_WAIT_MS) { library.rescan() }
+        try {
+            library.checkComplete()
+        } catch (e: IOException) {
+            scope.launch { close(s, CopyState.Idle) } // not from here: closing may wait for this
+            throw SyncException("bad", e)
+        }
         ready(message)
     }
 
@@ -622,6 +630,9 @@ class SyncEngine(
                     s.arrived(song, uri)
                     // At once: the app may be closed before the last song is there.
                     s.device?.let { memory.addPairs(it, listOf(library.entryId(uri) to song.e)) }
+                    // There too: after a Stop the rest of this isn't reached.
+                    val pair = JSONArray().put(song.e).put(library.entryId(uri))
+                    link.tellIfPossible("sync.pairs", JSONObject().put("pairs", JSONArray().put(pair)))
                     withContext(Dispatchers.IO) { fetched.file.parentFile?.listFiles { file -> file.name.startsWith(song.e) }?.forEach { it.delete() } }
                 }
             } catch (e: CancellationException) {
@@ -687,6 +698,7 @@ class SyncEngine(
         SyncException.LOST -> CopyProblem.NotConnected
         "busy" -> CopyProblem.Busy
         "open_app" -> CopyProblem.OpenAppOnPhone
+        LocalLibrary.FOLDER -> CopyProblem.FolderHere
         "space" -> CopyProblem.NoSpaceThere
         else -> CopyProblem.Failed
     }

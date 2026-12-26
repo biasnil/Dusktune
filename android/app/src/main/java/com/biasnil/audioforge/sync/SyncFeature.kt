@@ -89,7 +89,7 @@ data class SyncPlan(
 /** One direction of a running Sync. */
 data class CopyProgress(val done: Int = 0, val failed: Int = 0, val total: Int = 0, val bytes: Long = 0, val totalBytes: Long = 0, val title: String = "")
 
-enum class CopyProblem { NotConnected, Busy, OpenAppOnPhone, NoSpaceHere, NoSpaceThere, Failed }
+enum class CopyProblem { NotConnected, Busy, OpenAppOnPhone, FolderHere, NoSpaceHere, NoSpaceThere, Failed }
 
 sealed interface CopyState {
     data object Idle : CopyState

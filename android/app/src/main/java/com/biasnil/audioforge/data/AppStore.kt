@@ -161,6 +161,8 @@ data class AppSettings(
     val skipShortAndLong: Boolean = true,
     /** ... unless the user added it by hand (track URIs; imported songs are added too). */
     val addedByHand: Set<String> = emptySet(),
+    /** Songs that Sync brought: shown also while the rest of the phone's music is turned off. */
+    val savedBySync: Set<String> = emptySet(),
     /** Sync: playlists and Loved too. */
     val syncLists: Boolean = true,
     /** Sync: the paired device may control this phone's player. */
@@ -275,6 +277,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
                 syncLists = root.optBoolean("syncLists", true),
                 syncAllowControl = root.optBoolean("syncAllowControl", true),
                 addedByHand = root.optJSONArray("addedByHand").toStringList().toSet(),
+                savedBySync = root.optJSONArray("savedBySync").toStringList().toSet(),
                 lengthNoticeShown = root.optBoolean("lengthNoticeShown", false),
                 chartCountry = root.optString("chartCountry", ""),
                 podcastChartCountry = root.optString("podcastChartCountry", ""),
@@ -375,6 +378,7 @@ class AppStore(context: Context, private val scope: CoroutineScope) {
             .put("syncLists", settings.syncLists)
             .put("syncAllowControl", settings.syncAllowControl)
             .put("addedByHand", JSONArray(settings.addedByHand.toList()))
+            .put("savedBySync", JSONArray(settings.savedBySync.toList()))
             .put("lengthNoticeShown", settings.lengthNoticeShown)
             .put("chartCountry", settings.chartCountry)
             .put("podcastChartCountry", settings.podcastChartCountry)

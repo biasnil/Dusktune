@@ -770,6 +770,9 @@ above differ, this rule counts. The number in brackets is the section it belongs
 38. (7.1) `sync.start` without `resume` **must** replace a sync that the other device started and that is still held, also when the connection was
     lost and `sync.stop` could not be sent. A user can also stop a held sync on their own device.
     Before it compares, each side **must** look at its music files again: the driver before the plan, the other side before `sync.ready`.
+    The other side **must** still send `sync.ready` within 10 seconds, also when that look is not finished. A `lib.get` that comes during it
+    waits for it and is not answered with `bad`; the 15 seconds of 5.3 count for it as for any request.
+    A device that cannot read a part of its music now (a folder or a card is out of reach) answers `sync.start` with `bad`.
 39. (7.1) `sync.want` when no sync from the other side is running gets `not_found`. `lists.put` and `lists.get` get `bad` then.
 40. (7.1) The receiver of `sync.want` **must** read the other library again if its `rev` has changed. An id it still does not know counts as `failed`.
 41. (7.1) After `resume` the receiver stops its part and waits for the new `sync.want`. It **must** accept `sync.want` after

@@ -992,6 +992,7 @@
     <string name="sync_fail_not_connected">Tiada sambungan ke %s. Buka AudioForge di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
     <string name="sync_fail_busy">Peranti lain itu sedang menyegerak. Tunggu sehingga ia selesai.</string>
     <string name="sync_fail_open_app">Buka AudioForge pada telefon anda, kemudian ketik Segerak sekali lagi.</string>
+    <string name="sync_fail_folder">AudioForge tidak dapat membaca salah satu folder yang anda tambah, jadi ia tidak tahu lagu mana yang tiada. Pasang semula kad memori, atau buang folder itu daripada pustaka, kemudian cuba lagi.</string>
     <string name="sync_fail_space_here">Ruang pada telefon ini tidak cukup. Kosongkan ruang, kemudian segerak lagi. Lagu yang sudah sampai kekal.</string>
     <string name="sync_fail_space_there">Ruang pada %s tidak cukup. Kosongkan ruang di sana, kemudian segerak lagi. Lagu yang sudah sampai kekal.</string>
     <string name="sync_fail_other">Sesuatu tidak kena. Lagu yang sudah sampai kekal. Cuba lagi.</string>
