@@ -36,6 +36,11 @@
     <!-- Charts -> Notify me about new songs. Asked for only when that is turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Sync: keeps going with the screen off. A connected-device service needs
+         one of the Wi-Fi permissions next to its own; this one is asked of nobody. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
     <application
         android:name=".AudioForgeApplication"
         android:allowBackup="true"
@@ -68,6 +73,11 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".sync.SyncService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
 
         <!-- Home-screen widgets: one provider per style, so each style is its
              own entry in the launcher's widget picker (see widget/). -->

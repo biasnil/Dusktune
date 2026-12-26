@@ -842,4 +842,11 @@
     <string name="repair_notice">Sebuah lagu sedang disimpan semasa AudioForge ditutup dan mungkin tidak dapat dimainkan.</string>
     <string name="repair_action">Baiki</string>
     <string name="repair_failed">Tidak dapat membaiki lagu. Cuba lagi kemudian.</string>
+    <!-- Sync: the notification while it runs -->
+    <string name="sync_service_channel">Segerak</string>
+    <string name="sync_service_title">Menyegerakkan lagu</string>
+    <string name="sync_service_progress">%1$d daripada %2$d: %3$s</string>
+    <string name="sync_service_waiting">Menunggu sambungan…</string>
+    <string name="sync_service_lists">Senarai main dan lagu disukai…</string>
+    <string name="sync_service_stop">Berhenti</string>
 </resources>

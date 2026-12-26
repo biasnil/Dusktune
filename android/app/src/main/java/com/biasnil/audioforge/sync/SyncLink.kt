@@ -69,6 +69,11 @@ interface SyncLink {
      * Messages without an id run one after the other before the next frame is
      * read: they must be quick and never [ask]. A [SyncException] is sent as
      * the error answer, any other exception as "bad".
+     *
+     * That also goes for a request that has its answer already: a file that can't
+     * be read to its end is reported after `file.begin`. On the asking side such
+     * a late error (its `re` has nobody waiting any more) goes to the handler of
+     * "error", in order with the file pieces.
      */
     fun on(type: String, handler: suspend (SyncIncoming) -> Unit)
 

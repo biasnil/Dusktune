@@ -886,4 +886,11 @@
     <string name="repair_notice">Un titre était en cours d\'enregistrement quand AudioForge s\'est fermé ; il risque de ne plus se lire.</string>
     <string name="repair_action">Réparer</string>
     <string name="repair_failed">Impossible de réparer le titre. Réessayez plus tard.</string>
+    <!-- Sync: the notification while it runs -->
+    <string name="sync_service_channel">Synchronisation</string>
+    <string name="sync_service_title">Synchronisation des titres</string>
+    <string name="sync_service_progress">%1$d sur %2$d : %3$s</string>
+    <string name="sync_service_waiting">En attente de la connexion…</string>
+    <string name="sync_service_lists">Playlists et coups de cœur…</string>
+    <string name="sync_service_stop">Arrêter</string>
 </resources>
