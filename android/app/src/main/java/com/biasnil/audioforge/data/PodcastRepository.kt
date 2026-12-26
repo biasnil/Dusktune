@@ -55,8 +55,9 @@ class PodcastRepository(
     /** Episode guid -> "<download id>|<file name>". */
     private val downloadPrefs = appContext.getSharedPreferences("podcast_downloads", Context.MODE_PRIVATE)
 
-    private val _subscriptions = MutableStateFlow(read())
-    val subscriptions: StateFlow<List<PodcastSubscription>> = _subscriptions.asStateFlow()
+    private val loading = BackgroundRead(::read)
+    private val _subscriptions by lazy { MutableStateFlow(loading.get()) }
+    val subscriptions: StateFlow<List<PodcastSubscription>> by lazy { _subscriptions.asStateFlow() }
 
     private val _downloads = MutableStateFlow<Map<String, EpisodeDownload>>(emptyMap())
     /** By episode guid; only episodes downloaded (or downloading) through the app. */
@@ -175,7 +176,8 @@ class PodcastRepository(
      * one finishes, the library is rescanned so the episode shows up.
      */
     suspend fun refreshDownloads() {
-        val saved = downloadPrefs.all.mapNotNull { (guid, value) ->
+        val prefs = withContext(Dispatchers.IO) { downloadPrefs.all } // waits for the file the first time
+        val saved = prefs.mapNotNull { (guid, value) ->
             val id = (value as? String)?.substringBefore('|')?.toLongOrNull() ?: return@mapNotNull null
             guid to id
         }
@@ -205,7 +207,7 @@ class PodcastRepository(
         }
         // Downloads the system has forgotten (cleared from its list) are just files now.
         val known = states.keys
-        val newlyDone = states.filter { (guid, state) -> state == EpisodeDownload.Done && _downloads.value[guid] !is EpisodeDownload.Done }
+        val newlyDone = newlyDone(states, _downloads.value, prefs)
         downloadPrefs.edit {
             for ((guid, id) in saved) {
                 when {
@@ -219,8 +221,7 @@ class PodcastRepository(
     }
 
     /** The file name a download was saved under (the download manager adds "-1" if the name was taken). */
-    fun downloadedFileName(guid: String): String? =
-        downloadPrefs.getString(guid, null)?.substringAfter('|', "")?.ifEmpty { null }
+    fun downloadedFileName(guid: String): String? = savedFileName(downloadPrefs.getString(guid, null))
 
     /** The episode's file in the library, if it's on the phone. */
     fun localTrack(showTitle: String, episode: PodcastEpisode, podcasts: List<Track>): Track? {
@@ -320,4 +321,20 @@ class PodcastRepository(
             throw IOException("Too many redirects for $url")
         }
     }
+}
+
+/** The file name in a saved "<download id>|<file name>"; null until the download was seen finished. */
+private fun savedFileName(saved: String?): String? = saved?.substringAfter('|', "")?.ifEmpty { null }
+
+/**
+ * The episodes in [states] that finished since the last look ([before]).
+ * One whose file name is already in [saved] finished in an earlier run of
+ * the app, and the library scan at startup finds it.
+ */
+internal fun newlyDone(
+    states: Map<String, EpisodeDownload>,
+    before: Map<String, EpisodeDownload>,
+    saved: Map<String, *>,
+): Set<String> = states.keys.filterTo(HashSet()) { guid ->
+    states[guid] == EpisodeDownload.Done && before[guid] != EpisodeDownload.Done && savedFileName(saved[guid] as? String) == null
 }

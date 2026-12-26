@@ -392,6 +392,87 @@ class PlaybackQueueTest {
         assertEquals(upcoming, q.upcomingItems())
     }
 
+    @Test
+    fun previousInANewSmartLapTakesTheSongOutOfUpcoming() {
+        for (seed in 0 until 30) {
+            val q = queue(shuffle = ShuffleMode.Smart, repeat = RepeatMode.All, seed = seed)
+            repeat(songs.size) { q.moveNext() } // the first song of the second lap
+            repeat(3) {
+                assertTrue(q.movePrevious())
+                assertFalse("seed $seed", q.currentItem in q.upcomingItems())
+            }
+            val current = q.currentItem!!
+            val played = q.playedItems()
+            q.clearUpcoming()
+            assertEquals(current, q.currentItem)
+            assertTrue(current in q.items)
+            assertEquals(emptyList<String>(), q.upcomingItems())
+            assertEquals(current, q.save()!!.let { it.items[it.currentIndex] })
+            assertEquals(played.filter { it in q.items }, q.playedItems())
+        }
+    }
+
+    @Test
+    fun previousKeepsAddedSongsFirst() {
+        for (mode in ShuffleMode.entries) {
+            val q = queue(shuffle = mode)
+            q.moveNext()
+            q.playNext(listOf("x", "y"))
+            assertTrue(q.movePrevious())
+            assertEquals("a", q.currentItem)
+            assertEquals("$mode", listOf("x", "y"), q.upcomingItems().take(2))
+            assertEquals(2, q.queuedCount())
+            q.clearQueued()
+            assertEquals(songs.sorted(), q.items.sorted())
+            assertEquals(0, q.queuedCount())
+        }
+    }
+
+    @Test
+    fun steppingBackWithoutHistoryKeepsAddedSongsFirst() {
+        val q = queue(start = 2)
+        q.playNext(listOf("x"))
+        assertTrue(q.movePrevious())
+        assertEquals("b", q.currentItem)
+        assertEquals(listOf("x", "c", "d", "e"), q.upcomingItems())
+        assertEquals(1, q.queuedCount())
+    }
+
+    @Test
+    fun previousAcrossTheWrapAroundKeepsAddedSongs() {
+        val q = queue(start = 4, repeat = RepeatMode.All)
+        q.moveNext()
+        q.playNext(listOf("x"))
+        assertTrue(q.movePrevious())
+        assertEquals("e", q.currentItem)
+        assertEquals(listOf("x"), q.upcomingItems())
+        assertEquals(1, q.queuedCount())
+    }
+
+    @Test
+    fun jumpingBackKeepsAddedSongsFirst() {
+        val q = queue()
+        val first = q.currentEntry!!.id
+        q.moveNext()
+        q.playNext(listOf("x"))
+        assertTrue(q.jumpTo(first))
+        assertEquals(listOf("x", "b", "c", "d", "e"), q.upcomingItems())
+        assertEquals(1, q.queuedCount())
+    }
+
+    @Test
+    fun removingASongBetweenTwoPlaysOfAnotherLeavesOnePlay() {
+        val q = queue()
+        val first = q.currentEntry!!.id
+        q.jumpTo(q.idOf("c"))
+        q.jumpTo(first)
+        assertEquals(listOf("a", "c"), q.playedItems())
+        q.removeUpcoming(q.idOf("c"))
+        assertEquals("a", q.currentItem)
+        assertEquals(emptyList<String>(), q.playedItems())
+        assertFalse(q.movePrevious())
+    }
+
     // --- Edits ----------------------------------------------------------------------
 
     @Test
@@ -610,6 +691,53 @@ class PlaybackQueueTest {
         assertEquals("d", q.currentItem)
         assertEquals(listOf("b"), q.playedItems())
         assertEquals(listOf("e"), q.upcomingItems())
+    }
+
+    @Test
+    fun aMissingCurrentSongInSmartPlaysEveryOtherSongOnce() {
+        val state = saved(
+            current = 2, history = listOf(0, 2), order = listOf(0, 2, 1, 3, 4), pos = 1, shuffle = ShuffleMode.Smart,
+        ).copy(repeatMode = RepeatMode.Off)
+        val q = PlaybackQueue<String>().apply { restore(state.without("c")!!) }
+        assertEquals("d", q.currentItem)
+        assertEquals(listOf("b", "e"), q.upcomingItems())
+        assertEquals(listOf("b", "e"), q.playToEnd())
+    }
+
+    /** Versions up to 1.4.4 could save the current song as still to come. */
+    @Test
+    fun aCurrentSongSavedAsUpcomingIsNotPlayedAgain() {
+        val state = saved(current = 1, order = listOf(0, 2, 1, 3, 4), pos = 0, shuffle = ShuffleMode.Smart)
+        val q = PlaybackQueue<String>().apply { restore(state) }
+        assertEquals("b", q.currentItem)
+        assertEquals(listOf("c", "d", "e"), q.upcomingItems())
+        q.clearUpcoming()
+        assertEquals(listOf("a", "b"), q.items)
+    }
+
+    @Test
+    fun anAddedSongThatReplacesAMissingCurrentOneIsNoLongerWaiting() {
+        for (mode in ShuffleMode.entries) {
+            val state = saved(
+                current = 2, order = listOf(2, 3, 4, 0, 1), pos = 0, userQueued = listOf(3, 4), shuffle = mode,
+            )
+            val q = PlaybackQueue<String>(Random(1)).apply { restore(state.without("c")!!) }
+            assertEquals("d", q.currentItem)
+            assertEquals("$mode", 1, q.queuedCount())
+            assertEquals("e", q.upcomingItems().first())
+            assertFalse("d" in q.upcomingItems())
+            q.moveNext()
+            assertEquals("e", q.currentItem)
+        }
+    }
+
+    @Test
+    fun aMissingSongBetweenTwoPlaysOfAnotherLeavesOnePlay() {
+        val state = saved(current = 0, history = listOf(1, 0, 2, 0))
+        val q = PlaybackQueue<String>().apply { restore(state.without("c")!!) }
+        assertEquals(listOf("b"), q.playedItems())
+        assertTrue(q.movePrevious())
+        assertEquals("b", q.currentItem)
     }
 
     @Test

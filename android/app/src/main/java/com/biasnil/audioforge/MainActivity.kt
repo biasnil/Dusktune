@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
 
     private val container by lazy { (application as AudioForgeApplication).container }
     private var controllerFuture: ListenableFuture<MediaController>? = null
+    private val connectController = Runnable { connectController() }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLanguage.localized(newBase))
@@ -81,10 +82,18 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         container.appVisible.value = true
-        // Connecting a controller starts PlaybackService, which publishes the
-        // media session (notification, lock screen, headphone buttons). The
-        // UI itself talks to PlaybackManager directly, so the controller isn't
-        // otherwise used.
+        // At launch, this runs just after the first frame.
+        window.decorView.post(connectController)
+    }
+
+    /**
+     * Connecting a controller starts PlaybackService, which publishes the
+     * media session (notification, lock screen, headphone buttons). The
+     * UI itself talks to PlaybackManager directly, so the controller isn't
+     * otherwise used.
+     */
+    private fun connectController() {
+        if (controllerFuture != null) return
         controllerFuture = MediaController.Builder(
             this,
             SessionToken(this, ComponentName(this, PlaybackService::class.java)),
@@ -99,6 +108,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         container.appVisible.value = false
+        window.decorView.removeCallbacks(connectController)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         super.onStop()

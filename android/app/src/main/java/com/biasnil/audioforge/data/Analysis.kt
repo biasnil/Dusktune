@@ -123,8 +123,9 @@ class AnalysisStore(context: Context, private val scope: CoroutineScope) {
     private val writeLock = Mutex()
     private var saveJob: Job? = null
 
-    private val _analysis = MutableStateFlow(read())
-    val analysis: StateFlow<Map<String, SongAnalysis>> = _analysis.asStateFlow()
+    private val loading = BackgroundRead(::read)
+    private val _analysis by lazy { MutableStateFlow(loading.get()) }
+    val analysis: StateFlow<Map<String, SongAnalysis>> by lazy { _analysis.asStateFlow() }
 
     /** The analysis of [track], if there is one for its current audio. */
     fun analysisFor(track: Track): SongAnalysis? {

@@ -119,7 +119,7 @@ class WidgetUpdater(
 
     private suspend fun draw(current: WidgetSnapshot) {
         for (style in WidgetStyle.entries) {
-            val ids = manager.getAppWidgetIds(ComponentName(appContext, style.provider))
+            val ids = withContext(Dispatchers.IO) { manager.getAppWidgetIds(ComponentName(appContext, style.provider)) }
             if (ids.isEmpty()) {
                 drawn.remove(style)
                 continue

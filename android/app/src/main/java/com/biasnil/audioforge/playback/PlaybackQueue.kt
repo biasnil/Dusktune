@@ -243,11 +243,13 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
      */
     fun movePrevious(): Boolean {
         if (queue.isEmpty()) return false
+        val waiting = upcomingIds().filter { it in userQueued }
         clearPending()
 
         if (history.size > 1) {
             history.removeAt(history.lastIndex) // drop the current track
             current = entryFor(history.last()) ?: return false
+            settleAfterStepBack(waiting)
             changed()
             return true
         }
@@ -259,6 +261,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
             // Next + Previous doesn't pop back to a stale entry.
             history.clear()
             history += previous.id
+            settleAfterStepBack(waiting)
             changed()
             return true
         }
@@ -268,13 +271,15 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
     /**
      * Makes entry [id] the current one (a tap in Up next). Jumping ahead
      * skips the songs in between, like playing on from there; jumping back
-     * to a played song leaves what's upcoming alone.
+     * to a played song leaves what's upcoming alone (with shuffle off, the
+     * songs after it follow, added ones first).
      */
     fun jumpTo(id: Long): Boolean {
         if (id == current?.id) return false
         val target = entryFor(id) ?: return false
         val upcoming = upcomingIds()
         val position = upcoming.indexOf(id)
+        val waiting = upcoming.filter { it in userQueued }
         clearPending()
         if (position >= 0) {
             val passed = upcoming.subList(0, position + 1).toHashSet()
@@ -283,6 +288,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         }
         current = target
         history += id
+        if (position < 0) settleAfterStepBack(waiting)
         changed()
         return true
     }
@@ -411,14 +417,17 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         history.clear()
         history += saved.history.mapNotNull(::idAt)
         if (history.lastOrNull() != playing.id) history += playing.id
+        dropRepeatsInHistory() // a song missing now may have been between two plays of another
         userQueued.clear()
-        userQueued += saved.userQueued.mapNotNull(::idAt).distinct()
+        // The current song isn't waiting any more, if it took the place of a missing one.
+        userQueued += saved.userQueued.mapNotNull(::idAt).distinct() - playing.id
         shuffleOrder = saved.shuffleOrder.mapNotNullTo(ArrayList(), ::idAt)
         shufflePos = saved.shufflePos
         val orderIsWhole = shuffleOrder.size == queue.size && shuffleOrder.toHashSet().size == queue.size
         if (shuffleMode == ShuffleMode.Smart && (!orderIsWhole || shufflePos !in shuffleOrder.indices)) {
             resetSmartShuffle(userQueued.toList())
         }
+        markCurrentPlayedThisLap()
         changed()
     }
 
@@ -449,6 +458,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
                 val before = queue.subList(0, currentIndex + 1).toList()
                 queue = (before + newOrder.mapNotNull { byId[it] }).toMutableList()
                 history.removeAll(removed)
+                dropRepeatsInHistory()
             }
             ShuffleMode.Smart -> {
                 if (shuffleOrder.isEmpty()) resetSmartShuffle(emptyList())
@@ -474,10 +484,33 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         if (ids.isEmpty()) return
         queue.removeAll { it.id in ids }
         history.removeAll(ids)
+        dropRepeatsInHistory()
         userQueued.removeAll(ids)
         val removedBeforePos = shuffleOrder.take(shufflePos + 1).count { it in ids }
         shuffleOrder.removeAll(ids)
         shufflePos -= removedBeforePos
+    }
+
+    /** Removing what played between two plays of the same entry leaves it twice in a row: keeps one, or Previous would stay on it. */
+    private fun dropRepeatsInHistory() {
+        for (i in history.lastIndex downTo 1) if (history[i] == history[i - 1]) history.removeAt(i)
+    }
+
+    /** After going back to an earlier song: it isn't upcoming, and the added songs in [waiting] are still first in line. */
+    private fun settleAfterStepBack(waiting: List<Long>) {
+        if (shuffleMode == ShuffleMode.Off) moveAfterCurrent(waiting) else markCurrentPlayedThisLap()
+    }
+
+    /**
+     * Smart shuffle: a current song still to come in this lap's order (Previous
+     * went back into the lap before, or it replaced a missing song) counts as
+     * played in this one, so it's never both current and upcoming.
+     */
+    private fun markCurrentPlayedThisLap() {
+        val playing = current ?: return
+        if (shuffleMode != ShuffleMode.Smart || shuffleOrder.indexOf(playing.id) <= shufflePos) return
+        shuffleOrder.remove(playing.id)
+        shuffleOrder.add(++shufflePos, playing.id)
     }
 
     /** Smart shuffle: a fresh random order with the current song first ("already played"), then [first], then the rest. */

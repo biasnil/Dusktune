@@ -46,15 +46,16 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
     private var mirrors: ArrayDeque<String> = ArrayDeque()
     private var mirror: String? = null
 
-    private val saved = read()
-    private val _favorites = MutableStateFlow(saved.first)
-    val favorites: StateFlow<List<RadioStation>> = _favorites.asStateFlow()
+    private val saved = BackgroundRead(::read)
+    private val _favorites by lazy { MutableStateFlow(saved.get().first) }
+    val favorites: StateFlow<List<RadioStation>> by lazy { _favorites.asStateFlow() }
     /** For hearts and stars: uuids of [favorites]. */
-    val favoriteIds: StateFlow<Set<String>> =
-        _favorites.map { list -> list.mapTo(HashSet()) { it.uuid } }.stateIn(scope, SharingStarted.Eagerly, saved.first.mapTo(HashSet()) { it.uuid })
-    private val _recent = MutableStateFlow(saved.second)
+    val favoriteIds: StateFlow<Set<String>> by lazy {
+        _favorites.map { list -> list.mapTo(HashSet()) { it.uuid } }.stateIn(scope, SharingStarted.Eagerly, _favorites.value.mapTo(HashSet()) { it.uuid })
+    }
+    private val _recent by lazy { MutableStateFlow(saved.get().second) }
     /** Most recent first, at most [MAX_RECENT_STATIONS]. */
-    val recent: StateFlow<List<RadioStation>> = _recent.asStateFlow()
+    val recent: StateFlow<List<RadioStation>> by lazy { _recent.asStateFlow() }
 
     // --- Directory -----------------------------------------------------------
 
