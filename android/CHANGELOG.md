@@ -7,8 +7,8 @@
 - **The app is now called Dusktune.** It was AudioForge before. This is the
   same app: it updates over the old one and keeps your music, playlists and
   settings. Imported songs still go to the Music/AudioForge folder.
-- **Sync with Dusktune on your PC (Settings → Sync).** This needs a PC
-  version newer than 1.4.1. Pair the two once
+- **Sync with Dusktune on your PC (Settings → Sync).** This needs
+  desktop 1.4.2 or newer. Pair the two once
   over your own Wi-Fi: scan a QR code (the phone scans the PC, or the PC
   scans the phone) or type a code; each code works for 1 minute.
   **Sync now** then compares both libraries and shows what is missing on
