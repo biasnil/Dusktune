@@ -1,5 +1,5 @@
-#include "audioforge/dialogs/create_playlist_dialog.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/dialogs/create_playlist_dialog.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QVBoxLayout>
 #include <QLineEdit>
@@ -7,7 +7,7 @@
 #include <QDialogButtonBox>
 #include <QPushButton>
 
-namespace audioforge {
+namespace dusktune {
 
 CreatePlaylistDialog::CreatePlaylistDialog(const QVector<TrackInfo>& allTracks, QWidget* parent) : QDialog(parent)
 {
@@ -73,4 +73,4 @@ void CreatePlaylistDialog::tryAccept()
     accept();
 }
 
-} // namespace audioforge
+}

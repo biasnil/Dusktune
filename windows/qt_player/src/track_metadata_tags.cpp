@@ -1,10 +1,10 @@
-#include "audioforge/track_metadata_tags.hpp"
+#include "dusktune/track_metadata_tags.hpp"
 
 #include <taglib/fileref.h>
 #include <taglib/tpropertymap.h>
 #include <taglib/tstring.h>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -18,14 +18,13 @@ TagLib::String ToTagString(const QString& s)
     return TagLib::String(s.toStdWString());
 }
 
-} // namespace
+}
 
 QMap<QString, QString> ReadAllTags(const QString& path)
 {
     QMap<QString, QString> result;
 
-    // wchar_t* is the Unicode-safe path on Windows (same as
-    // track_metadata.cpp); TagLib only accepts char* (UTF-8) elsewhere.
+    // The char* overload breaks on non-ASCII names on Windows; elsewhere it takes UTF-8.
 #ifdef _WIN32
     std::wstring pathW = path.toStdWString();
     TagLib::FileRef file(pathW.c_str());
@@ -53,8 +52,7 @@ QMap<QString, QString> ReadAllTags(const QString& path)
 
 bool WriteAllTags(const QString& path, const QMap<QString, QString>& tags)
 {
-    // wchar_t* is the Unicode-safe path on Windows (same as
-    // track_metadata.cpp); TagLib only accepts char* (UTF-8) elsewhere.
+    // As in ReadAllTags(): char* breaks on non-ASCII names on Windows.
 #ifdef _WIN32
     std::wstring pathW = path.toStdWString();
     TagLib::FileRef file(pathW.c_str());
@@ -69,9 +67,7 @@ bool WriteAllTags(const QString& path, const QMap<QString, QString>& tags)
     TagLib::PropertyMap properties;
     for (auto it = tags.constBegin(); it != tags.constEnd(); ++it)
     {
-        // "; "-joined values (see ReadAllTags) are split back apart so a
-        // multi-value key round-trips instead of collapsing into one
-        // literal string containing "; ".
+        // ReadAllTags() joined them: split again, or several values would become one.
         const QStringList parts = it.value().split("; ", Qt::SkipEmptyParts);
         TagLib::StringList values;
         if (parts.isEmpty())
@@ -92,4 +88,4 @@ bool WriteAllTags(const QString& path, const QMap<QString, QString>& tags)
     return file.save();
 }
 
-} // namespace audioforge
+}

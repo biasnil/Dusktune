@@ -1,6 +1,6 @@
-#include "audioforge/widgets/online_views.hpp"
-#include "audioforge/app_info.hpp"
-#include "audioforge/track_metadata.hpp"
+#include "dusktune/widgets/online_views.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/track_metadata.hpp"
 
 #include <QApplication>
 #include <QLabel>
@@ -12,7 +12,7 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 QNetworkReply* NetworkGet(QNetworkAccessManager* network, const QUrl& url)
 {
@@ -23,7 +23,7 @@ QNetworkReply* NetworkGet(QNetworkAccessManager* network, const QUrl& url)
     return network->get(request);
 }
 
-// --- WebImageCache -------------------------------------------------------------------
+// WebImageCache
 
 namespace {
 constexpr int kMaxImageDownloads = 4;
@@ -134,7 +134,7 @@ void WebImageCache::startNext()
     }
 }
 
-// --- OnlineRowDelegate -------------------------------------------------------------
+// OnlineRowDelegate
 
 namespace {
 constexpr int kRowHeight = 56;
@@ -194,7 +194,6 @@ void OnlineRowDelegate::paint(QPainter* p, const QStyleOptionViewItem& option, c
     const QRect trailing = trailingRect(r, index, metrics);
     int textRight = (trailing.isValid() ? trailing.left() : r.right() - 10) - 12;
 
-    // Plain text on the right (a length, a date).
     const QString trailingText = index.data(Trailing).toString();
     QFont small = base;
     small.setPixelSize(12);
@@ -260,7 +259,7 @@ void OnlineRowDelegate::paint(QPainter* p, const QStyleOptionViewItem& option, c
     p->restore();
 }
 
-// --- Page pieces -------------------------------------------------------------------
+// Page pieces
 
 QVBoxLayout* OnlinePageTitle(const QString& title, QLabel** subtitleOut)
 {
@@ -299,4 +298,4 @@ QPushButton* OnlineButton(const QString& text, const char* objectName)
     return button;
 }
 
-} // namespace audioforge
+}

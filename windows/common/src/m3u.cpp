@@ -1,4 +1,4 @@
-#include "audioforge/m3u.hpp"
+#include "dusktune/m3u.hpp"
 
 #include <QDir>
 #include <QFileInfo>
@@ -9,11 +9,11 @@
 
 #include <optional>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-// Lower-case, forward slashes -- Windows paths are case-insensitive.
+// Windows paths are case-insensitive.
 QString Normalize(const QString& path)
 {
     return QDir::fromNativeSeparators(path).toLower();
@@ -24,7 +24,7 @@ QStringList PathParts(const QString& normalized)
     return normalized.split('/', Qt::SkipEmptyParts);
 }
 
-} // namespace
+}
 
 QString DecodeM3u(const QByteArray& bytes)
 {
@@ -47,7 +47,7 @@ QVector<M3uEntry> ParseM3u(const QString& text)
         line = line.trimmed();
         if (line.startsWith(QChar(0xFEFF)))
         {
-            line.remove(0, 1); // a byte-order mark left in the text
+            line.remove(0, 1); // a byte-order mark
         }
         if (line.isEmpty())
         {
@@ -148,4 +148,4 @@ QString WriteM3u(const QVector<TrackInfo>& tracks)
     return text;
 }
 
-} // namespace audioforge
+}

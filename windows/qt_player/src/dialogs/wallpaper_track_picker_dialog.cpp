@@ -1,10 +1,10 @@
-#include "audioforge/dialogs/wallpaper_track_picker_dialog.hpp"
+#include "dusktune/dialogs/wallpaper_track_picker_dialog.hpp"
 
 #include <QDialogButtonBox>
 #include <QListWidget>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 WallpaperTrackPickerDialog::WallpaperTrackPickerDialog(const QVector<TrackInfo>& allTracks,
     const QStringList& initiallyChecked, QWidget* parent, const QString& title) : QDialog(parent)
@@ -51,4 +51,4 @@ QStringList WallpaperTrackPickerDialog::resultTrackPaths() const
     return paths;
 }
 
-} // namespace audioforge
+}

@@ -1,8 +1,9 @@
-#include "audioforge/ffmpeg_audio.hpp"
-#include "audioforge/app_info.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/ffmpeg_audio.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QFileInfo>
+#include <QUrl>
 #include <QRegularExpression>
 #include <QStringList>
 
@@ -23,7 +24,7 @@ extern "C" {
 #include <thread>
 #include <vector>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -44,13 +45,16 @@ struct FfmpegSource
     size_t pendingFrame = 0;    // the first unread frame in `pending`
     ma_uint64 seekTarget = 0;   // after a seek: drop decoded frames before this one
     bool aligning = false;
+    bool isOgg = false;
+    int64_t skipBefore = AV_NOPTS_VALUE; // after an Ogg seek: packets before this time aren't decoded
     bool flushed = false;       // the decoder was told the file ended
     bool finished = false;
 
-    // Live streams (internet radio): a thread decodes ahead into `buffer`;
-    // read() only ever takes from it, so a slow network can't stall the audio thread.
+    // Live streams: a thread decodes ahead into `buffer` and read() only takes from it,
+    // so a slow network can't stall the audio thread.
     bool live = false;
     std::atomic<bool> stop{false};  // also interrupts FFmpeg's network waits
+    std::shared_ptr<std::atomic<bool>> cancelled; // the same, from whoever opened it
     std::thread decoder;
     std::mutex mutex;               // guards everything below
     std::condition_variable spaceFree;
@@ -58,17 +62,17 @@ struct FfmpegSource
     bool primed = false;            // enough buffered to (re)start
     bool streamEnded = false;
     QString title;                  // ICY StreamTitle
-    QByteArray lastIcyPacket;       // (decoder thread only)
+    QByteArray lastIcyPacket;       // decoder thread only
 };
 
-// Seconds of audio held ahead, and what's needed before playback starts or
-// resumes after the buffer ran dry.
+// Seconds held ahead, and needed before playback starts or resumes after running dry.
 constexpr double kLiveBufferSeconds = 20.0;
 constexpr double kLivePrebufferSeconds = 1.5;
 
 int Interrupted(void* opaque)
 {
-    return static_cast<FfmpegSource*>(opaque)->stop.load() ? 1 : 0;
+    const auto* s = static_cast<const FfmpegSource*>(opaque);
+    return s->stop.load() || (s->cancelled && s->cancelled->load()) ? 1 : 0;
 }
 
 void Release(FfmpegSource* s)
@@ -80,7 +84,7 @@ void Release(FfmpegSource* s)
     avformat_close_input(&s->format);
 }
 
-// Decodes the next frame into `pending`. False once the file has ended (or on an error).
+// Decodes the next frame into `pending`. False at the end of the file or on an error.
 bool DecodeMore(FfmpegSource* s)
 {
     while (true)
@@ -96,8 +100,7 @@ bool DecodeMore(FfmpegSource* s)
             int start = 0;
             if (s->aligning)
             {
-                // After a seek: decoded frames before the target (the preroll) are dropped,
-                // then the frame holding it is cut to start exactly there.
+                // After a seek, drop the preroll and cut the frame that holds the target to start exactly there.
                 const int64_t pts = s->frame->best_effort_timestamp;
                 if (pts != AV_NOPTS_VALUE)
                 {
@@ -129,9 +132,8 @@ bool DecodeMore(FfmpegSource* s)
         }
         if (received != AVERROR(EAGAIN))
         {
-            return false; // a decoding error: treat as the end
+            return false; // a decoding error counts as the end
         }
-        // The decoder wants more input.
         if (s->flushed)
         {
             return false;
@@ -143,7 +145,9 @@ bool DecodeMore(FfmpegSource* s)
             s->flushed = true;
             continue;
         }
-        if (s->packet->stream_index == s->stream)
+        const bool wanted = !s->aligning || s->skipBefore == AV_NOPTS_VALUE || s->packet->pts == AV_NOPTS_VALUE
+            || s->packet->pts >= s->skipBefore;
+        if (s->packet->stream_index == s->stream && wanted)
         {
             avcodec_send_packet(s->codec, s->packet);
         }
@@ -151,8 +155,7 @@ bool DecodeMore(FfmpegSource* s)
     }
 }
 
-// Live: whatever's buffered, silence while (re)buffering -- the sound keeps
-// running, so a network hiccup is a gap, not the end of the station.
+// Whatever is buffered, else silence: a network hiccup is a gap, not the end of the station.
 ma_result ReadLive(FfmpegSource* s, float* out, ma_uint64 frameCount, ma_uint64* framesRead)
 {
     std::lock_guard<std::mutex> lock(s->mutex);
@@ -183,7 +186,7 @@ ma_result ReadLive(FfmpegSource* s, float* out, ma_uint64 frameCount, ma_uint64*
         std::memset(out + take * s->channels, 0, static_cast<size_t>(frameCount - take) * s->channels * sizeof(float));
         if (!s->streamEnded)
         {
-            s->primed = false; // ran dry: wait for a little to build up again
+            s->primed = false; // ran dry: let a little build up again
         }
     }
     s->cursor += take;
@@ -214,7 +217,7 @@ void DecodeLive(FfmpegSource* s)
     {
         const bool more = DecodeMore(s);
 
-        // The song the station says it's playing (sent between audio blocks).
+        // The station's current song, sent between audio blocks.
         uint8_t* icy = nullptr;
         if (av_opt_get(s->format, "icy_metadata_packet", AV_OPT_SEARCH_CHILDREN, &icy) >= 0 && icy)
         {
@@ -253,7 +256,7 @@ ma_result OnRead(ma_data_source* source, void* framesOut, ma_uint64 frameCount, 
     }
     if (s->length > 0)
     {
-        // The encoder's padding after the real end (a few hundred samples) isn't played.
+        // Don't play the encoder's padding after the real end.
         frameCount = std::min(frameCount, s->length > s->cursor ? s->length - s->cursor : 0);
     }
     ma_uint64 done = 0;
@@ -288,20 +291,28 @@ ma_result OnSeek(ma_data_source* source, ma_uint64 frameIndex)
     auto* s = reinterpret_cast<FfmpegSource*>(source);
     if (s->live)
     {
-        return MA_ERROR; // a live stream has no positions to go to
+        return MA_ERROR; // a live stream has no positions
     }
     AVStream* stream = s->format->streams[s->stream];
-    // AAC's first frame after a seek comes out garbled (each frame overlaps the
-    // one before it), so decoding starts two frames early and those are
-    // dropped. Before 0 is fine: it reaches the encoder's priming frame, which
-    // FFmpeg then discards the same way it does when a file is opened.
+    // AAC's first frame after a seek is garbled, as each overlaps the one before, so two extra frames are decoded and
+    // dropped. A time before 0 is fine: it reaches the priming frame, which FFmpeg discards.
     constexpr int64_t kPrerollFrames = 2048;
-    const int64_t timestamp = av_rescale_q(static_cast<int64_t>(frameIndex) - kPrerollFrames,
-                                           AVRational{1, s->sampleRate}, stream->time_base);
-    if (av_seek_frame(s->format, s->stream, timestamp, AVSEEK_FLAG_BACKWARD) < 0)
+    // Ogg only times the end of a page, and FFmpeg guesses in the page it lands on: land well before the target and
+    // read up to it without decoding. Vorbis and Opus need a longer preroll, two of the largest Vorbis blocks.
+    constexpr int64_t kOggPrerollFrames = 16384;
+    constexpr int64_t kOggSeekBackSeconds = 10;
+    const auto toStreamTime = [&](int64_t frame) {
+        return av_rescale_q(frame, AVRational{1, s->sampleRate}, stream->time_base);
+    };
+    const auto target = static_cast<int64_t>(frameIndex);
+    const int64_t timestamp = s->isOgg ? toStreamTime(std::max<int64_t>(target - kOggSeekBackSeconds * s->sampleRate, 0))
+                                       : toStreamTime(target - kPrerollFrames);
+    if (av_seek_frame(s->format, s->stream, timestamp, AVSEEK_FLAG_BACKWARD) < 0
+        && (timestamp >= 0 || av_seek_frame(s->format, s->stream, 0, AVSEEK_FLAG_BACKWARD) < 0)) // raw AAC has nothing before 0
     {
         return MA_ERROR;
     }
+    s->skipBefore = s->isOgg ? toStreamTime(target - kOggPrerollFrames) : AV_NOPTS_VALUE;
     avcodec_flush_buffers(s->codec);
     s->pending.clear();
     s->pendingFrame = 0;
@@ -340,14 +351,48 @@ ma_result OnGetLength(ma_data_source* source, ma_uint64* length)
     return s->length > 0 ? MA_SUCCESS : MA_NOT_IMPLEMENTED;
 }
 
+// Reads all packets without decoding them.
+double CountSeconds(AVFormatContext* format, int streamIndex)
+{
+    int64_t total = 0;
+    AVPacket* packet = av_packet_alloc();
+    while (av_read_frame(format, packet) >= 0)
+    {
+        if (packet->stream_index == streamIndex)
+        {
+            total += packet->duration;
+        }
+        av_packet_unref(packet);
+    }
+    av_packet_free(&packet);
+    return total * av_q2d(format->streams[streamIndex]->time_base);
+}
+
 ma_data_source_vtable g_vtable = {OnRead, OnSeek, OnGetDataFormat, OnGetCursor, OnGetLength, nullptr, 0};
 
-} // namespace
+}
 
 bool IsFfmpegAudioFile(const QString& path)
 {
-    static const QStringList extensions = {"m4a", "m4b", "aac", "mp4"};
+    static const QStringList extensions = {"m4a", "m4b", "aac", "mp4", "ogg", "opus"};
     return extensions.contains(QFileInfo(path).suffix().toLower());
+}
+
+double PacketSeconds(const QString& path)
+{
+    AVFormatContext* format = nullptr;
+    if (avformat_open_input(&format, path.toUtf8().constData(), nullptr, nullptr) < 0)
+    {
+        return 0.0;
+    }
+    double seconds = 0.0;
+    if (avformat_find_stream_info(format, nullptr) >= 0)
+    {
+        const int stream = av_find_best_stream(format, AVMEDIA_TYPE_AUDIO, -1, -1, nullptr, 0);
+        seconds = stream >= 0 ? CountSeconds(format, stream) : 0.0;
+    }
+    avformat_close_input(&format);
+    return seconds;
 }
 
 bool IsStreamUrl(const QString& path)
@@ -356,11 +401,16 @@ bool IsStreamUrl(const QString& path)
         || path.startsWith(QLatin1String("https://"), Qt::CaseInsensitive);
 }
 
-ma_data_source* OpenFfmpegAudio(const QString& path)
+ma_data_source* OpenFfmpegAudio(const QString& path, double startSeconds, std::shared_ptr<std::atomic<bool>> cancelled)
 {
     auto* s = new FfmpegSource();
+    s->cancelled = std::move(cancelled);
     auto fail = [&](const char* why) -> ma_data_source* {
-        ErrorReporter::logOnly(QString("Couldn't open %1 with FFmpeg: %2").arg(path, QString::fromLatin1(why)));
+        if (!s->cancelled || !s->cancelled->load())
+        {
+            // A preview's address holds the user's IP address, so log only its site.
+            ErrorReporter::logOnly(QString("Couldn't open %1 with FFmpeg: %2").arg(s->cancelled ? QUrl(path).host() : path, QString::fromLatin1(why)));
+        }
         Release(s);
         delete s;
         return nullptr;
@@ -373,8 +423,8 @@ ma_data_source* OpenFfmpegAudio(const QString& path)
         static std::once_flag networkReady;
         std::call_once(networkReady, []() { avformat_network_init(); });
         s->format = avformat_alloc_context();
-        s->format->interrupt_callback = {&Interrupted, s}; // closing doesn't wait out a stalled connection
-        av_dict_set(&options, "icy", "1", 0);                 // ask for the song titles
+        s->format->interrupt_callback = {&Interrupted, s}; // so closing doesn't wait out a stalled connection
+        av_dict_set(&options, "icy", "1", 0);                 // ask for song titles
         av_dict_set(&options, "reconnect", "1", 0);
         av_dict_set(&options, "reconnect_streamed", "1", 0);
         av_dict_set(&options, "reconnect_on_network_error", "1", 0);
@@ -401,11 +451,16 @@ ma_data_source* OpenFfmpegAudio(const QString& path)
     }
     AVStream* stream = s->format->streams[s->stream];
     s->codec = avcodec_alloc_context3(decoder);
-    if (!s->codec || avcodec_parameters_to_context(s->codec, stream->codecpar) < 0
-        || avcodec_open2(s->codec, decoder, nullptr) < 0)
+    if (!s->codec || avcodec_parameters_to_context(s->codec, stream->codecpar) < 0)
     {
         return fail("the codec couldn't be opened");
     }
+    s->codec->pkt_timebase = stream->time_base; // keeps frame times right after the encoder's priming is cut off
+    if (avcodec_open2(s->codec, decoder, nullptr) < 0)
+    {
+        return fail("the codec couldn't be opened");
+    }
+    s->isOgg = std::strcmp(s->format->iformat->name, "ogg") == 0;
     s->sampleRate = s->codec->sample_rate > 0 ? s->codec->sample_rate : 44100;
     s->channels = std::clamp(s->codec->ch_layout.nb_channels, 1, 2);
 
@@ -423,10 +478,25 @@ ma_data_source* OpenFfmpegAudio(const QString& path)
     if (s->live)
     {
         // No length: a station plays until it's stopped.
+        if (startSeconds > 0.0)
+        {
+            av_seek_frame(s->format, -1, static_cast<int64_t>(startSeconds * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+        }
+    }
+    else if (s->format->duration_estimation_method == AVFMT_DURATION_FROM_BITRATE)
+    {
+        // Raw .aac has no length, and FFmpeg's guess can cut the end off. Counting packets also makes seeking exact.
+        s->length = static_cast<ma_uint64>(CountSeconds(s->format, s->stream) * s->sampleRate);
+        av_seek_frame(s->format, s->stream, 0, AVSEEK_FLAG_BACKWARD);
     }
     else if (stream->duration != AV_NOPTS_VALUE && stream->duration > 0)
     {
         s->length = static_cast<ma_uint64>(av_rescale_q(stream->duration, stream->time_base, AVRational{1, s->sampleRate}));
+        if (s->isOgg && s->codec->codec_id == AV_CODEC_ID_OPUS)
+        {
+            // An Opus file's times include the priming, which isn't played.
+            s->length -= std::min<ma_uint64>(s->length, static_cast<ma_uint64>(std::max(stream->codecpar->initial_padding, 0)));
+        }
     }
     else if (s->format->duration > 0)
     {
@@ -482,4 +552,4 @@ QString FfmpegStreamTitle(const ma_data_source* source)
     return s->title;
 }
 
-} // namespace audioforge
+}

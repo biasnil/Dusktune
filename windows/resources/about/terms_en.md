@@ -1,14 +1,14 @@
 # Terms and Conditions
 
-These terms apply to the AudioForge app for Windows. By using the app you agree to them.
+These terms apply to the Dusktune app for Windows. By using the app you agree to them.
 
 ## No warranty
 
-AudioForge is provided "as is", without warranty of any kind, express or implied, including fitness for a particular purpose. The developer is not liable for any damage or loss that comes from using it.
+Dusktune is provided "as is", without warranty of any kind, express or implied, including fitness for a particular purpose. The developer is not liable for any damage or loss that comes from using it.
 
 ## Your files
 
-AudioForge can edit tags and cover art in your music files, and move files to the Recycle Bin when you ask it to. You are responsible for the files you edit or remove. Keep a backup of music you care about.
+Dusktune can edit tags and cover art in your music files, and move files to the Recycle Bin when you ask it to. You are responsible for the files you edit or remove. Keep a backup of music you care about.
 
 ## Other services
 
@@ -16,7 +16,7 @@ Lyrics come from LRCLIB and, if you add your own key, Musixmatch. Tag lookups us
 
 ## Source code
 
-The source code is published at [github.com/biasnil/Audio-Forge](https://github.com/biasnil/Audio-Forge). The licence that applies to it is in the repository.
+The source code is published at [github.com/biasnil/Dusktune](https://github.com/biasnil/Dusktune). The licence that applies to it is in the repository.
 
 The app includes third-party components under their own licences, listed under Acknowledgements.
 

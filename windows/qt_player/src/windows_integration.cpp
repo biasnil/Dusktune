@@ -1,6 +1,6 @@
-#include "audioforge/windows_integration.hpp"
-#include "audioforge/theme.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/windows_integration.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QWidget>
 
@@ -26,14 +26,13 @@
 
 #include <atomic>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 namespace Media = ABI::Windows::Media;
 namespace Streams = ABI::Windows::Storage::Streams;
 
-// Releases a COM pointer when it goes out of scope.
 template <typename T>
 struct Com
 {
@@ -59,7 +58,6 @@ struct Com
     explicit operator bool() const { return p != nullptr; }
 };
 
-// A Windows Runtime string for the length of one call.
 class HString
 {
 public:
@@ -81,8 +79,7 @@ private:
 using ButtonHandlerBase = ABI::Windows::Foundation::ITypedEventHandler<Media::SystemMediaTransportControls*,
                                                                       Media::SystemMediaTransportControlsButtonPressedEventArgs*>;
 
-// Receives the media controls' button presses -- on a Windows thread, so
-// they're handed to the Qt thread as queued calls.
+// Called on a Windows thread, so the presses go to the Qt thread as queued calls.
 class ButtonHandler : public ButtonHandlerBase, public IAgileObject
 {
 public:
@@ -156,7 +153,6 @@ private:
     std::atomic<WindowsMediaControls*> m_owner;
 };
 
-// Taskbar thumbnail button ids.
 constexpr UINT kPreviousButton = 1;
 constexpr UINT kPlayPauseButton = 2;
 constexpr UINT kNextButton = 3;
@@ -168,16 +164,16 @@ HICON MakeIcon(theme::Icon kind)
     return icon.pixmap(QSize(16, 16), 2.0).toImage().scaled(32, 32, Qt::KeepAspectRatio, Qt::SmoothTransformation).toHICON();
 }
 
-} // namespace
+}
 
 struct WindowsMediaControls::Impl
 {
     HWND hwnd = nullptr;
-    // System media controls.
+    // System media controls
     Com<Media::ISystemMediaTransportControls> smtc;
     ButtonHandler* handler = nullptr;
     EventRegistrationToken token{};
-    // Taskbar.
+    // Taskbar
     UINT taskbarCreatedMessage = 0;
     Com<ITaskbarList3> taskbar;
     bool buttonsAdded = false;
@@ -219,11 +215,11 @@ struct WindowsMediaControls::Impl
             const std::wstring text = tip.toStdWString();
             wcsncpy(b.szTip, text.c_str(), ARRAYSIZE(b.szTip) - 1);
         };
-        set(buttons[0], kPreviousButton, previousIcon, QCoreApplication::translate("audioforge::PlayerWindow", "Previous"), hasTrack);
+        set(buttons[0], kPreviousButton, previousIcon, QCoreApplication::translate("dusktune::PlayerWindow", "Previous"), hasTrack);
         set(buttons[1], kPlayPauseButton, playing ? pauseIcon : playIcon,
-            playing ? QCoreApplication::translate("audioforge::PlayerWindow", "Pause")
-                    : QCoreApplication::translate("audioforge::PlayerWindow", "Play"), hasTrack);
-        set(buttons[2], kNextButton, nextIcon, QCoreApplication::translate("audioforge::PlayerWindow", "Next"), hasTrack);
+            playing ? QCoreApplication::translate("dusktune::PlayerWindow", "Pause")
+                    : QCoreApplication::translate("dusktune::PlayerWindow", "Play"), hasTrack);
+        set(buttons[2], kNextButton, nextIcon, QCoreApplication::translate("dusktune::PlayerWindow", "Next"), hasTrack);
         taskbar->ThumbBarUpdateButtons(hwnd, 3, buttons);
     }
 };
@@ -232,7 +228,7 @@ WindowsMediaControls::WindowsMediaControls(QWidget* window) : QObject(window), d
 {
     d->hwnd = reinterpret_cast<HWND>(window->winId());
 
-    // --- System media controls ---------------------------------------------
+    // System media controls
     Com<ISystemMediaTransportControlsInterop> interop;
     HString className(RuntimeClass_Windows_Media_SystemMediaTransportControls,
                       static_cast<UINT32>(wcslen(RuntimeClass_Windows_Media_SystemMediaTransportControls)));
@@ -254,7 +250,7 @@ WindowsMediaControls::WindowsMediaControls(QWidget* window) : QObject(window), d
         ErrorReporter::logOnly("Windows media controls aren't available on this PC.");
     }
 
-    // --- Taskbar -------------------------------------------------------------
+    // Taskbar
     d->taskbarCreatedMessage = RegisterWindowMessageW(L"TaskbarButtonCreated");
     if (SUCCEEDED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER, IID_ITaskbarList3,
                                    reinterpret_cast<void**>(d->taskbar.put()))))
@@ -315,7 +311,7 @@ void WindowsMediaControls::setTrack(const QString& title, const QString& artist,
         }
     }
 
-    // The cover: its bytes -> an in-memory stream -> a stream reference.
+    // The cover's bytes go through an in-memory stream to a stream reference.
     Com<Streams::IRandomAccessStreamReference> thumbnail;
     if (!cover.isEmpty())
     {
@@ -408,11 +404,11 @@ bool WindowsMediaControls::handleNativeEvent(void* message, qintptr* result)
     return false;
 }
 
-} // namespace audioforge
+}
 
 #else // not Windows: nothing to integrate with
 
-namespace audioforge {
+namespace dusktune {
 
 struct WindowsMediaControls::Impl {};
 
@@ -423,6 +419,6 @@ void WindowsMediaControls::setPlaybackState(bool, bool) {}
 void WindowsMediaControls::setProgress(double, double) {}
 bool WindowsMediaControls::handleNativeEvent(void*, qintptr*) { return false; }
 
-} // namespace audioforge
+}
 
 #endif

@@ -1,7 +1,9 @@
-#include "audioforge/lyrics_provider.hpp"
+#include "dusktune/lyrics_provider.hpp"
+#include "dusktune/app_files.hpp"
 
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QDir>
 #include <QStandardPaths>
 #include <QCryptographicHash>
@@ -12,15 +14,12 @@
 #include <algorithm>
 #include <optional>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-// Sidecar .lrc/.txt files come from all over, so UTF-8 can't be assumed:
-// a BOM (UTF-8/16/32) wins if present; otherwise strict UTF-8, falling back
-// to the system codepage (e.g. GBK on a Chinese-locale Windows) if the
-// bytes aren't valid UTF-8. Opened in binary mode, not QIODevice::Text --
-// Text mode's \r stripping works on raw bytes and would corrupt UTF-16.
+// A BOM wins, then strict UTF-8, then the system codepage: .lrc and .txt files come from all over.
+// Opened as binary: QIODevice::Text strips \r from raw bytes, which corrupts UTF-16.
 QString ReadWholeFile(const QString& path)
 {
     QFile file(path);
@@ -49,29 +48,34 @@ QString ReadWholeFile(const QString& path)
     return text;
 }
 
-// %TEMP%/AudioForge/lyrics -- created on first use.
 QString CacheDir()
 {
-    QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath("AudioForge/lyrics");
+    QString dir = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath("Dusktune/lyrics");
     QDir().mkpath(dir);
     return dir;
 }
 
-// The track's own path, hashed, so the cache filename doesn't have to
-// wrestle with unicode/special characters in artist or title names.
+// Next to the settings, not in %TEMP%, which gets cleaned.
+QString EditedDir()
+{
+    return AppDataFolder() + "/lyrics";
+}
+
+// Hashed, so special characters in the path don't matter.
 QString CacheKeyFor(const QString& trackPath)
 {
     return QString::fromLatin1(QCryptographicHash::hash(trackPath.toUtf8(), QCryptographicHash::Md5).toHex());
 }
 
-} // namespace
+}
 
 QVector<SyncedLyricLine> ParseSyncedLyrics(const QString& lrcText)
 {
-    // Matches one [mm:ss] or [mm:ss.xx] tag; a line can have several run
-    // together (e.g. "[00:12.00][00:45.30]word repeats here").
-    static const QRegularExpression tagPattern(R"(\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\])");
-    // [offset:+500] shifts every line, in ms (+ = earlier, as in the .lrc format).
+    // [mm:ss] or [mm:ss.xx]; a line can have several ("[00:12.00][00:45.30]word").
+    static const QRegularExpression tagPattern(R"(\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\])");
+    // Enhanced .lrc also times each word, "<00:12.50>": not shown.
+    static const QRegularExpression wordPattern(R"(<\d{1,3}:\d{2}(?:[.:]\d{1,3})?>)");
+    // In ms, for every line; + = earlier.
     static const QRegularExpression offsetPattern(R"(\[offset:\s*([+-]?\d+)\s*\])", QRegularExpression::CaseInsensitiveOption);
 
     QVector<SyncedLyricLine> lines;
@@ -92,7 +96,7 @@ QVector<SyncedLyricLine> ParseSyncedLyrics(const QString& lrcText)
             QRegularExpressionMatch match = it.next();
             if (match.capturedStart() != consumedUpTo)
             {
-                break; // tags must run contiguously from the start of the line
+                break; // the tags run together from the start of the line
             }
 
             int minutes = match.captured(1).toInt();
@@ -116,10 +120,10 @@ QVector<SyncedLyricLine> ParseSyncedLyrics(const QString& lrcText)
 
         if (timestamps.isEmpty())
         {
-            continue; // plain text, or a non-time metadata tag like [ar:...]
+            continue; // plain text, or a tag like [ar:...]
         }
 
-        QString text = rawLine.mid(consumedUpTo).trimmed();
+        QString text = rawLine.mid(consumedUpTo).remove(wordPattern).trimmed();
         for (float seconds : timestamps)
         {
             lines.append({seconds, text});
@@ -161,6 +165,11 @@ LyricsResult ReadSidecarLyrics(const QString& trackPath)
 LyricsResult ReadCachedLyrics(const QString& trackPath)
 {
     QString key = CacheKeyFor(trackPath);
+    const QString edited = ReadWholeFile(EditedDir() + "/" + key + ".lrc");
+    if (!edited.isEmpty())
+    {
+        return {edited, true};
+    }
     QString dir = CacheDir();
 
     QString lrcText = ReadWholeFile(dir + "/" + key + ".lrc");
@@ -177,6 +186,13 @@ LyricsResult ReadCachedLyrics(const QString& trackPath)
     return {};
 }
 
+bool SaveEditedLyrics(const QString& trackPath, const QString& lrcText)
+{
+    QDir().mkpath(EditedDir());
+    QSaveFile file(EditedDir() + "/" + CacheKeyFor(trackPath) + ".lrc");
+    return file.open(QIODevice::WriteOnly) && file.write(lrcText.toUtf8()) >= 0 && file.commit();
+}
+
 void WriteCachedLyrics(const QString& trackPath, const QString& lyricsText, bool synced)
 {
     if (lyricsText.trimmed().isEmpty())
@@ -190,9 +206,7 @@ void WriteCachedLyrics(const QString& trackPath, const QString& lyricsText, bool
     {
         file.write(lyricsText.toUtf8());
     }
-    // If the write fails (disk full, permissions, whatever) there's simply
-    // no cache for next time -- not worth surfacing to the user over a
-    // background convenience like this.
+    // A failed write only means no cache next time.
 }
 
-} // namespace audioforge
+}

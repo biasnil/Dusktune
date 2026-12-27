@@ -1,16 +1,16 @@
-#include "audioforge/visualizer_tap.hpp"
+#include "dusktune/visualizer_tap.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <utility>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
 
-// In-place radix-2 FFT (size a power of two).
+// In place, radix-2: the size must be a power of two.
 void Fft(std::vector<double>& re, std::vector<double>& im)
 {
     const size_t n = re.size();
@@ -55,7 +55,7 @@ void Fft(std::vector<double>& re, std::vector<double>& im)
     }
 }
 
-} // namespace
+}
 
 VisualizerTap::VisualizerTap() : m_ring(kRing, 0.0f), m_window(kSize), m_re(kSize), m_im(kSize)
 {
@@ -106,7 +106,7 @@ std::array<float, VisualizerTap::kBands> VisualizerTap::levels()
     }
     Fft(m_re, m_im);
 
-    // Logarithmically spaced bands from ~40 Hz to ~16 kHz, in dB, mapped to 0..1.
+    // Bands spaced logarithmically from about 40 Hz to 16 kHz, in dB, mapped to 0..1.
     const double binWidth = m_sampleRate / 2.0 / (kSize / 2);
     for (int band = 0; band < kBands; ++band)
     {
@@ -119,7 +119,7 @@ std::array<float, VisualizerTap::kBands> VisualizerTap::levels()
         {
             peak = std::max(peak, std::sqrt(m_re[bin] * m_re[bin] + m_im[bin] * m_im[bin]));
         }
-        const double db = 20.0 * std::log10(std::max(peak / kSize * 2.0, 1e-6)); // x2: the iOS FFT's scale
+        const double db = 20.0 * std::log10(std::max(peak / kSize * 2.0, 1e-6)); // x2 as in the iOS app's FFT
         const float level = static_cast<float>(std::clamp((db + 70.0) / 60.0, 0.0, 1.0));
         // Rise quickly, fall slowly.
         float& smoothed = m_smoothed[band];
@@ -128,4 +128,4 @@ std::array<float, VisualizerTap::kBands> VisualizerTap::levels()
     return m_smoothed;
 }
 
-} // namespace audioforge
+}

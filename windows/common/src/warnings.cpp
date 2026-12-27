@@ -1,4 +1,4 @@
-#include "audioforge/warnings.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QMessageBox>
 #include <QStandardPaths>
@@ -7,7 +7,19 @@
 #include <QTextStream>
 #include <QDateTime>
 
-namespace audioforge {
+namespace dusktune {
+
+namespace {
+
+// Messages hold names of playlists, songs and files, so never show them as HTML.
+int ShowBox(QMessageBox::Icon icon, QWidget* parent, const QString& title, const QString& message, QMessageBox::StandardButtons buttons)
+{
+    QMessageBox box(icon, title, message, buttons, parent);
+    box.setTextFormat(Qt::PlainText);
+    return box.exec();
+}
+
+}
 
 void ErrorReporter::appendToLog(const QString& level, const QString& title, const QString& message)
 {
@@ -21,25 +33,24 @@ void ErrorReporter::appendToLog(const QString& level, const QString& title, cons
         stream << QDateTime::currentDateTime().toString(Qt::ISODate)
                << " [" << level << "] " << title << ": " << message << '\n';
     }
-    // If the log itself can't be opened, there's nowhere left to report
-    // that failure to -- silently continue rather than cascade further.
+    // If the log can't be opened, there's nowhere left to report that.
 }
 
 void ErrorReporter::warn(QWidget* parent, const QString& title, const QString& message)
 {
     appendToLog("WARNING", title, message);
-    QMessageBox::warning(parent, title, message);
+    ShowBox(QMessageBox::Warning, parent, title, message, QMessageBox::Ok);
 }
 
 void ErrorReporter::info(QWidget* parent, const QString& title, const QString& message)
 {
     appendToLog("INFO", title, message);
-    QMessageBox::information(parent, title, message);
+    ShowBox(QMessageBox::Information, parent, title, message, QMessageBox::Ok);
 }
 
 bool ErrorReporter::confirm(QWidget* parent, const QString& title, const QString& message)
 {
-    auto reply = QMessageBox::question(parent, title, message);
+    const int reply = ShowBox(QMessageBox::Question, parent, title, message, QMessageBox::Yes | QMessageBox::No);
     bool confirmed = (reply == QMessageBox::Yes);
     appendToLog(confirmed ? "CONFIRMED" : "DECLINED", title, message);
     return confirmed;
@@ -50,4 +61,4 @@ void ErrorReporter::logOnly(const QString& message)
     appendToLog("NOTICE", QString(), message);
 }
 
-} // namespace audioforge
+}

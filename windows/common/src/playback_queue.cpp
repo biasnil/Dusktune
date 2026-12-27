@@ -1,8 +1,9 @@
-#include "audioforge/playback_queue.hpp"
+#include "dusktune/playback_queue.hpp"
 
 #include <QRandomGenerator>
+#include <QSet>
 
-namespace audioforge {
+namespace dusktune {
 
 QVector<int> PlaybackQueue::RandomPermutation(int count)
 {
@@ -20,9 +21,7 @@ QVector<int> PlaybackQueue::RandomPermutation(int count)
     return order;
 }
 
-// Smart shuffle: builds a fresh random order of every OTHER track, with the
-// currently-playing one pinned at position 0 (already "used up") so moving
-// on picks a genuinely new track, not a repeat.
+// The current track goes first in the new order, already played, so it doesn't come again.
 void PlaybackQueue::resetSmartShuffleFrom(int currentIndex)
 {
     if (m_smartOrder)
@@ -105,11 +104,24 @@ void PlaybackQueue::cycleShuffleMode()
     }
 }
 
+void PlaybackQueue::setShuffleMode(ShuffleMode mode)
+{
+    if (mode == m_shuffleMode)
+    {
+        return;
+    }
+    m_shuffleMode = mode;
+    if (mode == ShuffleMode::Smart && !m_queue.isEmpty())
+    {
+        resetSmartShuffleFrom(m_queueIndex);
+    }
+}
+
 bool PlaybackQueue::peekNext()
 {
     if (hasPendingNext())
     {
-        return true; // already resolved for this transition
+        return true; // already picked
     }
     if (!m_manual.isEmpty())
     {
@@ -121,13 +133,11 @@ bool PlaybackQueue::peekNext()
         return false;
     }
 
-    if (m_shuffleMode == ShuffleMode::Random)
+    if (shuffleMode() == ShuffleMode::Random)
     {
-        // Random picks with replacement, so there's no natural "end" --
-        // without Repeat All, stop once a full queue's worth of tracks has
-        // played (m_history holds one entry per track played since
-        // setQueue(), minus any undone by Previous).
-        if (m_repeatMode != RepeatMode::All && m_history.size() >= m_queue.size())
+        // Random picks have no natural end, so without Repeat All stop after one queue's worth of tracks.
+        // m_history has one entry per track played since setQueue(), minus those undone by Previous.
+        if (repeatMode() != RepeatMode::All && m_history.size() >= m_queue.size())
         {
             return false;
         }
@@ -145,7 +155,7 @@ bool PlaybackQueue::peekNext()
             m_pendingNextIndex = m_queueIndex;
         }
     }
-    else if (m_shuffleMode == ShuffleMode::Smart)
+    else if (shuffleMode() == ShuffleMode::Smart)
     {
         if (m_shuffleOrder.isEmpty())
         {
@@ -153,16 +163,15 @@ bool PlaybackQueue::peekNext()
         }
         if (m_shufflePos + 1 >= m_shuffleOrder.size())
         {
-            // Every track has played once this lap -- only start another
-            // lap with Repeat All, same as sequential mode's wrap-around.
-            if (m_repeatMode != RepeatMode::All)
+            // Every track has played once this lap.
+            if (repeatMode() != RepeatMode::All)
             {
                 return false;
             }
             int justPlayed = m_queueIndex;
             if (m_smartOrder)
             {
-                // A fresh lap continuing from the current track, which plays last this lap.
+                // The new lap continues from the current track, which plays last.
                 QVector<int> built = m_smartOrder(m_queue, justPlayed);
                 built.removeFirst();
                 built << justPlayed;
@@ -173,7 +182,7 @@ bool PlaybackQueue::peekNext()
                 m_shuffleOrder = RandomPermutation(m_queue.size());
                 if (m_shuffleOrder.size() > 1 && m_shuffleOrder.first() == justPlayed)
                 {
-                    m_shuffleOrder.swapItemsAt(0, 1); // avoid an immediate repeat across the lap boundary
+                    m_shuffleOrder.swapItemsAt(0, 1); // no repeat across the lap boundary
                 }
             }
             m_shufflePos = 0;
@@ -184,12 +193,12 @@ bool PlaybackQueue::peekNext()
         }
         m_pendingNextIndex = m_shuffleOrder[m_shufflePos];
     }
-    else // Off -- plain sequential
+    else // Off
     {
         int idx = m_queueIndex + 1;
         if (idx >= m_queue.size())
         {
-            idx = (m_repeatMode == RepeatMode::All) ? 0 : -1;
+            idx = (repeatMode() == RepeatMode::All) ? 0 : -1;
         }
         m_pendingNextIndex = idx;
     }
@@ -238,7 +247,7 @@ void PlaybackQueue::commitPendingNext()
     {
         return;
     }
-    m_currentManual.reset(); // back to the list
+    m_currentManual.reset();
     m_queueIndex = m_pendingNextIndex;
     m_pendingNextIndex = -1;
     m_history << m_queueIndex;
@@ -279,23 +288,21 @@ bool PlaybackQueue::movePrevious()
         return false;
     }
 
-    if (m_history.size() > 1)
+    if (m_history.size() > 1 && !m_inOrder) // a book goes back a part, wherever you jumped from
     {
-        m_history.removeLast(); // drop the current track
+        m_history.removeLast(); // the current track
         m_queueIndex = m_history.last();
         return true;
     }
-    if (m_shuffleMode == ShuffleMode::Off && m_queueIndex > 0)
+    if (shuffleMode() == ShuffleMode::Off && m_queueIndex > 0)
     {
         m_queueIndex--;
-        // Keep history in step with where we actually are -- otherwise a
-        // later Next + Previous would pop back to the stale entry (e.g.
-        // 5 -> Prev 4 -> Prev 3 -> Next 4 -> Prev would land on 5, not 3).
+        // History must follow, or a later Next and Previous would go back to a stale entry.
         m_history.clear();
         m_history << m_queueIndex;
         return true;
     }
-    return false; // nothing earlier to go back to
+    return false;
 }
 
 void PlaybackQueue::restore(const QVector<TrackInfo>& list, int index, const std::optional<TrackInfo>& currentManual,
@@ -309,13 +316,13 @@ void PlaybackQueue::restore(const QVector<TrackInfo>& list, int index, const std
     m_repeatMode = repeat;
     m_shuffleOrder.clear();
     m_shufflePos = -1;
-    setQueue(list, index); // also builds the smart-shuffle order when shuffle is Smart
+    setQueue(list, index); // also builds the Smart order
     m_currentManual = currentManual;
     m_manual.clear();
     addToQueue(playingNext);
 }
 
-// --- Up Next ------------------------------------------------------------------
+// Up Next
 
 void PlaybackQueue::playNext(const QVector<TrackInfo>& tracks)
 {
@@ -376,14 +383,13 @@ void PlaybackQueue::jumpToManual(int position)
 std::optional<QVector<int>> PlaybackQueue::upcoming(int limit) const
 {
     QVector<int> result;
-    switch (m_shuffleMode)
+    switch (shuffleMode())
     {
         case ShuffleMode::Random:
             return std::nullopt;
         case ShuffleMode::Smart:
         {
-            // A pick already made for a hand-off has been taken off the order
-            // (peekNext consumed it) but hasn't played yet -- it still comes next.
+            // peekNext() has taken a pending pick off the order, but it hasn't played yet and still comes next.
             int from = m_shufflePos + 1;
             if (m_pendingNextIndex >= 0 && m_shufflePos >= 0)
             {
@@ -407,7 +413,7 @@ std::optional<QVector<int>> PlaybackQueue::upcoming(int limit) const
                 ++index;
                 if (index >= m_queue.size())
                 {
-                    if (m_repeatMode != RepeatMode::All)
+                    if (repeatMode() != RepeatMode::All)
                     {
                         break;
                     }
@@ -423,6 +429,76 @@ std::optional<QVector<int>> PlaybackQueue::upcoming(int limit) const
         }
     }
     return result;
+}
+
+QPair<QVector<TrackInfo>, int> PlaybackQueue::playOrder() const
+{
+    if (isEmpty())
+    {
+        return {};
+    }
+    QVector<int> before; // list indices
+    QVector<int> after;
+    if (shuffleMode() == ShuffleMode::Random)
+    {
+        QSet<int> placed{m_queueIndex};
+        for (int i : m_history)
+        {
+            if (!placed.contains(i))
+            {
+                placed.insert(i);
+                before << i;
+            }
+        }
+        for (int i : RandomPermutation(m_queue.size()))
+        {
+            if (!placed.contains(i))
+            {
+                after << i;
+            }
+        }
+    }
+    else if (shuffleMode() == ShuffleMode::Smart && m_shuffleOrder.contains(m_queueIndex))
+    {
+        const int position = m_shuffleOrder.indexOf(m_queueIndex);
+        before = m_shuffleOrder.mid(0, position);
+        after = m_shuffleOrder.mid(position + 1);
+    }
+    else
+    {
+        for (int i = 0; i < m_queue.size(); ++i)
+        {
+            if (i != m_queueIndex)
+            {
+                (i < m_queueIndex ? before : after) << i;
+            }
+        }
+    }
+
+    QVector<TrackInfo> tracks;
+    tracks.reserve(m_queue.size() + m_manual.size() + 1);
+    for (int i : before)
+    {
+        tracks << m_queue[i];
+    }
+    if (m_queueIndex >= 0 && m_queueIndex < m_queue.size())
+    {
+        tracks << m_queue[m_queueIndex];
+    }
+    if (m_currentManual)
+    {
+        tracks << *m_currentManual;
+    }
+    const int current = tracks.size() - 1;
+    for (const QueuedTrack& queued : m_manual)
+    {
+        tracks << queued.track;
+    }
+    for (int i : after)
+    {
+        tracks << m_queue[i];
+    }
+    return {tracks, current};
 }
 
 void PlaybackQueue::jumpTo(int index)
@@ -490,4 +566,26 @@ void PlaybackQueue::removeAt(int index)
     }
 }
 
-} // namespace audioforge
+void PlaybackQueue::updateTrack(const TrackInfo& track)
+{
+    for (TrackInfo& item : m_queue)
+    {
+        if (item.path == track.path)
+        {
+            item = track;
+        }
+    }
+    for (QueuedTrack& queued : m_manual)
+    {
+        if (queued.track.path == track.path)
+        {
+            queued.track = track;
+        }
+    }
+    if (m_currentManual && m_currentManual->path == track.path)
+    {
+        m_currentManual = track;
+    }
+}
+
+}

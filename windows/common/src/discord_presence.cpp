@@ -1,5 +1,5 @@
-#include "audioforge/discord_presence.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/discord_presence.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QLocalSocket>
 #include <QTimer>
@@ -10,12 +10,12 @@
 #include <QUuid>
 #include <cstring>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 constexpr int kOpHandshake = 0;
 constexpr int kOpFrame = 1;
-constexpr int kReconnectIntervalMs = 15000; // Discord not running yet, or was just closed -- keep trying quietly
+constexpr int kReconnectIntervalMs = 15000; // Discord isn't running yet, or was closed
 }
 
 DiscordPresence::DiscordPresence(QObject* parent) : QObject(parent)
@@ -24,9 +24,7 @@ DiscordPresence::DiscordPresence(QObject* parent) : QObject(parent)
     connect(m_socket, &QLocalSocket::connected, this, &DiscordPresence::onConnected);
     connect(m_socket, &QLocalSocket::disconnected, this, &DiscordPresence::onDisconnected);
     connect(m_socket, &QLocalSocket::readyRead, this, &DiscordPresence::onReadyRead);
-    // Connection failures (Discord not running, etc.) are expected and
-    // frequent, so this is deliberately a no-op -- the reconnect timer
-    // just quietly tries again later.
+    // Failing is normal while Discord isn't running; the reconnect timer tries again.
     connect(m_socket, &QLocalSocket::errorOccurred, this, [](QLocalSocket::LocalSocketError) {});
 
     m_reconnectTimer = new QTimer(this);
@@ -49,10 +47,7 @@ void DiscordPresence::init(const QString& clientId)
 
     if (m_enabled)
     {
-        // A client ID change needs a fresh handshake to take effect (the
-        // name/icon Discord shows come from the Application tied to the ID
-        // at handshake time), so drop the current connection and let
-        // attemptConnect() redo it.
+        // Discord takes the name and icon from the ID at handshake time, so a new ID needs a new connection.
         m_socket->abort();
         resetConnectionState();
         attemptConnect();
@@ -69,7 +64,7 @@ void DiscordPresence::setEnabled(bool enabled)
 
     if (!enabled)
     {
-        clearPresence(); // best-effort; harmless if we weren't connected
+        clearPresence(); // harmless if not connected
         m_reconnectTimer->stop();
         m_socket->abort();
         resetConnectionState();
@@ -96,19 +91,15 @@ void DiscordPresence::attemptConnect()
     }
     if (m_socket->state() != QLocalSocket::UnconnectedState)
     {
-        return; // already connected or a connection attempt is in flight
+        return; // connected, or trying to
     }
 
 #ifdef Q_OS_WIN
-    // QLocalSocket maps a bare name straight onto \\.\pipe\<name> on
-    // Windows, which is exactly where Discord listens.
+    // QLocalSocket turns this into \\.\pipe\discord-ipc-0, where Discord listens.
     m_socket->connectToServer(QStringLiteral("discord-ipc-0"));
 #else
-    // On Linux/macOS, Discord creates a Unix domain socket file directly
-    // under one of these directories (checked in the order Discord itself
-    // checks) rather than through Qt's own local-server naming, so we need
-    // the fully-qualified path ourselves. Only slot 0 is tried -- fine for
-    // a single running Discord client, which covers the normal case.
+    // Discord's socket is in one of these folders, not where Qt would look, so give the full path.
+    // Only slot 0 is tried: enough for one running Discord.
     QString base = qEnvironmentVariable("XDG_RUNTIME_DIR");
     if (base.isEmpty()) base = qEnvironmentVariable("TMPDIR");
     if (base.isEmpty()) base = qEnvironmentVariable("TMP");
@@ -128,17 +119,14 @@ void DiscordPresence::onConnected()
 void DiscordPresence::onDisconnected()
 {
     resetConnectionState();
-    // m_reconnectTimer is still running (if enabled), so the next tick
-    // retries on its own -- Discord restarting mid-session is the normal
-    // way this happens.
+    // The reconnect timer, still running if enabled, tries again.
 }
 
 void DiscordPresence::onReadyRead()
 {
     m_readBuffer.append(m_socket->readAll());
 
-    // Frames are 8-byte header (uint32 opcode, uint32 length, both
-    // little-endian) followed by that many bytes of UTF-8 JSON.
+    // A frame is a uint32 opcode and a uint32 length, both little-endian, then that many bytes of UTF-8 JSON.
     while (m_readBuffer.size() >= 8)
     {
         quint32 opcode = 0;
@@ -168,9 +156,7 @@ void DiscordPresence::onReadyRead()
             }
             else if (evt == QStringLiteral("ERROR"))
             {
-                // Most commonly a bad/unregistered client ID -- Discord's
-                // own error message (e.g. "Invalid Client ID") comes
-                // through in obj["data"]["message"].
+                // Usually a bad client ID; Discord's own message says so.
                 const QString errMsg = obj.value(QStringLiteral("data")).toObject()
                                            .value(QStringLiteral("message")).toString();
                 ErrorReporter::logOnly("DiscordPresence: handshake rejected by Discord -- " + errMsg);
@@ -218,7 +204,7 @@ void DiscordPresence::setNowPlaying(const QString& title, const QString& artist,
     }
     else
     {
-        attemptConnect(); // in case Discord just started, or we haven't tried yet
+        attemptConnect(); // Discord may have just started
     }
 }
 
@@ -236,12 +222,10 @@ void DiscordPresence::sendActivity()
     activity[QStringLiteral("state")] = m_artist.isEmpty() ? QStringLiteral("Unknown artist") : m_artist;
     activity[QStringLiteral("timestamps")] = timestamps;
 
-    // Matches the asset key uploaded under Rich Presence -> Art Assets in
-    // the Discord Developer Portal for this application -- must be typed
-    // there exactly as "audioforge_logo" (asset keys are case-sensitive).
+    // The asset key from the Discord Developer Portal (Rich Presence > Art Assets); case-sensitive.
     QJsonObject assets;
     assets[QStringLiteral("large_image")] = QStringLiteral("audioforge_logo");
-    assets[QStringLiteral("large_text")] = QStringLiteral("AudioForge");
+    assets[QStringLiteral("large_text")] = QStringLiteral("Dusktune");
     activity[QStringLiteral("assets")] = assets;
 
     QJsonObject args;
@@ -267,7 +251,7 @@ void DiscordPresence::clearPresence()
 
     QJsonObject args;
     args[QStringLiteral("pid")] = QCoreApplication::applicationPid();
-    // Omitting "activity" entirely is how you clear the current one.
+    // Leaving out "activity" clears the current one.
 
     QJsonObject frame;
     frame[QStringLiteral("cmd")] = QStringLiteral("SET_ACTIVITY");
@@ -277,4 +261,4 @@ void DiscordPresence::clearPresence()
     sendFrame(kOpFrame, QJsonDocument(frame).toJson(QJsonDocument::Compact));
 }
 
-} // namespace audioforge
+}

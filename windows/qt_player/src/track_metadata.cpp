@@ -1,5 +1,5 @@
-#include "audioforge/track_metadata.hpp"
-#include "audioforge/ffmpeg_audio.hpp"
+#include "dusktune/track_metadata.hpp"
+#include "dusktune/ffmpeg_audio.hpp"
 
 #include <QFileInfo>
 #include <QDateTime>
@@ -11,18 +11,19 @@
 #include <taglib/audioproperties.h>
 #include <taglib/mpegfile.h>
 #include <taglib/id3v2tag.h>
-#include <taglib/id3v2frame.h>
-#include <taglib/textidentificationframe.h>
 #include <taglib/attachedpictureframe.h>
 #include <taglib/mp4file.h>
 #include <taglib/mp4tag.h>
 #include <taglib/mp4coverart.h>
+#include <taglib/flacfile.h>
+#include <taglib/flacpicture.h>
+#include <taglib/xiphcomment.h>
+#include <taglib/wavfile.h>
+#include <taglib/tpropertymap.h>
 
-namespace audioforge {
+namespace dusktune {
 
-// Some downloaded MP3s have no embedded cover art at all -- players like
-// VLC and Explorer fall back to a same-folder image file in that case
-// (cover.jpg, folder.jpg, etc.), so we do the same thing here.
+// The same names VLC and Explorer look for.
 static QByteArray ReadFolderCoverArt(const QString& filePath)
 {
     static const QStringList candidateNames = {
@@ -53,156 +54,143 @@ static QByteArray ReadFolderCoverArt(const QString& filePath)
     return QByteArray();
 }
 
-// The MP4 version of ReadMpegExtras below: the cover ("covr") and an
-// iTunes-style "replaygain_track_gain" item.
-static void ReadMp4Extras(const QString& path, float* replayGainDbOut, QByteArray* coverArtOut)
+namespace {
+
+// "-7.25 dB" -> -7.25
+bool ParseGain(const TagLib::StringList& values, float* db)
 {
-#ifdef _WIN32
-    std::wstring pathW = path.toStdWString();
-    TagLib::MP4::File file(pathW.c_str());
-#else
-    TagLib::MP4::File file(path.toUtf8().constData());
-#endif
-    if (!file.isValid() || !file.tag())
+    if (values.isEmpty())
     {
-        return;
+        return false;
     }
-    const TagLib::MP4::ItemMap items = file.tag()->itemMap();
-    for (auto it = items.begin(); it != items.end(); ++it)
+    bool ok = false;
+    const float value = QString::fromStdWString(values.back().toWString()).remove("dB", Qt::CaseInsensitive).trimmed().toFloat(&ok);
+    if (ok)
     {
-        const QString key = QString::fromStdWString(it->first.toWString());
-        if (replayGainDbOut && key.endsWith(":replaygain_track_gain", Qt::CaseInsensitive))
-        {
-            const TagLib::StringList values = it->second.toStringList();
-            if (!values.isEmpty())
-            {
-                bool ok = false;
-                const float db = QString::fromStdWString(values.front().toWString()).remove("dB", Qt::CaseInsensitive)
-                                     .trimmed().toFloat(&ok);
-                if (ok)
-                {
-                    *replayGainDbOut = db;
-                }
-            }
-        }
-        if (coverArtOut && key == QLatin1String("covr"))
-        {
-            const TagLib::MP4::CoverArtList covers = it->second.toCoverArtList();
-            if (!covers.isEmpty())
-            {
-                const TagLib::ByteVector data = covers.front().data();
-                *coverArtOut = QByteArray(data.data(), static_cast<int>(data.size()));
-            }
-        }
+        *db = value;
     }
+    return ok;
 }
 
-// Opens the file's ID3v2 tag once and pulls out both the ReplayGain TXXX
-// frame and any embedded cover art (APIC frame) -- combined into one pass
-// since both need the same TagLib::MPEG::File to be opened. Either output
-// may be null to skip it.
-static void ReadMpegExtras(const QString& path, float* replayGainDbOut, QByteArray* coverArtOut)
+QByteArray ToByteArray(const TagLib::ByteVector& data)
 {
-    if (replayGainDbOut)
+    return QByteArray(data.data(), static_cast<int>(data.size()));
+}
+
+// The first embedded picture (APIC): MP3, raw AAC and WAV keep theirs in an ID3v2 tag.
+QByteArray Id3Cover(const TagLib::ID3v2::Tag* tag)
+{
+    if (!tag)
     {
-        *replayGainDbOut = 0.0f;
+        return QByteArray();
     }
-    if (coverArtOut)
+    const TagLib::ID3v2::FrameList frames = tag->frameList("APIC");
+    const auto* picture = frames.isEmpty() ? nullptr : dynamic_cast<TagLib::ID3v2::AttachedPictureFrame*>(frames.front());
+    return picture ? ToByteArray(picture->picture()) : QByteArray();
+}
+
+// The front cover, or the first picture without one: FLAC, OGG and Opus.
+const TagLib::FLAC::Picture* BestPicture(const TagLib::List<TagLib::FLAC::Picture*>& pictures)
+{
+    const TagLib::FLAC::Picture* best = nullptr;
+    for (const TagLib::FLAC::Picture* picture : pictures)
     {
-        coverArtOut->clear();
-    }
-
-    if (IsFfmpegAudioFile(path)) // .m4a / .m4b / .aac: MP4 atoms, not ID3
-    {
-        ReadMp4Extras(path, replayGainDbOut, coverArtOut);
-        return;
-    }
-
-#ifdef _WIN32
-    std::wstring pathW = path.toStdWString();
-    TagLib::MPEG::File file(pathW.c_str());
-#else
-    TagLib::MPEG::File file(path.toUtf8().constData());
-#endif
-
-    if (!file.isValid() || !file.hasID3v2Tag())
-    {
-        return;
-    }
-
-    TagLib::ID3v2::Tag* id3v2 = file.ID3v2Tag();
-    const auto& frameMap = id3v2->frameListMap();
-
-    auto txxxIt = frameMap.find("TXXX");
-    if (replayGainDbOut && txxxIt != frameMap.end())
-    {
-        for (TagLib::ID3v2::Frame* frame : txxxIt->second)
+        if (!best || (picture->type() == TagLib::FLAC::Picture::FrontCover && best->type() != TagLib::FLAC::Picture::FrontCover))
         {
-            auto* userFrame = dynamic_cast<TagLib::ID3v2::UserTextIdentificationFrame*>(frame);
-            if (!userFrame)
+            best = picture;
+        }
+    }
+    return best;
+}
+
+QByteArray EmbeddedCover(TagLib::File* file)
+{
+    if (auto* mp4 = dynamic_cast<TagLib::MP4::File*>(file))
+    {
+        const TagLib::MP4::CoverArtList covers = mp4->tag() ? mp4->tag()->item("covr").toCoverArtList() : TagLib::MP4::CoverArtList();
+        return covers.isEmpty() ? QByteArray() : ToByteArray(covers.front().data());
+    }
+    if (auto* flac = dynamic_cast<TagLib::FLAC::File*>(file))
+    {
+        TagLib::List<TagLib::FLAC::Picture*> pictures = flac->pictureList();
+        if (pictures.isEmpty() && flac->xiphComment())
+        {
+            pictures = flac->xiphComment()->pictureList();
+        }
+        const TagLib::FLAC::Picture* best = BestPicture(pictures);
+        return best ? ToByteArray(best->data()) : Id3Cover(flac->ID3v2Tag());
+    }
+    if (auto* wav = dynamic_cast<TagLib::RIFF::WAV::File*>(file))
+    {
+        return Id3Cover(wav->ID3v2Tag());
+    }
+    if (auto* mpeg = dynamic_cast<TagLib::MPEG::File*>(file))
+    {
+        return Id3Cover(mpeg->ID3v2Tag());
+    }
+    if (auto* xiph = dynamic_cast<TagLib::Ogg::XiphComment*>(file->tag())) // OGG and Opus
+    {
+        const TagLib::FLAC::Picture* best = BestPicture(xiph->pictureList());
+        return best ? ToByteArray(best->data()) : QByteArray();
+    }
+    return QByteArray();
+}
+
+// The REPLAYGAIN_TRACK_GAIN tag, whatever the format calls it; 0 without one.
+float TrackGain(TagLib::File* file)
+{
+    float db = 0.0f;
+    const TagLib::PropertyMap properties = file->properties();
+    const auto it = properties.find("REPLAYGAIN_TRACK_GAIN");
+    if (it != properties.end())
+    {
+        ParseGain(it->second, &db);
+    }
+    else if (auto* mp4 = dynamic_cast<TagLib::MP4::File*>(file); mp4 && mp4->tag())
+    {
+        // properties() leaves out custom MP4 items that aren't iTunes' own.
+        for (const auto& [key, item] : mp4->tag()->itemMap())
+        {
+            if (QString::fromStdWString(key.toWString()).endsWith(":replaygain_track_gain", Qt::CaseInsensitive))
             {
-                continue;
-            }
-            QString description = QString::fromStdWString(userFrame->description().toWString()).toUpper();
-            if (description == "REPLAYGAIN_TRACK_GAIN")
-            {
-                TagLib::StringList fields = userFrame->fieldList();
-                if (!fields.isEmpty())
-                {
-                    QString valueStr = QString::fromStdWString(fields.back().toWString());
-                    valueStr.remove("dB", Qt::CaseInsensitive);
-                    valueStr = valueStr.trimmed();
-                    bool ok = false;
-                    float db = valueStr.toFloat(&ok);
-                    if (ok)
-                    {
-                        *replayGainDbOut = db;
-                    }
-                }
+                ParseGain(item.toStringList(), &db);
             }
         }
     }
+    return db;
+}
 
-    auto apicIt = frameMap.find("APIC");
-    if (coverArtOut && apicIt != frameMap.end() && !apicIt->second.isEmpty())
-    {
-        auto* picFrame = dynamic_cast<TagLib::ID3v2::AttachedPictureFrame*>(apicIt->second.front());
-        if (picFrame)
-        {
-            TagLib::ByteVector data = picFrame->picture();
-            *coverArtOut = QByteArray(data.data(), static_cast<int>(data.size()));
-        }
-    }
 }
 
 TrackInfo ReadTrackInfo(const QString& path, bool includeCoverArt)
 {
     TrackInfo info;
     info.path = path;
-    info.title = QFileInfo(path).fileName();
-    info.modifiedMs = QFileInfo(path).lastModified().toMSecsSinceEpoch();
-    info.addedMs = FileAddedMs(QFileInfo(path));
+    const QFileInfo onDisk(path);
+    info.title = onDisk.fileName();
+    info.modifiedMs = onDisk.lastModified().toMSecsSinceEpoch();
+    info.sizeBytes = onDisk.size();
+    info.addedMs = FileAddedMs(onDisk);
 
-    // Scoped in its own block so this handle is CLOSED before ReadMpegExtras
-    // opens a second one below -- two simultaneous TagLib opens on the same
-    // file can cause the second one to silently fail on Windows, which is
-    // exactly what was breaking cover art (title/artist still worked
-    // because they come from this first, successful open).
-    {
-        // TagLib's wchar_t* constructor is the Windows-Unicode-safe path --
-        // same reasoning as AudioEngine's use of ma_sound_init_from_file_w:
-        // the plain char* overload would assume the legacy codepage and
-        // break on non-ASCII (e.g. Chinese) names.
+    // The char* overload assumes the legacy codepage and breaks on non-ASCII names.
 #ifdef _WIN32
-        std::wstring pathW = path.toStdWString();
-        TagLib::FileRef file(pathW.c_str());
+    const std::wstring pathW = path.toStdWString();
+    TagLib::FileRef file(pathW.c_str());
 #else
-        TagLib::FileRef file(path.toUtf8().constData());
+    TagLib::FileRef file(path.toUtf8().constData());
 #endif
 
-        if (!file.isNull() && file.tag())
+    if (file.isNull())
+    {
+        if (!QFile(path).open(QIODevice::ReadOnly))
         {
-            TagLib::Tag* tag = file.tag();
+            info.modifiedMs = 0; // in use or out of reach right now: the next scan tries again
+        }
+    }
+    else
+    {
+        if (TagLib::Tag* tag = file.tag())
+        {
             QString title = QString::fromStdWString(tag->title().toWString());
             if (!title.isEmpty())
             {
@@ -211,32 +199,57 @@ TrackInfo ReadTrackInfo(const QString& path, bool includeCoverArt)
             info.artist = QString::fromStdWString(tag->artist().toWString());
             info.album = QString::fromStdWString(tag->album().toWString());
             info.genre = QString::fromStdWString(tag->genre().toWString());
-            info.year = tag->year();
+            info.year = YearOnly(tag->year());
         }
-
-        if (!file.isNull() && file.audioProperties())
+        if (TagLib::AudioProperties* props = file.audioProperties())
         {
-            TagLib::AudioProperties* props = file.audioProperties();
             info.bitrateKbps = props->bitrate();
             info.sampleRateHz = props->sampleRate();
             info.channels = props->channels();
             info.durationSeconds = props->lengthInMilliseconds() / 1000.0;
+            const auto* mpeg = dynamic_cast<TagLib::MPEG::Properties*>(props);
+            if (mpeg && mpeg->isADTS())
+            {
+                // TagLib only guesses a raw .aac file's length from its first frame.
+                if (const double seconds = PacketSeconds(path); seconds > 0.0)
+                {
+                    info.durationSeconds = seconds;
+                    info.bitrateKbps = qRound(info.sizeBytes * 8 / seconds / 1000.0);
+                }
+            }
         }
-    } // <-- `file` destructs here, releasing its handle on the file
-
-    ReadMpegExtras(path, &info.replayGainDb, includeCoverArt ? &info.coverArt : nullptr);
+        info.replayGainDb = TrackGain(file.file());
+        if (includeCoverArt)
+        {
+            info.coverArt = EmbeddedCover(file.file());
+        }
+    }
+    if (info.durationSeconds <= 0.0 && IsFfmpegAudioFile(path))
+    {
+        info.durationSeconds = PacketSeconds(path); // FLAC or a video's sound in an .ogg file
+    }
     if (includeCoverArt && info.coverArt.isEmpty())
     {
         info.coverArt = ReadFolderCoverArt(path);
     }
-
     return info;
 }
 
 QByteArray ReadCoverArt(const QString& path)
 {
     QByteArray coverArt;
-    ReadMpegExtras(path, nullptr, &coverArt);
+    {
+#ifdef _WIN32
+        const std::wstring pathW = path.toStdWString();
+        TagLib::FileRef file(pathW.c_str(), /*readAudioProperties=*/false);
+#else
+        TagLib::FileRef file(path.toUtf8().constData(), /*readAudioProperties=*/false);
+#endif
+        if (!file.isNull())
+        {
+            coverArt = EmbeddedCover(file.file());
+        }
+    }
     if (coverArt.isEmpty())
     {
         coverArt = ReadFolderCoverArt(path);
@@ -280,4 +293,4 @@ bool WriteBasicTags(const QString& path, const QString& title, const QString& ar
     return file.save();
 }
 
-} // namespace audioforge
+}

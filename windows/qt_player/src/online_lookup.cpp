@@ -1,5 +1,5 @@
-#include "audioforge/online_lookup.hpp"
-#include "audioforge/widgets/online_views.hpp"
+#include "dusktune/online_lookup.hpp"
+#include "dusktune/widgets/online_views.hpp"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -9,12 +9,11 @@
 #include <QRegularExpression>
 #include <QUrlQuery>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-// Fetches `url` and hands the JSON object to `done` (empty on any failure),
-// unless `context` is gone by then.
+// Empty on any failure. `done` isn't called if `context` is gone by then.
 void GetJson(QNetworkAccessManager* network, QObject* context, const QUrl& url, const std::function<void(const QJsonObject&)>& done)
 {
     QNetworkReply* reply = NetworkGet(network, url);
@@ -46,7 +45,7 @@ QUrl DeezerSearch(const QString& path, const QString& q)
     return url;
 }
 
-// The same name, give or take extras and spelling: one contains the other.
+// Give or take extras and spelling: one contains the other.
 bool SameName(const QString& a, const QString& b)
 {
     const QString x = NormalizedName(a);
@@ -62,7 +61,7 @@ QString AppleArtwork(const QJsonObject& result)
     return url;
 }
 
-} // namespace
+}
 
 QString NormalizedName(const QString& name)
 {
@@ -77,7 +76,7 @@ QString NormalizedName(const QString& name)
 void LookupSongInfo(QNetworkAccessManager* network, QObject* context, const QString& artist, const QString& title,
                     const QString& album, const std::function<void(std::optional<OnlineSongInfo>)>& done)
 {
-    // Apple: one search gives everything, genre and year included.
+    // One search gives everything, genre and year included.
     GetJson(network, context, AppleSearch(artist + ' ' + title, QStringLiteral("song")),
             [network, context, artist, title, album, done](const QJsonObject& apple) {
         const QJsonArray results = apple.value("results").toArray();
@@ -113,7 +112,7 @@ void LookupSongInfo(QNetworkAccessManager* network, QObject* context, const QStr
             done(info);
             return;
         }
-        // Deezer: the track, then its album for the year and genre.
+        // The track, then its album for the year and genre.
         GetJson(network, context, DeezerSearch(QStringLiteral("/search"), (artist + ' ' + title).trimmed()),
                 [network, context, artist, title, done](const QJsonObject& deezer) {
             for (const QJsonValue& value : deezer.value("data").toArray())
@@ -165,7 +164,7 @@ void LookupAlbumCover(QNetworkAccessManager* network, QObject* context, const QS
                 return;
             }
         }
-        // Plain words (Deezer's artist:"..." field search misses a lot); the results are matched by name.
+        // Deezer's artist:"..." field search misses a lot, so it's plain words, and the results are matched by name.
         const QString q = (artist + ' ' + album).trimmed();
         GetJson(network, context, DeezerSearch(QStringLiteral("/search/album"), q), [album, artist, done](const QJsonObject& deezer) {
             for (const QJsonValue& value : deezer.value("data").toArray())
@@ -191,4 +190,4 @@ void LookupSongCover(QNetworkAccessManager* network, QObject* context, const QSt
     });
 }
 
-} // namespace audioforge
+} // namespace dusktune

@@ -1,4 +1,4 @@
-#include "audioforge/media_mux.hpp"
+#include "dusktune/media_mux.hpp"
 
 #include <QBuffer>
 #include <QFile>
@@ -18,7 +18,7 @@ extern "C" {
 #include <algorithm>
 #include <memory>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -56,6 +56,7 @@ bool WriteTags(const JoinRequest& r)
     if (!r.genre.isEmpty()) tag->setGenre(text(r.genre));
     if (!r.comment.isEmpty()) tag->setComment(text(r.comment));
     if (r.year > 0) tag->setYear(static_cast<unsigned int>(r.year));
+    if (r.track > 0) tag->setTrack(static_cast<unsigned int>(r.track));
     if (!r.artist.isEmpty())
     {
         tag->setItem("aART", TagLib::MP4::Item(TagLib::StringList(text(r.artist))));
@@ -70,7 +71,7 @@ bool WriteTags(const JoinRequest& r)
     return file.save();
 }
 
-} // namespace
+}
 
 QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& progress)
 {
@@ -79,8 +80,7 @@ QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& 
         return QObject::tr("Nothing was downloaded.");
     }
 
-    // Open every part first: their lengths place the chapters, which the
-    // MP4 muxer needs before it writes anything.
+    // The MP4 muxer needs the chapters before it writes anything, and they need every part's length.
     QVector<InputPart> parts;
     for (const QString& path : r.inputs)
     {
@@ -108,7 +108,11 @@ QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& 
         {
             part.seconds = part.format->duration / static_cast<double>(AV_TIME_BASE);
         }
-        if (!parts.isEmpty() && stream->codecpar->codec_id != parts.first().format->streams[parts.first().stream]->codecpar->codec_id)
+        const AVCodecParameters* sound = stream->codecpar;
+        const AVCodecParameters* firstSound = parts.isEmpty() ? sound : parts.first().format->streams[parts.first().stream]->codecpar;
+        if (sound->codec_id != firstSound->codec_id
+            || (r.sameSound && (sound->sample_rate != firstSound->sample_rate
+                                || sound->ch_layout.nb_channels != firstSound->ch_layout.nb_channels)))
         {
             parts << part;
             CloseParts(parts);
@@ -144,7 +148,7 @@ QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& 
     outStream->codecpar->codec_tag = 0;
     outStream->time_base = AVRational{1, params->sample_rate > 0 ? params->sample_rate : 44100};
 
-    // Chapters: one per part, or the ones given.
+    // One chapter per part, or the ones given.
     QVector<ChapterMark> marks;
     double total = 0.0;
     for (const InputPart& part : parts)
@@ -188,8 +192,8 @@ QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& 
         return fail(QObject::tr("The file couldn't be written."));
     }
 
-    // The packets, part after part, each part's times moved on past the last one.
-    const AVRational outBase = outStream->time_base; // (the muxer may have changed it)
+    // Each part's times are moved on past the last one.
+    const AVRational outBase = outStream->time_base; // the muxer may have changed it
     const int64_t frameDuration = params->frame_size > 0 ? av_rescale_q(params->frame_size, AVRational{1, params->sample_rate}, outBase) : 0;
     AVPacket* packet = av_packet_alloc();
     int64_t offset = 0;
@@ -253,6 +257,11 @@ QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& 
     avformat_free_context(out);
     CloseParts(parts);
 
+    if (progress && !progress(1.0))
+    {
+        QFile::remove(temp); // stopped while the file was being finished
+        return QObject::tr("Stopped.");
+    }
     QFile::remove(r.output);
     if (!QFile::rename(temp, r.output))
     {
@@ -260,10 +269,6 @@ QString JoinAudioToMp4(const JoinRequest& r, const std::function<bool(double)>& 
         return QObject::tr("The file couldn't be saved.");
     }
     WriteTags(r); // a file without tags still plays: not a failure
-    if (progress)
-    {
-        progress(1.0);
-    }
     return QString();
 }
 
@@ -312,15 +317,22 @@ QString SafeFileName(const QString& name)
     safe.replace(QRegularExpression(QStringLiteral("[\\\\/]")), QStringLiteral("-"));
     safe.replace(QRegularExpression(QStringLiteral("[:*?\"<>|\\x00-\\x1f]")), QString());
     safe = safe.simplified();
-    while (safe.endsWith('.'))
-    {
-        safe.chop(1); // Windows drops trailing dots
-    }
     if (safe.size() > 120)
     {
-        safe = safe.left(120).trimmed();
+        const int length = safe.at(119).isHighSurrogate() ? 119 : 120; // not through the middle of an emoji
+        safe = safe.left(length);
+    }
+    while (safe.endsWith('.') || safe.endsWith(' '))
+    {
+        safe.chop(1); // Windows drops these, and can't open or delete a folder that kept one
+    }
+    static const QRegularExpression kReserved(QStringLiteral("^(?:CON|PRN|AUX|NUL|(?:COM|LPT)[0-9\\x{B9}\\x{B2}\\x{B3}])(?=\\.|$)"),
+                                              QRegularExpression::CaseInsensitiveOption);
+    if (kReserved.match(safe).hasMatch())
+    {
+        safe.prepend('_'); // Windows keeps these for devices, whatever the extension
     }
     return safe.isEmpty() ? QStringLiteral("Untitled") : safe;
 }
 
-} // namespace audioforge
+}

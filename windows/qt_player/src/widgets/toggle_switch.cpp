@@ -1,8 +1,8 @@
-#include "audioforge/widgets/toggle_switch.hpp"
+#include "dusktune/widgets/toggle_switch.hpp"
 
 #include <QPainter>
 
-namespace audioforge {
+namespace dusktune {
 
 ToggleSwitch::ToggleSwitch(QWidget* parent) : QAbstractButton(parent)
 {
@@ -40,6 +40,12 @@ void ToggleSwitch::paintEvent(QPaintEvent*)
     const qreal x = isChecked() ? track.right() - 3.0 - knob : track.left() + 3.0;
     p.setBrush(knobColor);
     p.drawEllipse(QRectF(x, track.top() + 3.0, knob, knob));
+    if (hasFocus())
+    {
+        p.setPen(QPen(palette().color(QPalette::WindowText), 1.5));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(track, radius, radius);
+    }
 }
 
-} // namespace audioforge
+}

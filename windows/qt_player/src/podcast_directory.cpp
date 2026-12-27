@@ -1,8 +1,9 @@
-#include "audioforge/podcast_directory.hpp"
-#include "audioforge/app_files.hpp"
-#include "audioforge/media_mux.hpp"
-#include "audioforge/widgets/online_views.hpp"
+#include "dusktune/podcast_directory.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/media_mux.hpp"
+#include "dusktune/widgets/online_views.hpp"
 
+#include <QCryptographicHash>
 #include <QDate>
 #include <QDir>
 #include <QEvent>
@@ -31,7 +32,7 @@
 #include <algorithm>
 #include <memory>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -57,7 +58,7 @@ int ParseDuration(const QString& text)
     return seconds;
 }
 
-// RFC 2822, as feeds send it -- including the US zone names (PST, EDT...) Qt doesn't know.
+// As feeds send it, with the US zone names (PST, EDT...) Qt doesn't know.
 QDateTime ParseFeedDate(const QString& raw)
 {
     QString text = raw.trimmed();
@@ -68,7 +69,7 @@ QDateTime ParseFeedDate(const QString& raw)
     }
     static const QHash<QString, QString> kZones = {
         {"EST", "-0500"}, {"EDT", "-0400"}, {"CST", "-0600"}, {"CDT", "-0500"}, {"MST", "-0700"},
-        {"MDT", "-0600"}, {"PST", "-0800"}, {"PDT", "-0700"}, {"UTC", "+0000"}, {"UT", "+0000"}, {"Z", "+0000"},
+        {"MDT", "-0600"}, {"PST", "-0800"}, {"PDT", "-0700"}, {"GMT", "+0000"}, {"UTC", "+0000"}, {"UT", "+0000"}, {"Z", "+0000"},
     };
     const int space = text.lastIndexOf(' ');
     if (space > 0 && kZones.contains(text.mid(space + 1).toUpper()))
@@ -99,7 +100,7 @@ QString EpisodeDetails(const FeedEpisode& e)
     return parts.join(QStringLiteral(" · "));
 }
 
-// The audio file's extension: from the URL, else the usual one for podcasts.
+// From the URL, else the usual one for podcasts.
 QString EpisodeExtension(const QString& url)
 {
     const QString suffix = QFileInfo(QUrl(url).path()).suffix().toLower();
@@ -107,7 +108,7 @@ QString EpisodeExtension(const QString& url)
     return known.contains(suffix) ? suffix : QStringLiteral("mp3");
 }
 
-} // namespace
+}
 
 QJsonObject PodcastFeedInfo::toJson() const
 {
@@ -205,7 +206,7 @@ QString PodcastsRoot()
     return QDir(QStandardPaths::writableLocation(QStandardPaths::HomeLocation)).filePath(QStringLiteral("Podcasts"));
 }
 
-// --- The page ----------------------------------------------------------------------
+// The page
 
 PodcastDirectoryPage::PodcastDirectoryPage(QNetworkAccessManager* network, WebImageCache* images, QWidget* parent)
     : QWidget(parent), m_network(network), m_images(images)
@@ -241,7 +242,7 @@ PodcastDirectoryPage::PodcastDirectoryPage(QNetworkAccessManager* network, WebIm
         return label;
     };
 
-    // Page 0: search results or subscriptions.
+    // Page 0: search results or subscriptions
     auto* listPage = new QWidget();
     auto* listLayout = new QVBoxLayout(listPage);
     listLayout->setContentsMargins(0, 0, 0, 0);
@@ -256,14 +257,14 @@ PodcastDirectoryPage::PodcastDirectoryPage(QNetworkAccessManager* network, WebIm
     listLayout->addWidget(m_feedStatus, 1);
     m_stack->addWidget(listPage);
 
-    // Page 1: a show -- artwork, title, Subscribe; its episodes.
+    // Page 1: a show
     auto* showPage = new QWidget();
     auto* showLayout = new QVBoxLayout(showPage);
     showLayout->setContentsMargins(0, 0, 0, 0);
     showLayout->setSpacing(12);
     auto* header = new QHBoxLayout();
     header->setSpacing(16);
-    auto* back = OnlineButton(QString(), "IconButton");
+    auto* back = m_showBack = OnlineButton(QString(), "IconButton");
     back->setFixedSize(32, 32);
     back->setIconSize(QSize(18, 18));
     back->setToolTip(tr("Back"));
@@ -320,6 +321,7 @@ PodcastDirectoryPage::PodcastDirectoryPage(QNetworkAccessManager* network, WebIm
 void PodcastDirectoryPage::setColors(const theme::Tokens& tokens)
 {
     m_delegate->setColors(tokens);
+    m_showBack->setIcon(theme::icon(theme::Icon::Back, tokens.text));
     m_feedList->viewport()->update();
     m_episodeList->viewport()->update();
 }
@@ -406,7 +408,7 @@ void PodcastDirectoryPage::showTopPodcasts()
     }
     if (feeds.isEmpty() || saved.value("day").toString() != QDate::currentDate().toString(Qt::ISODate))
     {
-        // Nothing saved from today: Apple's chart, for this PC's region (else the US one).
+        // Nothing saved from today: the chart for this PC's region, else the US one.
         QString country = QLocale::territoryToCode(QLocale::system().territory()).toLower();
         if (country.size() != 2)
         {
@@ -571,6 +573,11 @@ void PodcastDirectoryPage::openShow(const PodcastFeedInfo& feed)
         }
         PodcastFeedInfo info;
         m_episodes = ParsePodcastFeed(reply->readAll(), &info);
+        m_episodeNames.clear();
+        for (const FeedEpisode& episode : m_episodes)
+        {
+            ++m_episodeNames[SafeFileName(episode.title).toLower()];
+        }
         if (m_show.artworkUrl.isEmpty())
         {
             m_show.artworkUrl = info.artworkUrl;
@@ -627,8 +634,27 @@ void PodcastDirectoryPage::updateEpisodeRow(int index)
 
 QString PodcastDirectoryPage::episodePath(const FeedEpisode& episode) const
 {
-    return QDir(PodcastsRoot()).filePath(SafeFileName(m_show.title) + '/' + SafeFileName(episode.title) + '.'
-                                         + EpisodeExtension(episode.url));
+    const QString extension = '.' + EpisodeExtension(episode.url);
+    const QString name = SafeFileName(episode.title);
+    const QDir folder(QDir(PodcastsRoot()).filePath(SafeFileName(m_show.title)));
+    const QString path = folder.filePath(name + extension);
+    if (m_episodeNames.value(name.toLower()) < 2)
+    {
+        return path;
+    }
+    // Of several episodes called "Trailer", one has the plain name (its file has that episode's date),
+    // the others their date in it. Without dates none uses the plain one: there's no telling whose it is.
+    const QString own = episode.published.isValid()
+        ? episode.published.toUTC().toString(QStringLiteral("yyyy-MM-dd HH-mm"))
+        : QString::fromLatin1(QCryptographicHash::hash(episode.url.toUtf8(), QCryptographicHash::Sha1).toHex().left(8));
+    const QString ownPath = folder.filePath(name + QStringLiteral(" (") + own + QLatin1Char(')') + extension);
+    if (!episode.published.isValid() || QFileInfo::exists(ownPath) || QFileInfo::exists(path + QStringLiteral(".part")))
+    {
+        return ownPath;
+    }
+    const QFileInfo plain(path);
+    const bool mine = !plain.exists() || qAbs(plain.lastModified().secsTo(episode.published)) <= 2;
+    return mine ? path : ownPath;
 }
 
 void PodcastDirectoryPage::download(const FeedEpisode& episode)
@@ -678,7 +704,13 @@ void PodcastDirectoryPage::download(const FeedEpisode& episode)
             }
         }
     };
-    connect(reply, &QNetworkReply::readyRead, this, [reply, file]() { file->write(reply->readAll()); });
+    connect(reply, &QNetworkReply::readyRead, this, [reply, file]() {
+        const QByteArray data = reply->readAll();
+        if (file->write(data) != data.size())
+        {
+            reply->abort(); // the disk is full: a cut-off file mustn't pass for a whole one
+        }
+    });
     connect(reply, &QNetworkReply::downloadProgress, this, [this, url, refreshRow](qint64 received, qint64 total) {
         if (total > 0)
         {
@@ -688,10 +720,11 @@ void PodcastDirectoryPage::download(const FeedEpisode& episode)
     });
     connect(reply, &QNetworkReply::finished, this, [this, reply, file, path, url, show, published, refreshRow]() {
         reply->deleteLater();
-        file->write(reply->readAll());
+        const QByteArray rest = reply->readAll();
+        const bool stored = file->write(rest) == rest.size() && file->flush();
         file->close();
         m_downloads.remove(url);
-        if (reply->error() != QNetworkReply::NoError)
+        if (reply->error() != QNetworkReply::NoError || !stored)
         {
             file->remove();
             emit message(tr("An episode of %1 couldn't be downloaded.").arg(show));
@@ -751,7 +784,7 @@ void PodcastDirectoryPage::toggleSubscription(const PodcastFeedInfo& feed)
     }
     saveSubscriptions();
     updateSubscribeButton();
-    // The list's buttons (or the list itself, when it's the subscriptions).
+    // The list's buttons, or the list itself for the subscriptions.
     if (m_listTitle->text() == tr("Subscriptions"))
     {
         showFeedList(m_subscriptions, tr("No subscriptions yet. Search for a show and subscribe to it."));
@@ -888,4 +921,4 @@ bool PodcastDirectoryPage::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace audioforge
+}

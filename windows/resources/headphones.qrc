@@ -1,0 +1,10 @@
+<!--
+    Headphone correction (qt_player/src/headphone_profiles.cpp): AutoEq's
+    measured profiles, one headphone per line, the same file as the Android
+    app's (android/tools/autoeq_import.py writes it). MIT License, see its first line.
+-->
+<RCC>
+    <qresource prefix="/headphones">
+        <file alias="autoeq.tsv" compression-algorithm="best">headphones/autoeq.tsv</file>
+    </qresource>
+</RCC>

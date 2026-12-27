@@ -1,6 +1,6 @@
-#include "audioforge/smart_playlists.hpp"
-#include "audioforge/app_files.hpp"
-#include "audioforge/translations.hpp"
+#include "dusktune/smart_playlists.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/translations.hpp"
 
 #include <QJsonArray>
 #include <QJsonObject>
@@ -11,13 +11,13 @@
 #include <algorithm>
 #include <cmath>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 constexpr double kDayMs = 86400000.0;
 
-// Stable names for smartplaylists.json (and Android's, so they read the same).
+// In smartplaylists.json, and the same as Android's: never rename these.
 const char* const kFieldIds[] = {"Title", "Artist", "Album", "Genre", "Year", "PlayCount", "LastPlayedDays",
                                  "AddedDays", "Loved", "Bpm", "Key", "Minutes"};
 const char* const kOperatorIds[] = {"Contains", "Is", "IsNot", "MoreThan", "LessThan", "Yes", "No"};
@@ -142,7 +142,7 @@ SmartRule Rule(SmartField field, SmartOperator op, const QString& value = QStrin
     return SmartRule{field, op, value};
 }
 
-} // namespace
+}
 
 SmartFieldKind KindOf(SmartField field)
 {
@@ -437,4 +437,4 @@ std::optional<MusicKey> ParseMusicKey(const QString& input)
     return key;
 }
 
-} // namespace audioforge
+}

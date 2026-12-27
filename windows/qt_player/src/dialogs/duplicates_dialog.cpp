@@ -1,8 +1,8 @@
-#include "audioforge/dialogs/duplicates_dialog.hpp"
-#include "audioforge/app_files.hpp"
-#include "audioforge/theme.hpp"
-#include "audioforge/track_metadata.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/dialogs/duplicates_dialog.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/track_metadata.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QCheckBox>
 #include <QDir>
@@ -17,7 +17,7 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -42,7 +42,6 @@ QPushButton* SmallIconButton(const QIcon& icon, const QString& toolTip)
     return button;
 }
 
-// A small rounded label: "Best quality", "Similar names".
 QLabel* Badge(const QString& text, const QColor& background, const QColor& foreground)
 {
     auto* label = new QLabel(text);
@@ -70,8 +69,7 @@ QPixmap CoverOf(const QString& path, const QString& seed)
     return theme::generatedArt(seed, kCoverSize, 6);
 }
 
-// Everything in a box, removed. Deleted later: the button that asked for the
-// rebuild may be inside one of these cards.
+// Deleted later: the button that asked for the rebuild may be inside one of these cards.
 void ClearBox(QVBoxLayout* box)
 {
     while (QLayoutItem* item = box->takeAt(0))
@@ -85,7 +83,7 @@ void ClearBox(QVBoxLayout* box)
     }
 }
 
-} // namespace
+}
 
 DuplicatesDialog::DuplicatesDialog(const QVector<TrackInfo>& tracks, PlayFn play, DeletedFn deleted, QWidget* parent)
     : QDialog(parent), m_tracks(tracks), m_play(std::move(play)), m_deleted(std::move(deleted))
@@ -113,7 +111,6 @@ DuplicatesDialog::DuplicatesDialog(const QVector<TrackInfo>& tracks, PlayFn play
     scroll->setWidget(content);
     layout->addWidget(scroll, 1);
 
-    // "Marked as not duplicates. Undo"
     m_undoBar = new QWidget();
     auto* undoLayout = new QHBoxLayout(m_undoBar);
     undoLayout->setContentsMargins(0, 0, 0, 0);
@@ -143,6 +140,17 @@ DuplicatesDialog::DuplicatesDialog(const QVector<TrackInfo>& tracks, PlayFn play
 
     m_dismissed = LoadDuplicateDismissals(m_tracks);
     refind();
+
+    // The cards' icons and badges are painted in the theme's colours.
+    connect(theme::Notifier::instance(), &theme::Notifier::changed, this, [this]() {
+        m_dark = palette().color(QPalette::Window).lightness() < 128;
+        const QStringList ticked = checkedPaths();
+        rebuild();
+        for (const auto& tick : m_ticks)
+        {
+            tick.box->setChecked(ticked.contains(tick.path));
+        }
+    });
 }
 
 void DuplicatesDialog::refind()
@@ -157,7 +165,6 @@ void DuplicatesDialog::rebuild()
     m_ticks.clear();
     m_copyRows.clear();
 
-    // One section: "Same song (N)", "Similar names (N)" or "Dismissed (N)", then its cards.
     auto addSection = [this](const QString& title, const QVector<DuplicateGroup>& groups, bool similar, bool dismissed) {
         int count = 0;
         for (const DuplicateGroup& g : groups)
@@ -233,7 +240,7 @@ QFrame* DuplicatesDialog::makeCard(const DuplicateGroup& group, int index, bool 
     l->setContentsMargins(16, 12, 12, 10);
     l->setSpacing(4);
 
-    // "Yellow — Coldplay   [Similar names]                [Not Duplicates]"
+    // Title and artist, the badge, and the group's buttons.
     auto* top = new QHBoxLayout();
     const TrackInfo& first = group.tracks.first();
     auto* title = new QLabel(first.artist.isEmpty() ? first.title : first.title + QStringLiteral(" — ") + first.artist);
@@ -269,7 +276,7 @@ QFrame* DuplicatesDialog::makeCard(const DuplicateGroup& group, int index, bool 
         cover->setFixedSize(kCoverSize, kCoverSize);
         row->addWidget(cover);
 
-        // The folder (what tells copies apart), the file name under it.
+        // The folder is what tells copies apart; the file name is under it.
         auto* where = new QVBoxLayout();
         where->setSpacing(0);
         auto* folder = new QLabel(QDir::toNativeSeparators(file.absolutePath()));
@@ -317,7 +324,6 @@ QFrame* DuplicatesDialog::makeCard(const DuplicateGroup& group, int index, bool 
             row->addWidget(bin);
         }
 
-        // Double-click a copy to play it, as before.
         auto* rowWidget = new QWidget();
         rowWidget->setLayout(row);
         row->setContentsMargins(0, 4, 0, 4);
@@ -464,4 +470,4 @@ void DuplicatesDialog::setDismissed(const QSet<QString>& pairs, bool offerUndo)
     refind();
 }
 
-} // namespace audioforge
+}

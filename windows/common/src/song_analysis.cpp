@@ -1,6 +1,5 @@
-#include "audioforge/song_analysis.hpp"
-
-#include "miniaudio.h" // implementation lives in audio_engine.cpp
+#include "dusktune/song_analysis.hpp"
+#include "dusktune/mono_decoder.hpp"
 
 #include <QRandomGenerator>
 
@@ -9,21 +8,15 @@
 #include <complex>
 #include <vector>
 
-// A C++ port of the iOS AudioAnalyzer (ios/AudioForge/AudioAnalyzer.swift):
-//
-// - Tempo: spectral-flux onset envelope -> autocorrelation (preferring ~120
-//   BPM) -> refined by a comb search that also gives the beat phase.
-// - Key: chromagram correlated with the Krumhansl major/minor profiles.
-// - Silence / outro: loudness envelope against the song's typical loudness.
-//
-// The algorithm and constants are kept identical so desktop and iPhone agree.
+// A port of the iOS app's AudioAnalyzer.swift. Keep the algorithm and constants identical,
+// so desktop and iPhone agree.
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-constexpr double kSampleRate = 11025.0;      // mono, enough for beats and notes up to ~5 kHz
-constexpr double kMaxAnalyzedSeconds = 600.0; // long files: first 10 minutes only
+constexpr double kSampleRate = 11025.0;      // enough for beats, and notes up to about 5 kHz
+constexpr double kMaxAnalyzedSeconds = 600.0; // only the start of a longer file
 constexpr double kPi = 3.14159265358979323846;
 
 struct Decoded
@@ -33,44 +26,38 @@ struct Decoded
     bool isComplete = false;
 };
 
-std::optional<Decoded> DecodeMono(const QString& path)
+bool Stopped(const std::atomic<bool>* cancelled)
 {
-    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 1, static_cast<ma_uint32>(kSampleRate));
-    ma_decoder decoder;
-#ifdef _WIN32
-    const std::wstring pathW = path.toStdWString();
-    if (ma_decoder_init_file_w(pathW.c_str(), &config, &decoder) != MA_SUCCESS)
-#else
-    if (ma_decoder_init_file(path.toUtf8().constData(), &config, &decoder) != MA_SUCCESS)
-#endif
+    return cancelled && cancelled->load(std::memory_order_relaxed);
+}
+
+std::optional<Decoded> DecodeMono(const QString& path, const std::atomic<bool>* cancelled)
+{
+    MonoDecoder decoder(path, static_cast<int>(kSampleRate));
+    if (!decoder.isOpen())
     {
         return std::nullopt;
     }
 
     Decoded result;
-    ma_uint64 totalFrames = 0;
-    if (ma_decoder_get_length_in_pcm_frames(&decoder, &totalFrames) == MA_SUCCESS && totalFrames > 0)
-    {
-        result.duration = static_cast<double>(totalFrames) / kSampleRate;
-    }
+    result.duration = decoder.lengthSeconds();
 
     const size_t limit = static_cast<size_t>(kMaxAnalyzedSeconds * kSampleRate);
-    result.samples.reserve(std::min<size_t>(limit, totalFrames > 0 ? static_cast<size_t>(totalFrames) : limit));
+    result.samples.reserve(std::min<size_t>(limit, result.duration > 0.0 ? static_cast<size_t>(result.duration * kSampleRate) + 1 : limit));
     std::vector<float> chunk(16384);
     while (result.samples.size() < limit)
     {
-        ma_uint64 read = 0;
-        ma_result r = ma_decoder_read_pcm_frames(&decoder, chunk.data(), chunk.size(), &read);
-        if (read > 0)
+        if (Stopped(cancelled))
         {
-            result.samples.insert(result.samples.end(), chunk.begin(), chunk.begin() + static_cast<ptrdiff_t>(read));
+            return std::nullopt;
         }
-        if (r != MA_SUCCESS || read < chunk.size())
+        const size_t read = decoder.read(chunk.data(), chunk.size());
+        result.samples.insert(result.samples.end(), chunk.begin(), chunk.begin() + static_cast<ptrdiff_t>(read));
+        if (read < chunk.size())
         {
             break;
         }
     }
-    ma_decoder_uninit(&decoder);
 
     if (result.samples.size() > limit)
     {
@@ -84,9 +71,8 @@ std::optional<Decoded> DecodeMono(const QString& path)
     return result;
 }
 
-// --- Spectra ----------------------------------------------------------------
+// Spectra
 
-// Radix-2 FFT with precomputed twiddles and bit reversal, for one frame size.
 class Fft
 {
 public:
@@ -120,8 +106,8 @@ public:
         m_buffer.resize(size);
     }
 
-    // Magnitudes of bins 0..size/2-1 of the Hann-windowed frame at `input`.
-    // Scaled x2 like Accelerate's real FFT, so log-compression constants match iOS.
+    // Bins 0..size/2-1 of the Hann-windowed frame, scaled x2 like Accelerate's real FFT
+    // so the log-compression constants match iOS.
     void magnitudes(const float* input, float* out)
     {
         for (int i = 0; i < m_size; ++i)
@@ -157,7 +143,7 @@ private:
 };
 
 template <typename Body>
-void ForEachSpectrum(const std::vector<float>& samples, int size, int hop, Body body)
+void ForEachSpectrum(const std::vector<float>& samples, int size, int hop, const std::atomic<bool>* cancelled, Body body)
 {
     if (static_cast<int>(samples.size()) < size)
     {
@@ -168,12 +154,16 @@ void ForEachSpectrum(const std::vector<float>& samples, int size, int hop, Body 
     int index = 0;
     for (size_t start = 0; start + size <= samples.size(); start += hop)
     {
+        if (index % 256 == 0 && Stopped(cancelled))
+        {
+            return;
+        }
         fft.magnitudes(samples.data() + start, magnitudes.data());
         body(index++, magnitudes);
     }
 }
 
-// --- Tempo --------------------------------------------------------------------
+// Tempo
 
 constexpr int kOnsetFrameSize = 1024;
 constexpr int kOnsetHop = 128;
@@ -186,14 +176,14 @@ struct Tempo
     double firstBeat = 0.0;
 };
 
-Tempo TempoAnalysis(const std::vector<float>& samples)
+Tempo TempoAnalysis(const std::vector<float>& samples, const std::atomic<bool>* cancelled)
 {
-    // 1. Onset strength: how much the (log-compressed) spectrum grows frame to frame.
+    // Onset strength: how much the log-compressed spectrum grows from frame to frame.
     const int bins = kOnsetFrameSize / 2;
     std::vector<float> previous(bins, 0.0f), current(bins, 0.0f);
     std::vector<float> envelope;
     envelope.reserve(samples.size() / kOnsetHop + 1);
-    ForEachSpectrum(samples, kOnsetFrameSize, kOnsetHop, [&](int index, const std::vector<float>& mags) {
+    ForEachSpectrum(samples, kOnsetFrameSize, kOnsetHop, cancelled, [&](int index, const std::vector<float>& mags) {
         float flux = 0.0f;
         for (int bin = 0; bin < bins; ++bin)
         {
@@ -207,12 +197,12 @@ Tempo TempoAnalysis(const std::vector<float>& samples)
         std::swap(previous, current);
         envelope.push_back(flux);
     });
-    if (envelope.size() <= 400)
+    if (envelope.size() <= 400 || Stopped(cancelled))
     {
         return {};
     }
 
-    // 2. Keep only the peaks: subtract a ~0.5 s moving average, clip, normalize.
+    // Keep only the peaks: subtract a moving average of about 0.5 s, clip, normalize.
     const int window = static_cast<int>(0.5 / kOnsetHopTime);
     const int n = static_cast<int>(envelope.size());
     std::vector<float> smoothed(n, 0.0f);
@@ -241,7 +231,7 @@ Tempo TempoAnalysis(const std::vector<float>& samples)
         v = static_cast<float>(v / mean);
     }
 
-    // 3. Autocorrelation over 60-200 BPM, weighted towards ~120 BPM.
+    // Autocorrelation over 60-200 BPM, weighted towards 120.
     const int minLag = static_cast<int>((60.0 / 200.0) / kOnsetHopTime);
     const int maxLag = static_cast<int>((60.0 / 60.0) / kOnsetHopTime);
     if (n <= maxLag * 4)
@@ -282,11 +272,11 @@ Tempo TempoAnalysis(const std::vector<float>& samples)
     const double offset = denominator != 0.0 ? std::clamp(0.5 * (a - c) / denominator, -0.5, 0.5) : 0.0;
     const double roughPeriod = bestLag + offset;
 
-    // 4. Comb search: the period (+-2%) and phase whose beats land on the most onsets.
+    // Comb search: the period (+-2%) and phase whose beats land on the most onsets.
     double bestPeriod = roughPeriod;
     double bestPhase = 0.0;
     double bestComb = -1e300;
-    for (int step = -40; step <= 40; ++step)
+    for (int step = -40; step <= 40 && !Stopped(cancelled); ++step)
     {
         const double period = roughPeriod * (1.0 + step * 0.0005);
         const int phases = std::max(static_cast<int>(period), 1);
@@ -315,7 +305,7 @@ Tempo TempoAnalysis(const std::vector<float>& samples)
 
     Tempo tempo;
     const double bpm = 60.0 / (bestPeriod * kOnsetHopTime);
-    // How much the beat stands out: ~1 for no pulse, 2+ for a steady drum beat.
+    // How much the beat stands out: about 1 for no pulse, 2 or more for a steady drum beat.
     tempo.confidence = std::clamp((peakRatio - 1.15) / 0.85, 0.0, 1.0);
     if (tempo.confidence <= 0.1 || !std::isfinite(bpm))
     {
@@ -327,9 +317,9 @@ Tempo TempoAnalysis(const std::vector<float>& samples)
     return tempo;
 }
 
-// --- Key ----------------------------------------------------------------------
+// Key
 
-// Krumhansl-Kessler key profiles (how much each scale degree is heard in a key).
+// Krumhansl-Kessler: how much each scale degree is heard in a key.
 const double kMajorProfile[12] = {6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88};
 const double kMinorProfile[12] = {6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17};
 
@@ -355,13 +345,13 @@ double Correlation(const double* x, const double* y)
     return denominator > 0.0 ? covariance / denominator : 0.0;
 }
 
-void KeyAnalysis(const std::vector<float>& samples, int* indexOut, double* confidenceOut)
+void KeyAnalysis(const std::vector<float>& samples, const std::atomic<bool>* cancelled, int* indexOut, double* confidenceOut)
 {
     *indexOut = -1;
     *confidenceOut = 0.0;
     const int size = 4096;
     const double binWidth = kSampleRate / size;
-    // Which note each FFT bin belongs to, from C2 (65 Hz) to ~C7 (2.1 kHz).
+    // The note of each FFT bin, from C2 (65 Hz) to about C7 (2.1 kHz).
     std::vector<int> pitchOfBin(size / 2, -1);
     for (int bin = 1; bin < size / 2; ++bin)
     {
@@ -375,7 +365,7 @@ void KeyAnalysis(const std::vector<float>& samples, int* indexOut, double* confi
     }
 
     double chroma[12] = {0};
-    ForEachSpectrum(samples, size, size, [&](int, const std::vector<float>& mags) {
+    ForEachSpectrum(samples, size, size, cancelled, [&](int, const std::vector<float>& mags) {
         double frame[12] = {0};
         double energy = 0.0;
         for (int bin = 1; bin < size / 2; ++bin)
@@ -423,7 +413,7 @@ void KeyAnalysis(const std::vector<float>& samples, int* indexOut, double* confi
     }
 }
 
-// --- Silence and outro ----------------------------------------------------------
+// Silence and outro
 
 void LoudnessAnalysis(const std::vector<float>& samples, double fullDuration, bool analyzedWholeFile,
                       double* start, double* end, double* outroStart)
@@ -473,20 +463,19 @@ void LoudnessAnalysis(const std::vector<float>& samples, double fullDuration, bo
     }
     *start = first * hopTime;
 
-    // Only the analyzed part is known; for long files the end stays the file's end.
+    // Of a long file only the start is known, so its end stays the file's end.
     if (!analyzedWholeFile || last < first)
     {
         return;
     }
     *end = std::min((last + 1) * hopTime, fullDuration);
 
-    // Typical loudness of the song (median of the non-silent part).
+    // Typical loudness: the median of the non-silent part.
     std::vector<float> body(levels.begin() + first, levels.begin() + last + 1);
     std::sort(body.begin(), body.end());
     const float typical = body[body.size() / 2];
 
-    // Outro: walking back from the end, the last moment the 1-second average
-    // loudness is still within 6 dB of typical. Limited to the last 20 s.
+    // The outro starts where the 1-second average was last within 6 dB of typical, at most 20 s before the end.
     const int averageWindow = std::max(1, static_cast<int>(1.0 / hopTime));
     int outroFrame = last;
     const int earliest = std::max(first, last - static_cast<int>(20.0 / hopTime));
@@ -507,29 +496,33 @@ void LoudnessAnalysis(const std::vector<float>& samples, double fullDuration, bo
     *outroStart = std::min(outroFrame * hopTime, *end);
 }
 
-} // namespace
+}
 
-std::optional<SongAnalysis> AnalyzeSongFile(const QString& path)
+std::optional<SongAnalysis> AnalyzeSongFile(const QString& path, const std::atomic<bool>* cancelled)
 {
-    std::optional<Decoded> decoded = DecodeMono(path);
+    std::optional<Decoded> decoded = DecodeMono(path, cancelled);
     if (!decoded || decoded->samples.size() <= static_cast<size_t>(kSampleRate * 5))
     {
-        return std::nullopt; // unreadable, or under 5 s: nothing useful
+        return std::nullopt; // unreadable, or under 5 s
     }
 
     SongAnalysis result;
     result.duration = decoded->duration;
     LoudnessAnalysis(decoded->samples, decoded->duration, decoded->isComplete,
                      &result.audioStart, &result.audioEnd, &result.outroStart);
-    const Tempo tempo = TempoAnalysis(decoded->samples);
+    const Tempo tempo = TempoAnalysis(decoded->samples, cancelled);
     result.bpm = tempo.bpm;
     result.bpmConfidence = tempo.confidence;
     result.firstBeat = tempo.firstBeat;
-    KeyAnalysis(decoded->samples, &result.keyIndex, &result.keyConfidence);
+    KeyAnalysis(decoded->samples, cancelled, &result.keyIndex, &result.keyConfidence);
+    if (Stopped(cancelled))
+    {
+        return std::nullopt; // cut short, so the numbers mean nothing
+    }
     return result;
 }
 
-// --- Keys -------------------------------------------------------------------------
+// Keys
 
 MusicKey MusicKey::fromIndex(int index)
 {
@@ -660,4 +653,4 @@ QVector<int> HarmonicOrder(const QVector<TrackInfo>& items, int start, const QHa
     return order;
 }
 
-} // namespace audioforge
+}

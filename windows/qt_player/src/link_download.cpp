@@ -1,9 +1,13 @@
-#include "audioforge/link_download.hpp"
-#include "audioforge/app_files.hpp"
-#include "audioforge/audiobooks_page.hpp"
-#include "audioforge/media_mux.hpp"
-#include "audioforge/track_info.hpp"
-#include "audioforge/widgets/online_views.hpp"
+#include "dusktune/link_download.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/audiobooks_page.hpp"
+#include "dusktune/link_preview.hpp"
+#include "dusktune/media_mux.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/track_info.hpp"
+#include "dusktune/widgets/online_views.hpp"
+#include "dusktune/yt_dlp.hpp"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -24,47 +28,96 @@
 #include <QNetworkReply>
 #include <QProcess>
 #include <QProgressBar>
-#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QShortcut>
 #include <QStandardPaths>
+#include <QStyledItemDelegate>
 #include <QThread>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <memory>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 const char kYtDlpDownload[] = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
 
-QString YtDlpPath()
+constexpr int kSearchResults = 25;
+constexpr int kSearchAsksFor = 50; // live streams are left out: they never end
+constexpr int kSearchAsksForMore = 200; // for some words nearly all of the first 50 are live streams
+
+// "https://...", and what was meant as a link: "youtube.com/watch?v=...", "www.example.com".
+bool LooksLikeLink(const QString& text)
 {
-    return QDir(AppDataFolder()).filePath(QStringLiteral("tools/yt-dlp.exe"));
+    static const QRegularExpression kLink(QStringLiteral("^(?:[a-z][a-z0-9+.-]*://.*|www\\.\\S+|\\S+\\.[a-z]{2,}/\\S*)$"),
+                                          QRegularExpression::CaseInsensitiveOption);
+    return kLink.match(text).hasMatch();
 }
 
-QProcess* StartYtDlp(QObject* parent, const QStringList& arguments)
-{
-    auto* process = new QProcess(parent);
-    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
-    environment.insert("PYTHONIOENCODING", "utf-8");
-    environment.insert("PYTHONUTF8", "1");
-    process->setProcessEnvironment(environment);
-    process->setProgram(YtDlpPath());
-    process->setArguments(QStringList{"--ignore-config", "--no-warnings"} + arguments);
-    process->start();
-    return process;
-}
+constexpr int kChannelRole = Qt::UserRole;
+constexpr int kLengthRole = Qt::UserRole + 1;
+constexpr int kTitleSizeRole = Qt::UserRole + 2;
+const QString kBetween = QStringLiteral("   ·   ");
 
-QString WithoutExtras(const QString& text)
+// A search result's line: a long title is shortened, so its channel and length stay in sight.
+class ResultDelegate : public QStyledItemDelegate
 {
-    return WithoutTitleExtras(text);
-}
+public:
+    using QStyledItemDelegate::QStyledItemDelegate;
 
-const char kDropWordsKey[] = "titleDropWords";
+    QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+        const QSize size = QStyledItemDelegate::sizeHint(option, index);
+        return index.data(kChannelRole).isValid() ? QSize(1, size.height()) : size; // the list's width, whatever that is
+    }
+
+protected:
+    void initStyleOption(QStyleOptionViewItem* option, const QModelIndex& index) const override
+    {
+        QStyledItemDelegate::initStyleOption(option, index);
+        if (!index.data(kChannelRole).isValid() || !option->widget)
+        {
+            return;
+        }
+        const QStyle* style = option->widget->style();
+        const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, option, option->widget) + 1;
+        const int room = style->subElementRect(QStyle::SE_ItemViewItemText, option, option->widget).width() - 2 * margin - 12; // the theme's padding
+        if (option->fontMetrics.horizontalAdvance(option->text) <= room)
+        {
+            return;
+        }
+        QString end;
+        for (const QString& part : {option->fontMetrics.elidedText(index.data(kChannelRole).toString(), Qt::ElideRight, room / 3),
+                                    index.data(kLengthRole).toString()})
+        {
+            if (!part.isEmpty())
+            {
+                end += kBetween + part;
+            }
+        }
+        const QString title = option->text.left(index.data(kTitleSizeRole).toInt());
+        option->text = option->fontMetrics.elidedText(title, Qt::ElideRight, room - option->fontMetrics.horizontalAdvance(end)) + end;
+    }
+};
+
+constexpr int kMaxTries = 3;
+
+// "Song (2).m4a" when there's already a Song: never over a file that's there.
+QString FreeFilePath(const QString& folder, const QString& name, const QString& extension)
+{
+    const QString base = SafeFileName(name);
+    QString path = QDir(folder).filePath(base + extension);
+    for (int i = 2; QFileInfo::exists(path); ++i)
+    {
+        path = QDir(folder).filePath(base + QStringLiteral(" (") + QString::number(i) + QLatin1Char(')') + extension);
+    }
+    return path;
+}
 
 QString CleanArtist(QString artist)
 {
@@ -74,23 +127,40 @@ QString CleanArtist(QString artist)
     return artist.simplified();
 }
 
-// The biggest JPEG thumbnail (the cover), else whatever it has.
-QString ThumbnailUrl(const QJsonObject& info)
+// JPEGs, the biggest first, then the rest. Sites list sizes that aren't there, so there's a next one to try.
+QStringList ThumbnailUrls(const QJsonObject& info)
 {
-    QString best;
-    int bestWidth = -1;
+    QVector<QPair<int, QString>> found;
     for (const QJsonValue& value : info.value("thumbnails").toArray())
     {
         const QJsonObject thumbnail = value.toObject();
         const QString url = thumbnail.value("url").toString();
-        const int width = thumbnail.value("width").toInt(thumbnail.value("preference").toInt() + 1000);
-        if (QUrl(url).path().endsWith(QLatin1String(".jpg"), Qt::CaseInsensitive) && width > bestWidth)
+        if (QUrl(url).path().endsWith(QLatin1String(".jpg"), Qt::CaseInsensitive))
         {
-            best = url;
-            bestWidth = width;
+            found.append({thumbnail.value("width").toInt(thumbnail.value("preference").toInt() + 1000), url});
         }
     }
-    return best.isEmpty() ? info.value("thumbnail").toString() : best;
+    std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    QStringList urls;
+    for (int i = 0; i < found.size() && i < 4; ++i)
+    {
+        urls << found[i].second;
+    }
+    const QString main = info.value("thumbnail").toString();
+    if (!main.isEmpty() && !urls.contains(main))
+    {
+        urls << main;
+    }
+    return urls;
+}
+
+// On archive.org the uploader is an email address, or missing: its author then.
+QString UploaderOf(const QJsonObject& info)
+{
+    const QString uploader = info.value("uploader").toString(info.value("channel").toString());
+    const QString author = info.value("creators").toArray().at(0).toString(info.value("artist").toString());
+    static const QRegularExpression kEmail(QStringLiteral("^\\S+@\\S+\\.\\S+$"));
+    return uploader.isEmpty() || kEmail.match(uploader).hasMatch() ? author : uploader;
 }
 
 int YearOf(const QJsonObject& info)
@@ -102,111 +172,6 @@ int YearOf(const QJsonObject& info)
     return info.value("upload_date").toString().left(4).toInt(); // "20240131"
 }
 
-} // namespace
-
-QStringList DefaultTitleDropWords()
-{
-    return {"Official Video", "Official Music Video", "Official Audio", "Official Lyric Video", "Official Visualizer",
-            "Music Video", "Lyric Video", "Music Visualization", "Visualizer", "Visualiser", "Lyrics", "Lyric",
-            "Explicit", "Clean", "Audio", "Video", "HD", "HQ", "4K", "MV", "M/V", "Full Album", "Topic"};
-}
-
-QStringList TitleDropWords()
-{
-    const QSettings settings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge");
-    return settings.contains(kDropWordsKey) ? settings.value(kDropWordsKey).toStringList() : DefaultTitleDropWords();
-}
-
-void SetTitleDropWords(const QStringList& words)
-{
-    QSettings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge").setValue(kDropWordsKey, words);
-}
-
-QString WithoutTitleExtras(const QString& title)
-{
-    QString text = title;
-    QStringList alternatives;
-    for (const QString& word : TitleDropWords())
-    {
-        if (!word.trimmed().isEmpty())
-        {
-            // "Official  Video" matches too: any run of spaces.
-            alternatives << QRegularExpression::escape(word.simplified()).replace(QStringLiteral("\\ "), QStringLiteral("\\s+"));
-        }
-    }
-    if (!alternatives.isEmpty())
-    {
-        const QString any = QStringLiteral("(?<![\\p{L}\\p{N}])(?:") + alternatives.join('|') + QStringLiteral(")(?![\\p{L}\\p{N}])");
-        const auto options = QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption;
-        // A bracketed part -- (), [], {} or 【】 alike -- holding one of the words.
-        const QRegularExpression bracketed(QStringLiteral("\\s*[\\(\\[\\{【]([^\\)\\]\\}】]*") + any
-                                               + QStringLiteral("[^\\)\\]\\}】]*)[\\)\\]\\}】]"), options);
-        text.remove(bracketed);
-        // ...or a whole " - Official Video" at the end.
-        const QRegularExpression dashed(QStringLiteral("\\s+[-–—]\\s+") + any + QStringLiteral("\\s*$"), options);
-        text.remove(dashed);
-    }
-    static const QRegularExpression kTrailing(QStringLiteral("\\s+[|｜].*$")); // "Song | Channel"
-    text.remove(kTrailing);
-    return text.simplified();
-}
-
-bool EditTitleDropWords(QWidget* parent)
-{
-    QDialog dialog(parent);
-    dialog.setWindowTitle(QObject::tr("Words to drop from titles"));
-    dialog.resize(440, 480);
-    auto* l = new QVBoxLayout(&dialog);
-    auto* note = new QLabel(QObject::tr("When a video's title has a part in brackets -- (), [], {} -- that holds one of these, "
-                                        "it's left out of the song's name: \"Juice WRLD - Robbery (Official Video)\" is saved as "
-                                        "Robbery by Juice WRLD. One per line."));
-    note->setWordWrap(true);
-    note->setObjectName("PageSubtitle");
-    l->addWidget(note);
-    auto* edit = new QPlainTextEdit(TitleDropWords().join('\n'));
-    l->addWidget(edit, 1);
-    auto* buttons = new QHBoxLayout();
-    auto* reset = OnlineButton(QObject::tr("Reset to defaults"));
-    QObject::connect(reset, &QPushButton::clicked, edit, [edit]() { edit->setPlainText(DefaultTitleDropWords().join('\n')); });
-    buttons->addWidget(reset);
-    buttons->addStretch();
-    auto* cancel = OnlineButton(QObject::tr("Cancel"));
-    QObject::connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
-    buttons->addWidget(cancel);
-    auto* save = OnlineButton(QObject::tr("Save"), "PrimaryButton");
-    QObject::connect(save, &QPushButton::clicked, &dialog, &QDialog::accept);
-    buttons->addWidget(save);
-    l->addLayout(buttons);
-    if (dialog.exec() != QDialog::Accepted)
-    {
-        return false;
-    }
-    QStringList words;
-    for (const QString& line : edit->toPlainText().split('\n'))
-    {
-        if (!line.trimmed().isEmpty() && !words.contains(line.trimmed(), Qt::CaseInsensitive))
-        {
-            words << line.trimmed();
-        }
-    }
-    SetTitleDropWords(words);
-    return true;
-}
-
-SongName SongNameFromVideo(const QString& videoTitle, const QString& uploader, const QString& track, const QString& artist)
-{
-    if (!track.isEmpty() && !artist.isEmpty())
-    {
-        return {artist.section(',', 0, 0).trimmed(), WithoutExtras(track)}; // the site knows (YouTube Music)
-    }
-    const QString title = WithoutExtras(videoTitle);
-    static const QRegularExpression kDash(QStringLiteral("\\s+[-–—]\\s+"));
-    const QRegularExpressionMatch dash = kDash.match(title);
-    if (dash.hasMatch() && dash.capturedStart() > 0)
-    {
-        return {title.left(dash.capturedStart()).trimmed(), WithoutExtras(title.mid(dash.capturedEnd()))};
-    }
-    return {CleanArtist(uploader), title};
 }
 
 LinkDownloadDialog::LinkDownloadDialog(QNetworkAccessManager* network, QWidget* parent) : QDialog(parent), m_network(network)
@@ -221,7 +186,7 @@ LinkDownloadDialog::LinkDownloadDialog(QNetworkAccessManager* network, QWidget* 
     auto* heading = new QLabel(tr("Download from link"));
     heading->setObjectName("PanelTitle");
     l->addWidget(heading);
-    auto* note = new QLabel(tr("Paste a link to a video or playlist (YouTube and many other sites). "
+    auto* note = new QLabel(tr("Paste a link to a video or playlist (YouTube and many other sites), or type words to search YouTube. "
                                "Only download what you have the right to."));
     note->setObjectName("PageSubtitle");
     note->setWordWrap(true);
@@ -229,19 +194,30 @@ LinkDownloadDialog::LinkDownloadDialog(QNetworkAccessManager* network, QWidget* 
 
     auto* linkRow = new QHBoxLayout();
     m_link = new QLineEdit();
-    m_link->setPlaceholderText(QStringLiteral("https://"));
+    m_link->setPlaceholderText(tr("A link, or a song and artist"));
     m_link->setClearButtonEnabled(true);
-    m_link->setAccessibleName(tr("Link"));
+    m_link->setAccessibleName(tr("Link or search words"));
     linkRow->addWidget(m_link, 1);
     m_lookUpButton = OnlineButton(tr("Look up"));
     linkRow->addWidget(m_lookUpButton);
     l->addLayout(linkRow);
     connect(m_lookUpButton, &QPushButton::clicked, this, &LinkDownloadDialog::lookUp);
     connect(m_link, &QLineEdit::returnPressed, this, &LinkDownloadDialog::lookUp);
+    connect(m_link, &QLineEdit::textChanged, this, [this]() {
+        showLookUpButton();
+        if (m_state == State::Ready)
+        {
+            clearFound(); // the list was for the other link
+            setState(State::Idle);
+            m_status->clear();
+        }
+    });
 
     m_sourceLabel = new QLabel();
     m_sourceLabel->setObjectName("SoftLabel");
     m_sourceLabel->setWordWrap(true);
+    m_sourceLabel->setTextFormat(Qt::PlainText); // a site's titles, whatever they hold
+    m_sourceLabel->setMinimumWidth(1);           // a long one without spaces mustn't widen the dialog
     m_sourceLabel->hide();
     l->addWidget(m_sourceLabel);
 
@@ -262,15 +238,43 @@ LinkDownloadDialog::LinkDownloadDialog(QNetworkAccessManager* network, QWidget* 
     m_oneBook->setChecked(true);
     m_oneBook->hide();
     l->addWidget(m_oneBook);
-    connect(m_saveAs, &QButtonGroup::idClicked, this, [this]() { m_oneBook->setVisible(m_saveAs->checkedId() == 1 && m_found.size() > 1); });
+    connect(m_saveAs, &QButtonGroup::idClicked, this, [this]() {
+        m_oneBook->setVisible(m_saveAs->checkedId() == 1 && m_found.size() > 1 && !m_isSearch);
+    });
 
     m_items = new QListWidget();
     m_items->setAccessibleName(tr("Items to download"));
+    m_items->setItemDelegate(new ResultDelegate(m_items));
+    // A click anywhere on a found line ticks it. One on the box has done that already.
+    connect(m_items, &QListWidget::itemPressed, this, [this](QListWidgetItem* item) { m_pressedState = item->checkState(); });
+    connect(m_items, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) {
+        if (m_isSearch && item->checkState() == m_pressedState)
+        {
+            item->setCheckState(m_pressedState == Qt::Checked ? Qt::Unchecked : Qt::Checked);
+        }
+    });
     l->addWidget(m_items, 1);
+
+    m_preview = new LinkPreview(m_network, this);
+    l->addWidget(m_preview);
+    connect(m_items, &QListWidget::itemChanged, this, [this](QListWidgetItem* item) { previewTicked(m_items->row(item)); });
+    for (QWidget* place : std::initializer_list<QWidget*>{m_items, m_preview->playOnTickBox()})
+    {
+        for (const Qt::Key key : {Qt::Key_Return, Qt::Key_Enter})
+        {
+            // Enter would press Search, and what was ticked would be gone.
+            auto* enter = new QShortcut(QKeySequence(key), place, nullptr, nullptr, Qt::WidgetShortcut);
+            enter->setEnabled(false);
+            connect(enter, &QShortcut::activated, this, &LinkDownloadDialog::startDownloads);
+            m_enterKeys << enter;
+        }
+    }
 
     m_status = new QLabel();
     m_status->setObjectName("PageSubtitle");
     m_status->setWordWrap(true);
+    m_status->setTextFormat(Qt::PlainText);
+    m_status->setMinimumWidth(1);
     l->addWidget(m_status);
     m_progress = new QProgressBar();
     m_progress->setTextVisible(false);
@@ -293,30 +297,61 @@ LinkDownloadDialog::LinkDownloadDialog(QNetworkAccessManager* network, QWidget* 
     connect(m_downloadButton, &QPushButton::clicked, this, &LinkDownloadDialog::startDownloads);
     buttons->addWidget(m_downloadButton);
     l->addLayout(buttons);
+    for (QPushButton* button : {m_lookUpButton, m_stopButton, close, m_downloadButton})
+    {
+        button->setFocusPolicy(Qt::TabFocus);
+    }
     setState(State::Idle);
 }
 
 LinkDownloadDialog::~LinkDownloadDialog()
 {
+    delete m_preview; // silent at once: the threads below can take a while
+    *m_cancelled = true;
     if (m_process)
     {
         m_process->disconnect(this);
-        m_process->kill();
-        m_process->waitForFinished(2000);
+        m_process->stopAll();
+    }
+    for (QThread* thread : findChildren<QThread*>())
+    {
+        thread->wait(); // still writing a file: it reports back here
+    }
+    if (m_state == State::Downloading)
+    {
+        QDir(tempFolder()).removeRecursively();
     }
 }
 
 void LinkDownloadDialog::setLink(const QString& url)
 {
-    if (m_state == State::Idle || m_state == State::Ready)
+    if (m_state != State::Idle && m_state != State::Ready)
     {
-        m_link->setText(url);
+        return;
     }
+    const QString typed = m_link->text().trimmed();
+    if (url == m_offered && !typed.isEmpty() && !LooksLikeLink(typed))
+    {
+        return; // still the link from before the search
+    }
+    m_offered = url;
+    m_link->setText(url);
+}
+
+void LinkDownloadDialog::showLookUpButton()
+{
+    const QString typed = m_link->text().trimmed();
+    m_lookUpButton->setText(typed.isEmpty() || LooksLikeLink(typed) ? tr("Look up") : tr("Search"));
 }
 
 QString LinkDownloadDialog::tempFolder() const
 {
-    return QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("AudioForge/downloads"));
+    return QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation)).filePath(QStringLiteral("Dusktune/downloads"));
+}
+
+QString LinkDownloadDialog::runFolder() const
+{
+    return QDir(tempFolder()).filePath(QString::number(m_run));
 }
 
 void LinkDownloadDialog::setState(State state)
@@ -326,8 +361,12 @@ void LinkDownloadDialog::setState(State state)
     m_lookUpButton->setEnabled(!busy);
     m_link->setEnabled(!busy);
     m_downloadButton->setEnabled(state == State::Ready && !m_found.isEmpty());
-    m_stopButton->setVisible(state == State::Downloading);
+    m_stopButton->setVisible(state == State::Downloading || state == State::LookingUp);
     m_progress->setVisible(busy);
+    for (QShortcut* enter : m_enterKeys)
+    {
+        enter->setEnabled(state == State::Ready && m_isSearch);
+    }
     for (QAbstractButton* button : m_saveAs->buttons())
     {
         button->setEnabled(!busy);
@@ -352,9 +391,24 @@ void LinkDownloadDialog::setStatus(const QString& text, double progress)
 void LinkDownloadDialog::lookUp()
 {
     const QString url = m_link->text().trimmed();
+    if (LooksLikeLink(url))
+    {
+        m_offered = url; // one pasted by hand: not to be filled in over a later search
+    }
     if (!url.startsWith(QLatin1String("http://"), Qt::CaseInsensitive) && !url.startsWith(QLatin1String("https://"), Qt::CaseInsensitive))
     {
-        m_status->setText(tr("Paste a link that starts with https://"));
+        if (url.isEmpty())
+        {
+            m_status->setText(tr("Paste a link, or type what to search for."));
+        }
+        else if (LooksLikeLink(url))
+        {
+            m_status->setText(tr("Paste a link that starts with https://"));
+        }
+        else
+        {
+            ensureYtDlp([this, url]() { updateYtDlp([this, url]() { search(url, kSearchAsksFor); }); });
+        }
         return;
     }
     ensureYtDlp([this]() { updateYtDlp([this]() { probe(); }); });
@@ -370,7 +424,7 @@ void LinkDownloadDialog::ensureYtDlp(const std::function<void()>& then)
     const auto answer = QMessageBox::question(
         this, tr("Download yt-dlp?"),
         tr("Download from link uses yt-dlp, a free open-source downloader (about 18 MB), to read links. "
-           "AudioForge downloads it from its GitHub page and keeps it up to date.\n\nDownload it now?"));
+           "Dusktune downloads it from its GitHub page and keeps it up to date.\n\nDownload it now?"));
     if (answer != QMessageBox::Yes)
     {
         return;
@@ -397,8 +451,9 @@ void LinkDownloadDialog::ensureYtDlp(const std::function<void()>& then)
     connect(reply, &QNetworkReply::finished, this, [this, reply, file, then]() {
         reply->deleteLater();
         file->write(reply->readAll());
+        const bool written = file->flush() && file->error() == QFileDevice::NoError; // false on a full disk
         file->close();
-        if (reply->error() != QNetworkReply::NoError || file->size() < 1000000)
+        if (!written || reply->error() != QNetworkReply::NoError || file->size() < 1000000)
         {
             file->remove();
             setState(State::Idle);
@@ -406,9 +461,14 @@ void LinkDownloadDialog::ensureYtDlp(const std::function<void()>& then)
             return;
         }
         QFile::remove(YtDlpPath());
-        file->rename(YtDlpPath());
-        QSettings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge")
-            .setValue("ytdlpCheckedOn", QDate::currentDate().toString(Qt::ISODate)); // just downloaded: the latest
+        if (!file->rename(YtDlpPath()))
+        {
+            file->remove();
+            setState(State::Idle);
+            m_status->setText(tr("Couldn't save yt-dlp in %1.").arg(QDir::toNativeSeparators(QFileInfo(YtDlpPath()).absolutePath())));
+            return;
+        }
+        AppSettings().setValue("ytdlpCheckedOn", QDate::currentDate().toString(Qt::ISODate)); // just downloaded: the latest
         setState(State::Idle);
         then();
     });
@@ -416,8 +476,8 @@ void LinkDownloadDialog::ensureYtDlp(const std::function<void()>& then)
 
 void LinkDownloadDialog::updateYtDlp(const std::function<void()>& then)
 {
-    // Sites change; yt-dlp keeps up. Once a day it updates itself first.
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge");
+    // Sites change, so yt-dlp updates itself once a day.
+    QSettings settings = AppSettings();
     const QString today = QDate::currentDate().toString(Qt::ISODate);
     if (settings.value("ytdlpCheckedOn").toString() == today)
     {
@@ -427,59 +487,162 @@ void LinkDownloadDialog::updateYtDlp(const std::function<void()>& then)
     settings.setValue("ytdlpCheckedOn", today);
     setState(State::Installing);
     setStatus(tr("Updating yt-dlp…"));
-    QProcess* process = StartYtDlp(this, {"-U"});
-    connect(process, &QProcess::finished, this, [this, process, then]() {
-        process->deleteLater();
+    QProcess* process = NewYtDlp(this, {"-U"});
+    WhenDone(process, this, [this, then](int) {
         setState(State::Idle);
         then(); // updated or not, it's usable
     });
+    process->start();
+}
+
+void LinkDownloadDialog::clearFound()
+{
+    m_found.clear();
+    m_isSearch = false;
+    m_preview->dismiss();
+    m_items->clear();
+    m_sourceLabel->hide();
+    m_oneBook->hide();
 }
 
 void LinkDownloadDialog::probe()
 {
     setState(State::LookingUp);
     setStatus(tr("Looking up the link…"));
-    m_found.clear();
-    m_items->clear();
-    m_sourceLabel->hide();
-    QProcess* process = StartYtDlp(this, {"--flat-playlist", "-J", m_link->text().trimmed()});
+    clearFound();
+    m_lookedUp = m_link->text().trimmed();
+    const int run = ++m_run;
+    YtDlpProcess* process = NewYtDlp(this, ScriptRuntimes() + QStringList{"--flat-playlist", "-J", m_lookedUp});
+    process->endWithApp();
     m_process = process;
-    connect(process, &QProcess::finished, this, [this, process](int code) {
-        process->deleteLater();
-        const QByteArray output = process->readAllStandardOutput();
-        const QString errors = QString::fromUtf8(process->readAllStandardError()).trimmed();
-        setState(State::Idle);
-        const QJsonObject info = QJsonDocument::fromJson(output).object();
-        if (code != 0 || info.isEmpty())
+    WhenDone(process, this, [this, process, run](int code) {
+        if (run != m_run)
         {
-            m_status->setText(errors.isEmpty() ? tr("Nothing to download was found at this link.")
-                                               : tr("Nothing to download: %1").arg(errors.section('\n', -1).remove(QStringLiteral("ERROR: "))));
+            return; // stopped
+        }
+        setState(State::Idle);
+        if (code == kCouldNotStart)
+        {
+            QFile::remove(YtDlpPath()); // damaged: the next look-up offers a fresh one
+            m_status->setText(tr("yt-dlp couldn't be started. Look up the link again to download a fresh copy."));
             return;
         }
-        if (info.value("_type").toString() == QLatin1String("playlist"))
+        const QJsonObject info = QJsonDocument::fromJson(process->readAllStandardOutput()).object();
+        if (code != 0 || info.isEmpty())
+        {
+            const QString error = ReadableError(process->readAllStandardError());
+            m_status->setText(error.isEmpty() ? tr("Nothing to download was found at this link.")
+                                              : tr("Nothing to download: %1").arg(error));
+            return;
+        }
+        m_playlistTitle.clear();
+        m_playlistUploader = UploaderOf(info);
+        const QString type = info.value("_type").toString();
+        if (type == QLatin1String("playlist") || type == QLatin1String("multi_video"))
         {
             m_playlistTitle = info.value("title").toString();
-            m_playlistUploader = info.value("uploader").toString(info.value("channel").toString());
-            for (const QJsonValue& value : info.value("entries").toArray())
-            {
-                const QJsonObject entry = value.toObject();
-                QString url = entry.value("url").toString();
-                if (!url.startsWith(QLatin1String("http")))
-                {
-                    url = entry.value("webpage_url").toString(url);
-                }
-                m_found.append({url, entry.value("title").toString(), entry.value("duration").toInt()});
-            }
+            addEntries(info.value("entries").toArray(), true);
         }
         else
         {
-            m_playlistTitle.clear();
-            m_playlistUploader = info.value("uploader").toString(info.value("channel").toString());
-            m_found.append({info.value("webpage_url").toString(m_link->text().trimmed()), info.value("title").toString(),
-                            info.value("duration").toInt()});
+            m_found.append({info.value("webpage_url").toString(m_lookedUp), info.value("title").toString(),
+                            static_cast<int>(info.value("duration").toDouble())});
         }
         showItems();
     });
+    process->start();
+}
+
+void LinkDownloadDialog::search(const QString& words, int asksFor)
+{
+    setState(State::LookingUp);
+    setStatus(tr("Searching YouTube…"));
+    clearFound();
+    m_lookedUp = words;
+    const int run = ++m_run;
+    YtDlpProcess* process = NewYtDlp(this, QStringList{"--flat-playlist", "-J",
+                                                       QStringLiteral("ytsearch%1:").arg(asksFor) + words});
+    process->endWithApp();
+    m_process = process;
+    WhenDone(process, this, [this, process, run, words, asksFor](int code) {
+        if (run != m_run)
+        {
+            return; // stopped
+        }
+        setState(State::Idle);
+        if (code == kCouldNotStart)
+        {
+            QFile::remove(YtDlpPath()); // damaged: the next search offers a fresh one
+            m_status->setText(tr("yt-dlp couldn't be started. Search again to download a fresh copy."));
+            return;
+        }
+        const QJsonObject info = QJsonDocument::fromJson(process->readAllStandardOutput()).object();
+        if (code != 0 || info.isEmpty())
+        {
+            const QString error = ReadableError(process->readAllStandardError());
+            m_status->setText(error.isEmpty() ? tr("The search didn't work. Try again in a moment.")
+                                              : tr("The search didn't work: %1").arg(error));
+            return;
+        }
+        m_playlistTitle.clear();
+        m_playlistUploader.clear();
+        const QJsonArray entries = info.value("entries").toArray();
+        for (const QJsonValue& value : entries)
+        {
+            const QJsonObject entry = value.toObject();
+            const QString url = entry.value("url").toString();
+            const QString live = entry.value("live_status").toString();
+            if (m_found.size() == kSearchResults || !url.startsWith(QLatin1String("https://"))
+                || live == QLatin1String("is_live") || live == QLatin1String("is_upcoming"))
+            {
+                continue;
+            }
+            m_found.append({url, entry.value("title").toString(url), static_cast<int>(entry.value("duration").toDouble()), 0,
+                            UploaderOf(entry), entry.value("thumbnails").toArray().at(0).toObject().value("url").toString()});
+        }
+        if (m_found.size() < kSearchResults && entries.size() >= asksFor && asksFor < kSearchAsksForMore)
+        {
+            search(words, kSearchAsksForMore);
+            return;
+        }
+        if (m_found.isEmpty())
+        {
+            m_status->setText(tr("Nothing was found. Try other words."));
+            return;
+        }
+        m_isSearch = true;
+        showItems();
+    });
+    process->start();
+}
+
+void LinkDownloadDialog::addEntries(const QJsonArray& entries, bool topLevel)
+{
+    for (int i = 0; i < entries.size(); ++i)
+    {
+        const QJsonObject entry = entries[i].toObject();
+        if (entry.contains("entries"))
+        {
+            addEntries(entry.value("entries").toArray(), false); // a channel lists its tabs: Videos, Shorts...
+            continue;
+        }
+        Item item{entry.value("url").toString(), entry.value("title").toString(), static_cast<int>(entry.value("duration").toDouble())};
+        if (!item.url.startsWith(QLatin1String("http")) || entry.contains("formats"))
+        {
+            if (!topLevel)
+            {
+                continue;
+            }
+            // No link of its own (archive.org gives the whole page's): reached by its place in the playlist.
+            item.url = m_lookedUp;
+            item.playlistIndex = i + 1;
+        }
+        if (item.title.isEmpty())
+        {
+            item.title = entry.value("id").toString(item.url);
+        }
+        m_found.append(item);
+    }
 }
 
 void LinkDownloadDialog::showItems()
@@ -487,18 +650,58 @@ void LinkDownloadDialog::showItems()
     m_items->clear();
     for (const Item& item : m_found)
     {
-        auto* row = new QListWidgetItem(item.seconds > 0 ? QStringLiteral("%1   ·   %2").arg(item.title, FormatDuration(item.seconds)) : item.title);
+        QStringList parts{item.title};
+        if (!item.channel.isEmpty())
+        {
+            parts << item.channel;
+        }
+        if (item.seconds > 0)
+        {
+            parts << FormatDuration(item.seconds);
+        }
+        auto* row = new QListWidgetItem(parts.join(kBetween));
         row->setFlags(row->flags() | Qt::ItemIsUserCheckable);
-        row->setCheckState(Qt::Checked); // a playlist: untick what you don't want
+        row->setCheckState(m_isSearch ? Qt::Unchecked : Qt::Checked); // a playlist: untick what you don't want
+        if (m_isSearch)
+        {
+            row->setToolTip(theme::plainToolTip(item.title));
+            row->setData(kChannelRole, item.channel);
+            row->setData(kLengthRole, item.seconds > 0 ? FormatDuration(item.seconds) : QString());
+            row->setData(kTitleSizeRole, item.title.size());
+        }
         m_items->addItem(row);
     }
-    m_sourceLabel->setText(m_playlistTitle.isEmpty() ? m_playlistUploader
-                                                     : tr("Playlist “%1” · %2 items").arg(m_playlistTitle).arg(m_found.size()));
+    const QString words = m_sourceLabel->fontMetrics().elidedText(m_lookedUp, Qt::ElideRight, 360); // a pasted page of text mustn't push the list away
+    m_sourceLabel->setText(m_isSearch                  ? tr("%1 results on YouTube for “%2”").arg(QString::number(m_found.size()), words)
+                           : m_playlistTitle.isEmpty() ? m_playlistUploader
+                                                       : tr("Playlist “%1” · %2 items").arg(m_playlistTitle).arg(m_found.size()));
     m_sourceLabel->setVisible(!m_sourceLabel->text().isEmpty());
-    m_oneBook->setVisible(m_saveAs->checkedId() == 1 && m_found.size() > 1);
-    m_status->setText(m_found.isEmpty() ? tr("This playlist is empty.")
+    m_oneBook->setVisible(m_saveAs->checkedId() == 1 && m_found.size() > 1 && !m_isSearch);
+    m_status->setText(m_isSearch          ? tr("Tick what you want, then choose Download.")
+                      : m_found.isEmpty() ? tr("This playlist is empty.")
                                         : m_found.size() == 1 ? tr("Ready to download.") : tr("Pick the items to download."));
     setState(State::Ready);
+}
+
+void LinkDownloadDialog::previewTicked(int row)
+{
+    if (!m_isSearch || row < 0 || row >= m_found.size())
+    {
+        return;
+    }
+    if (m_items->item(row)->checkState() == Qt::Checked)
+    {
+        const Item& item = m_found[row];
+        const SongName name = SongNameFromVideo(item.title, item.channel, QString(), QString());
+        m_previewed = row;
+        m_preview->preview({item.url, name.title, name.artist, item.thumbnail, item.seconds});
+        layout()->activate(); // the strip takes its room from the list
+        m_items->scrollToItem(m_items->item(row));
+    }
+    else if (row == m_previewed)
+    {
+        m_preview->dismiss();
+    }
 }
 
 void LinkDownloadDialog::startDownloads()
@@ -516,15 +719,19 @@ void LinkDownloadDialog::startDownloads()
         m_status->setText(tr("Tick at least one item."));
         return;
     }
+    m_preview->dismiss();
     m_asBook = m_saveAs->checkedId() == 1;
-    m_asOneBook = m_asBook && m_found.size() > 1 && m_oneBook->isChecked() && m_queue.size() > 1;
+    m_asOneBook = m_asBook && !m_isSearch && m_found.size() > 1 && m_oneBook->isChecked() && m_queue.size() > 1;
     m_total = m_queue.size();
     m_saved = 0;
     m_failed = 0;
+    m_lastError.clear();
     m_bookParts.clear();
     m_bookCover.clear();
+    ++m_run;
+    m_cancelled = std::make_shared<std::atomic<bool>>(false);
     QDir(tempFolder()).removeRecursively();
-    QDir().mkpath(tempFolder());
+    QDir().mkpath(runFolder());
     setState(State::Downloading);
     downloadNext();
 }
@@ -543,25 +750,48 @@ void LinkDownloadDialog::downloadNext()
             return;
         }
         setState(State::Ready);
-        const QString done = m_failed == 0 ? tr("Done: %1 saved.").arg(m_saved) : tr("Done: %1 saved, %2 couldn't be downloaded.").arg(m_saved).arg(m_failed);
+        const QString done = m_failed == 0 ? tr("Done: %1 saved.").arg(m_saved)
+                             : m_saved == 0 && !m_lastError.isEmpty() ? tr("Couldn't be downloaded: %1").arg(m_lastError)
+                                                                      : tr("Done: %1 saved, %2 couldn't be downloaded.").arg(m_saved).arg(m_failed);
         m_status->setText(done);
         emit message(done);
         QDir(tempFolder()).removeRecursively();
         return;
     }
-    const int index = m_queue.takeFirst();
+    downloadItem(m_queue.takeFirst(), 1);
+}
+
+void LinkDownloadDialog::downloadItem(int index, int attempt)
+{
     const Item item = m_found[index];
+    m_current = index;
     const int number = m_total - m_queue.size();
     const QString label = m_total > 1 ? tr("Downloading %1 of %2: %3").arg(number).arg(m_total).arg(item.title)
                                       : tr("Downloading %1").arg(item.title);
     setStatus(label, 0.0);
-    // The best audio that's already AAC (M4A) -- it goes in as it is.
-    QProcess* process = StartYtDlp(this, {"--no-playlist", "--newline", "--no-mtime", "--dump-json", "--no-simulate",
-                                          "-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio",
-                                          "-o", QDir(tempFolder()).filePath(QStringLiteral("%(id)s.%(ext)s")), item.url});
+    QStringList arguments = ScriptRuntimes();
+    if (item.playlistIndex > 0)
+    {
+        arguments << "--yes-playlist" << "--playlist-items" << QString::number(item.playlistIndex);
+    }
+    else
+    {
+        // An item can be a playlist itself (a channel's list of playlists): not mixed into one song.
+        arguments << "--no-playlist" << "--playlist-items" << "1" << "--match-filters" << "playlist_count<=?1";
+    }
+    // Named by its place in the list: a site's ids can hold anything.
+    QString folder = runFolder();
+    folder.replace('%', QLatin1String("%%"));
+    // AAC (M4A) goes in as it is. Sites without audio on its own: a small video, whose audio is then taken out.
+    arguments << "--newline" << "--progress" << "--no-mtime" << "--dump-json" << "--no-simulate"
+              << "-f" << "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/bestaudio/best[height<=480]/best"
+              << "-o" << QDir(folder).filePath(QString::number(index) + QStringLiteral(".%(ext)s")) << item.url;
+    YtDlpProcess* process = NewYtDlp(this, arguments);
+    process->endWithApp();
     m_process = process;
+    const int run = m_run;
     auto info = std::make_shared<QJsonObject>();
-    connect(process, &QProcess::readyReadStandardOutput, this, [this, process, info, label]() {
+    connect(process, &QProcess::readyReadStandardOutput, this, [this, process, info, label, run]() {
         while (process->canReadLine())
         {
             const QByteArray line = process->readLine().trimmed();
@@ -572,25 +802,23 @@ void LinkDownloadDialog::downloadNext()
             }
             static const QRegularExpression kPercent(QStringLiteral("\\[download\\]\\s+([\\d.]+)%"));
             const QRegularExpressionMatch match = kPercent.match(QString::fromUtf8(line));
-            if (match.hasMatch())
+            if (match.hasMatch() && run == m_run)
             {
                 setStatus(label, match.captured(1).toDouble() / 100.0 * 0.95);
             }
         }
     });
-    connect(process, &QProcess::finished, this, [this, process, info, item](int code) {
-        process->deleteLater();
-        if (m_state != State::Downloading)
+    WhenDone(process, this, [this, process, info, item, index, attempt, run](int code) {
+        if (run != m_run)
         {
             return; // stopped
         }
-        const QString id = info->value("id").toString();
         QString file;
-        if (code == 0 && !id.isEmpty())
+        if (code == 0 && !info->isEmpty())
         {
-            for (const QFileInfo& entry : QDir(tempFolder()).entryInfoList({id + QStringLiteral(".*")}, QDir::Files))
+            for (const QFileInfo& entry : QDir(runFolder()).entryInfoList({QString::number(index) + QStringLiteral(".*")}, QDir::Files))
             {
-                if (entry.suffix() != QLatin1String("part") && entry.suffix() != QLatin1String("json"))
+                if (entry.suffix() != QLatin1String("part") && entry.suffix() != QLatin1String("ytdl"))
                 {
                     file = entry.absoluteFilePath();
                 }
@@ -598,25 +826,36 @@ void LinkDownloadDialog::downloadNext()
         }
         if (file.isEmpty())
         {
+            const QByteArray errors = process->readAllStandardError();
+            // YouTube turns some downloads away at random; asking again gets a new address.
+            if (errors.contains("HTTP Error 403") && attempt < kMaxTries)
+            {
+                downloadItem(index, attempt + 1);
+                return;
+            }
             ++m_failed;
+            m_lastError = code == 0 && info->isEmpty() ? tr("this is a playlist of its own. Look up its link instead.") : ReadableError(errors);
             emit message(tr("“%1” couldn't be downloaded.").arg(item.title));
             downloadNext();
             return;
         }
+        if (info->value("extractor_key").toString() == QLatin1String("Generic") && !item.title.isEmpty())
+        {
+            info->insert("title", item.title); // from a plain file it only knows the file's name; the list (an RSS feed) knew better
+        }
         finishItem(*info, file);
     });
+    process->start();
 }
 
 void LinkDownloadDialog::finishItem(const QJsonObject& info, const QString& file)
 {
-    // The cover first (from the thumbnail), then the file is written.
-    const QString thumbnail = ThumbnailUrl(info);
-    auto save = [this, info, file](const QByteArray& thumbnailBytes) {
-        if (m_state != State::Downloading)
+    const int run = m_run;
+    fetchCover(ThumbnailUrls(info), [this, info, file, run](const QByteArray& cover) {
+        if (run != m_run)
         {
-            return;
+            return; // stopped
         }
-        const QByteArray cover = SquareJpeg(thumbnailBytes);
         if (m_asOneBook)
         {
             m_bookParts.append({info, file});
@@ -632,7 +871,7 @@ void LinkDownloadDialog::finishItem(const QJsonObject& info, const QString& file
         request.coverJpeg = cover;
         request.year = YearOf(info);
         const QString title = info.value("title").toString();
-        const QString uploader = info.value("uploader").toString(info.value("channel").toString());
+        const QString uploader = UploaderOf(info);
         if (m_asBook)
         {
             // An audiobook keeps the video's chapters.
@@ -646,57 +885,109 @@ void LinkDownloadDialog::finishItem(const QJsonObject& info, const QString& file
             request.artist = CleanArtist(uploader);
             request.genre = QStringLiteral("Audiobook");
             request.comment = info.value("webpage_url").toString();
-            request.output = QDir(AudiobooksRoot()).filePath(SafeFileName(title) + QStringLiteral(".m4b"));
             QDir().mkpath(AudiobooksRoot());
+            request.output = FreeFilePath(AudiobooksRoot(), title, QStringLiteral(".m4b"));
         }
         else
         {
-            const SongName name = SongNameFromVideo(title, uploader, info.value("track").toString(), info.value("artist").toString());
+            // The first artist: from the list, as a name can have a comma of its own ("Tyler, The Creator").
+            const QString artist = info.value("artists").toArray().at(0).toString(info.value("artist").toString().section(',', 0, 0)).trimmed();
+            const SongName name = SongNameFromVideo(title, uploader, info.value("track").toString(), artist);
             request.title = name.title;
             request.artist = name.artist;
             request.album = info.value("album").toString();
             request.comment = info.value("webpage_url").toString();
             const QString folder = musicFolder ? musicFolder() : QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
             const QString base = name.artist.isEmpty() ? name.title : name.artist + QStringLiteral(" - ") + name.title;
-            request.output = QDir(folder).filePath(SafeFileName(base) + QStringLiteral(".m4a"));
+            QDir().mkpath(folder);
+            request.output = FreeFilePath(folder, base, QStringLiteral(".m4a"));
         }
         setStatus(tr("Saving %1…").arg(request.title), 0.97);
-        const bool book = m_asBook;
-        QThread* thread = QThread::create([this, request, book, file]() {
-            const QString error = JoinAudioToMp4(request);
-            QFile::remove(file);
-            QMetaObject::invokeMethod(this, [this, error, request, book]() {
-                if (error.isEmpty())
-                {
-                    ++m_saved;
-                    book ? emit bookSaved(request.output) : emit songSaved(request.output);
-                }
-                else
-                {
-                    ++m_failed;
-                    emit message(tr("“%1” couldn't be saved: %2").arg(request.title, error));
-                }
-                downloadNext();
-            }, Qt::QueuedConnection);
-        });
-        connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-        thread->start(QThread::LowPriority);
-    };
-    if (thumbnail.isEmpty())
+        saveFile(request, m_asBook);
+    });
+}
+
+void LinkDownloadDialog::fetchCover(const QStringList& urls, const std::function<void(const QByteArray&)>& then)
+{
+    if (urls.isEmpty())
     {
-        save(QByteArray());
+        then(QByteArray());
         return;
     }
-    QNetworkReply* reply = NetworkGet(m_network, QUrl(thumbnail));
-    connect(reply, &QNetworkReply::finished, this, [reply, save]() {
+    QNetworkReply* reply = NetworkGet(m_network, QUrl(urls.first()));
+    connect(reply, &QNetworkReply::finished, this, [this, reply, urls, then]() {
         reply->deleteLater();
-        save(reply->error() == QNetworkReply::NoError ? reply->readAll() : QByteArray());
+        const QByteArray cover = reply->error() == QNetworkReply::NoError ? SquareJpeg(reply->readAll()) : QByteArray();
+        cover.isEmpty() ? fetchCover(urls.mid(1), then) : then(cover);
     });
+}
+
+void LinkDownloadDialog::saveFile(const JoinRequest& request, bool book, const QVector<JoinRequest>& instead)
+{
+    const int run = m_run;
+    const auto cancelled = m_cancelled;
+    QThread* thread = QThread::create([this, request, book, instead, run, cancelled]() {
+        const auto carryOn = [cancelled](double) { return !*cancelled; };
+        QString error = JoinAudioToMp4(request, carryOn);
+        QString saved = request.output;
+        if (!error.isEmpty() && !instead.isEmpty() && !*cancelled)
+        {
+            saved = QFileInfo(instead.first().output).absolutePath();
+            QDir().mkpath(saved);
+            error.clear();
+            for (const JoinRequest& part : instead)
+            {
+                if (error.isEmpty())
+                {
+                    error = JoinAudioToMp4(part, carryOn);
+                }
+            }
+            if (!error.isEmpty())
+            {
+                for (const JoinRequest& part : instead)
+                {
+                    QFile::remove(part.output); // no half a book
+                }
+                QDir().rmdir(saved);
+            }
+        }
+        for (const QString& file : request.inputs)
+        {
+            QFile::remove(file);
+        }
+        QMetaObject::invokeMethod(this, [this, error, request, saved, book, run]() {
+            if (error.isEmpty())
+            {
+                book ? emit bookSaved(saved) : emit songSaved(saved);
+            }
+            if (run != m_run)
+            {
+                return; // stopped
+            }
+            if (error.isEmpty())
+            {
+                ++m_saved;
+                if (QListWidgetItem* row = m_isSearch ? m_items->item(m_current) : nullptr)
+                {
+                    row->setCheckState(Qt::Unchecked); // so the next pick doesn't download it again
+                }
+            }
+            else
+            {
+                ++m_failed;
+                m_lastError = error;
+                emit message(tr("“%1” couldn't be saved: %2").arg(request.title, error));
+            }
+            downloadNext();
+        }, Qt::QueuedConnection);
+    });
+    thread->setParent(this); // so closing the app waits for it
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    thread->start(QThread::LowPriority);
 }
 
 void LinkDownloadDialog::saveBook()
 {
-    // The playlist as one book: its videos in order, each a chapter.
     JoinRequest request;
     for (const Downloaded& part : m_bookParts)
     {
@@ -709,44 +1000,52 @@ void LinkDownloadDialog::saveBook()
     request.artist = CleanArtist(m_playlistUploader);
     request.genre = QStringLiteral("Audiobook");
     request.coverJpeg = m_bookCover;
-    request.output = QDir(AudiobooksRoot()).filePath(SafeFileName(title) + QStringLiteral(".m4b"));
     QDir().mkpath(AudiobooksRoot());
-    setStatus(tr("Putting the book together…"));
-    const QStringList files = request.inputs;
-    QThread* thread = QThread::create([this, request, files]() {
-        const QString error = JoinAudioToMp4(request);
-        for (const QString& file : files)
+    request.output = FreeFilePath(AudiobooksRoot(), title, QStringLiteral(".m4b"));
+    request.sameSound = true;
+    // Videos that don't sound alike can't be one file: then a folder of numbered parts under the same album.
+    const QString folder = FreeFilePath(AudiobooksRoot(), title, QString());
+    QVector<JoinRequest> parts;
+    for (int i = 0; i < m_bookParts.size() && m_bookParts.size() > 1; ++i)
+    {
+        JoinRequest part = request;
+        part.inputs = {m_bookParts[i].file};
+        part.partTitles.clear();
+        part.title = request.partTitles[i];
+        part.track = i + 1;
+        // Past Windows' 260 characters in all, a file's tags and length can't be written or read.
+        QString name = part.title.left(qBound(10, 240 - static_cast<int>(folder.size()), 60));
+        if (!name.isEmpty() && name.back().isHighSurrogate())
         {
-            QFile::remove(file);
+            name.chop(1);
         }
-        QMetaObject::invokeMethod(this, [this, error, request]() {
-            m_bookParts.clear();
-            if (error.isEmpty())
-            {
-                m_saved = 1;
-                emit bookSaved(request.output);
-            }
-            else
-            {
-                emit message(tr("“%1” couldn't be saved: %2").arg(request.title, error));
-            }
-            downloadNext(); // (the queue is empty: wraps up)
-        }, Qt::QueuedConnection);
-    });
-    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    thread->start(QThread::LowPriority);
+        part.output = QDir(folder).filePath(QStringLiteral("%1 %2.m4b").arg(i + 1, 3, 10, QLatin1Char('0')).arg(SafeFileName(name)));
+        parts << part;
+    }
+    setStatus(tr("Putting the book together…"));
+    m_bookParts.clear();
+    saveFile(request, true, parts); // the queue is empty then: wraps up
 }
 
 void LinkDownloadDialog::stop()
 {
-    m_queue.clear();
-    m_bookParts.clear();
-    setState(State::Ready);
+    ++m_run; // what's still on its way no longer counts
+    *m_cancelled = true;
     if (m_process)
     {
-        m_process->kill();
+        m_process->stopAll();
     }
+    if (m_state == State::LookingUp)
+    {
+        setState(State::Idle);
+        m_status->setText(tr("Stopped."));
+        return;
+    }
+    m_queue.clear();
+    m_bookParts.clear();
+    QDir(tempFolder()).removeRecursively();
+    setState(State::Ready);
     m_status->setText(m_saved > 0 ? tr("Stopped. %1 saved.").arg(m_saved) : tr("Stopped."));
 }
 
-} // namespace audioforge
+}

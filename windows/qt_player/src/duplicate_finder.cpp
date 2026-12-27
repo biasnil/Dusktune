@@ -1,5 +1,5 @@
-#include "audioforge/duplicate_finder.hpp"
-#include "audioforge/app_files.hpp"
+#include "dusktune/duplicate_finder.hpp"
+#include "dusktune/app_files.hpp"
 
 #include <QFileInfo>
 #include <QHash>
@@ -12,22 +12,21 @@
 #include <numeric>
 #include <optional>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-constexpr double kExactMaxLengthDiff = 2.0;   // seconds: exact, like the finder always did
-constexpr double kSimilarMaxLengthDiff = 3.0; // similar
+constexpr double kExactMaxLengthDiff = 2.0;   // seconds, for an exact match
+constexpr double kSimilarMaxLengthDiff = 3.0; // for similar names
 constexpr double kTitleMin = 0.85;            // similar titles: at least this alike (1 = identical)
-constexpr double kArtistMin = 0.80;           // ...and artists at least this alike,
-constexpr double kTitleMinNoArtist = 0.92;    // ...or, if one artist is missing, titles at least this alike
+constexpr double kArtistMin = 0.80;           // similar artists: at least this alike
+constexpr double kTitleMinNoArtist = 0.92;    // titles, if one artist is missing
 const QChar kPairSeparator(0);
 
-// --- Names ------------------------------------------------------------------------
+// Names
 
-// The finder's original key: lowercase, bracketed parts removed, letters and digits only.
-// Only (round) and [square] brackets: in "Artist【Title】Official Video" names
-// (common for downloaded music videos) the 【】 part IS the song.
+// Lowercase letters and digits, without () and [] parts.
+// 【】 stays: in "Artist【Title】Official Video" it is the song.
 QString LegacyNormalized(const QString& text)
 {
     static const QRegularExpression bracketed(QStringLiteral(u"\\s*[(\\[（][^)\\]）]*[)\\]）]"));
@@ -51,8 +50,7 @@ QString SortedWords(const QString& name)
     return words.join(' ');
 }
 
-// The words in a title that mean a different recording ("live", "remix"...).
-// "Radio edit", "album/single version" don't count.
+// Words that mean a different recording ("live", "remix"...). "Radio edit" and "album/single version" don't count.
 QSet<QString> VersionMarkers(const QString& title)
 {
     static const QRegularExpression remasterVersion(QStringLiteral("remaster(ed)?\\s+version"));
@@ -140,7 +138,7 @@ struct SongKey
     }
 };
 
-// Edit distance between a and b, or nullopt if it's more than `limit` (only a band of the table is filled).
+// Nothing if it's more than `limit`: only a band of the table is filled.
 std::optional<int> BoundedLevenshtein(const QList<uint>& a, const QList<uint>& b, int limit)
 {
     const int big = limit + 1;
@@ -204,9 +202,8 @@ bool IsSimilar(const SongKey& a, const SongKey& b)
     {
         return false;
     }
-    // Each Chinese / Japanese / Korean character carries a lot of meaning: two
-    // characters apart in a long title can be a different song. Those
-    // characters must be alike on their own too.
+    // One of these characters says a lot: two apart in a long title can be a different song,
+    // so the Chinese, Japanese and Korean ones must be alike on their own too.
     if (!a.cjk.isEmpty() && !b.cjk.isEmpty() && NameSimilarity(a.cjk, b.cjk, kTitleMin) < kTitleMin)
     {
         return false;
@@ -253,7 +250,7 @@ bool IsLossless(const TrackInfo& t)
     return lossless.contains(QFileInfo(t.path).suffix().toLower());
 }
 
-// The copy with the highest bitrate, then lossless before lossy; empty if none stands out.
+// The highest bitrate, then lossless before lossy; empty if none stands out.
 QString BestCopy(QVector<TrackInfo> tracks)
 {
     auto better = [](const TrackInfo& a, const TrackInfo& b) {
@@ -306,7 +303,7 @@ QString DismissalsPath()
     return AppDataFolder() + "/duplicate_dismissals.json";
 }
 
-} // namespace
+}
 
 QString NormalizeSongName(const QString& text, bool isTitle)
 {
@@ -436,7 +433,7 @@ DuplicateResult FindDuplicates(const QVector<TrackInfo>& tracks, const QSet<QStr
         }
     };
 
-    // Exact: the finder's original key, any length (unknown lengths too).
+    // Exact: the same key, whatever the length, also when it's unknown.
     QHash<QString, QVector<int>> byLegacyKey;
     for (int i = 0; i < count; ++i)
     {
@@ -530,4 +527,4 @@ void SaveDuplicateDismissals(const QSet<QString>& pairs)
     WriteJsonFile(DismissalsPath(), QJsonObject{{"pairs", array}});
 }
 
-} // namespace audioforge
+}

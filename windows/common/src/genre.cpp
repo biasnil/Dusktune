@@ -1,12 +1,9 @@
-#include "audioforge/genre.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/genre.hpp"
+#include "dusktune/mono_decoder.hpp"
+#include "dusktune/warnings.hpp"
 
-#include "miniaudio.h" // implementation lives in audio_engine.cpp
-
-// Windows has its own, older onnxruntime.dll in System32 (for Windows ML),
-// which wins over one on PATH. The app ships the right one next to the exe,
-// but just in case: the API is set up by hand (InitOnnxRuntime), so a DLL
-// that's too old turns genre detection off instead of ending the app.
+// Windows' own, older onnxruntime.dll in System32 wins over one on PATH. The API is set up by hand (InitOnnxRuntime),
+// so a DLL that's too old turns genre detection off instead of ending the app.
 #define ORT_API_MANUAL_INIT
 #include <onnxruntime_cxx_api.h>
 
@@ -17,16 +14,16 @@
 #include <algorithm>
 #include <vector>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-// --- What part of the song is listened to (Android's GenreWindow) ------------
+// What part of the song is listened to (Android's GenreWindow)
 
 constexpr double kWindowSeconds = 30.0;
 constexpr double kMinSongSeconds = 5.0;     // shorter songs can't be judged
-constexpr double kWholeSongMaxSeconds = 40.0; // songs up to this long are listened to whole
-constexpr int kSampleRate = 16000;            // YAMNet's input: 16 kHz mono, -1..1
+constexpr double kWholeSongMaxSeconds = 40.0; // up to this long, the whole song is used
+constexpr int kSampleRate = 16000;            // YAMNet takes 16 kHz mono, -1..1
 
 struct Window
 {
@@ -34,8 +31,7 @@ struct Window
     double length = 0.0;
 };
 
-// Unknown length: the first 30 s. 5-40 s: the whole song. Longer: 30 s from
-// a quarter of the way in, past most intros.
+// Unknown length: the first 30 s. Long songs: 30 s from a quarter of the way in, past most intros.
 bool WindowFor(double duration, Window* window)
 {
     if (duration <= 0.0)
@@ -57,7 +53,7 @@ bool WindowFor(double duration, Window* window)
     return true;
 }
 
-// --- Labels -> genres (Android's GenreTaxonomy) ------------------------------
+// Labels to genres (Android's GenreTaxonomy)
 
 struct TaxonomyEntry
 {
@@ -93,10 +89,10 @@ const TaxonomyEntry kTaxonomy[] = {
     {"Theme music", "Soundtrack", nullptr}, {"Christmas music", "Soundtrack", "Christmas"},
 };
 
-constexpr double kNotMusicMax = 0.15;  // below this "Music" score, with more speech than music: not music
-constexpr double kMinTotal = 0.05;     // less genre evidence than this in total: unknown
-constexpr double kMinConfidence = 0.35; // the broad genre's share of the evidence must be at least this
-constexpr double kSubgenreShare = 0.4; // a subgenre must carry at least this share of its broad genre's evidence
+constexpr double kNotMusicMax = 0.15;  // below this "Music" score, with more speech than music, it isn't music
+constexpr double kMinTotal = 0.05;     // less genre evidence than this: unknown
+constexpr double kMinConfidence = 0.35; // the broad genre's least share of the evidence
+constexpr double kSubgenreShare = 0.4; // a subgenre's least share of its broad genre's evidence
 constexpr int kTopCount = 5;
 
 void InitOnnxRuntime()
@@ -111,12 +107,12 @@ void InitOnnxRuntime()
     if (!api)
     {
         throw std::runtime_error(std::string("the loaded onnxruntime.dll (") + (base ? base->GetVersionString() : "?")
-                                 + ") is too old -- it should be the one next to audioforge.exe");
+                                 + ") is too old -- it should be the one next to dusktune.exe");
     }
     Ort::InitApi(api);
 }
 
-// The display_name column of a class map line: index,mid,display_name (the name may be quoted).
+// A class map line is index,mid,display_name; the name may be quoted.
 QString DisplayName(const QString& line)
 {
     const int first = line.indexOf(',');
@@ -134,7 +130,7 @@ QString DisplayName(const QString& line)
     return rest;
 }
 
-} // namespace
+}
 
 QString DetectedGenre::label() const
 {
@@ -148,11 +144,10 @@ QString DetectedGenre::label() const
 bool IsPlaceholderGenre(const QString& tagGenre)
 {
     static const QStringList kPlaceholders = {
-        // YouTube's categories (yt-dlp and similar write them as the genre).
+        // YouTube's categories, which yt-dlp and similar write as the genre
         "Music", "Gaming", "Entertainment", "People & Blogs", "Film & Animation", "Comedy", "Education",
         "Howto & Style", "News & Politics", "Science & Technology", "Sports", "Travel & Events",
         "Autos & Vehicles", "Pets & Animals", "Nonprofits & Activism", "Shows", "Trailers", "Movies",
-        // Filler.
         "Other", "Unknown", "Genre", "<unknown>", "None", "Misc", "Miscellaneous",
     };
     const QString genre = tagGenre.trimmed();
@@ -196,7 +191,7 @@ DetectedGenre DecideGenre(const QHash<QString, float>& scores, double durationSe
         return result;
     }
 
-    // Each broad genre's evidence, in table order (ties go to the first, like Android).
+    // In table order, so ties go to the first, like on Android.
     QStringList order;
     QHash<QString, double> mass;
     double total = 0.0;
@@ -255,11 +250,11 @@ DetectedGenre DecideGenre(const QHash<QString, float>& scores, double durationSe
     return result;
 }
 
-// --- The model ------------------------------------------------------------------
+// The model
 
 struct GenreClassifier::Model
 {
-    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "AudioForge"};
+    Ort::Env env{ORT_LOGGING_LEVEL_WARNING, "Dusktune"};
     std::unique_ptr<Ort::Session> session;
     std::string inputName;
     std::string scoresName; // the [frames, 521] output, found by shape, not position
@@ -271,6 +266,7 @@ GenreClassifier::~GenreClassifier() = default;
 
 bool GenreClassifier::loadModel()
 {
+    std::lock_guard<std::mutex> lock(m_loading);
     if (m_model)
     {
         return true;
@@ -289,7 +285,7 @@ bool GenreClassifier::loadModel()
         }
         const QByteArray bytes = modelFile.readAll();
 
-        InitOnnxRuntime(); // before any Ort object
+        InitOnnxRuntime(); // must come before any Ort object
         auto model = std::make_unique<Model>();
         const QStringList lines = QString::fromUtf8(classMap.readAll()).split('\n', Qt::SkipEmptyParts);
         for (int i = 1; i < lines.size(); ++i) // line 0 is the header
@@ -298,7 +294,8 @@ bool GenreClassifier::loadModel()
         }
 
         Ort::SessionOptions options;
-        options.SetIntraOpNumThreads(2); // leaves cores for the UI and playback
+        // Each song runs on its worker's own low-priority thread; ONNX Runtime's helper threads have normal priority.
+        options.SetIntraOpNumThreads(1);
         options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
         model->session = std::make_unique<Ort::Session>(model->env, bytes.constData(), static_cast<size_t>(bytes.size()), options);
 
@@ -327,7 +324,8 @@ bool GenreClassifier::loadModel()
     }
 }
 
-DetectedGenre GenreClassifier::detect(const QString& path, double durationSeconds)
+std::optional<DetectedGenre> GenreClassifier::detect(const QString& path, double durationSeconds,
+                                                     const std::atomic<bool>* cancelled)
 {
     DetectedGenre failed;
     failed.duration = durationSeconds;
@@ -340,35 +338,31 @@ DetectedGenre GenreClassifier::detect(const QString& path, double durationSecond
         tooShort.status = DetectedGenre::Status::TooShort;
         return tooShort;
     }
+    if (cancelled && cancelled->load())
+    {
+        return std::nullopt;
+    }
     if (!loadModel())
     {
         return failed;
     }
 
-    // Decode the window at 16 kHz mono (miniaudio's resampler filters out
-    // what's above 8 kHz first).
+    // The resampler filters out what's above 8 kHz first.
     std::vector<float> samples;
     {
-        ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 1, kSampleRate);
-        ma_decoder decoder;
-#ifdef _WIN32
-        const std::wstring pathW = path.toStdWString(); // wide path: non-ASCII file names
-        const ma_result opened = ma_decoder_init_file_w(pathW.c_str(), &config, &decoder);
-#else
-        const ma_result opened = ma_decoder_init_file(path.toUtf8().constData(), &config, &decoder);
-#endif
-        if (opened != MA_SUCCESS)
+        MonoDecoder decoder(path, kSampleRate);
+        if (!decoder.isOpen())
         {
             ErrorReporter::logOnly("Genre detection couldn't open " + path);
             return failed;
         }
-        ma_decoder_seek_to_pcm_frame(&decoder, static_cast<ma_uint64>(window.start * kSampleRate));
-        const size_t wanted = static_cast<size_t>(window.length * kSampleRate);
-        samples.resize(wanted);
-        ma_uint64 read = 0;
-        ma_decoder_read_pcm_frames(&decoder, samples.data(), wanted, &read);
-        ma_decoder_uninit(&decoder);
-        samples.resize(static_cast<size_t>(read));
+        decoder.seek(window.start);
+        samples.resize(static_cast<size_t>(window.length * kSampleRate));
+        samples.resize(decoder.read(samples.data(), samples.size()));
+    }
+    if (cancelled && cancelled->load())
+    {
+        return std::nullopt;
     }
     if (samples.size() < static_cast<size_t>(kMinSongSeconds * kSampleRate))
     {
@@ -414,4 +408,4 @@ DetectedGenre GenreClassifier::detect(const QString& path, double durationSecond
     }
 }
 
-} // namespace audioforge
+}

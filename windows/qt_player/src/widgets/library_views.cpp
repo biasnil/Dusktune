@@ -1,21 +1,23 @@
-#include "audioforge/widgets/library_views.hpp"
-#include "audioforge/track_metadata.hpp"
+#include "dusktune/widgets/library_views.hpp"
+#include "dusktune/track_metadata.hpp"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QContextMenuEvent>
 #include <QFileInfo>
 #include <QGraphicsDropShadowEffect>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QImageReader>
 #include <QLabel>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
 #include <QScrollBar>
-#include <QTableWidget>
+#include <QThread>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -45,12 +47,25 @@ void DrawElided(QPainter* p, const QRect& rect, int flags, const QString& text)
     p->drawText(rect, flags, p->fontMetrics().elidedText(text, Qt::ElideRight, rect.width()));
 }
 
-// Decoded, cropped to a square and rounded -- on a worker thread, so
-// QImage only (QPixmap belongs to the UI thread).
+// On a worker thread, so QImage only: QPixmap belongs to the UI thread.
 QImage CoverImage(const QByteArray& bytes, int px, qreal radiusPx)
 {
-    QImage image;
-    if (bytes.isEmpty() || !image.loadFromData(bytes))
+    if (bytes.isEmpty())
+    {
+        return QImage();
+    }
+    // Decoded at about the size needed: a 3000 px JPEG costs a fraction of the time and memory that way.
+    QBuffer buffer;
+    buffer.setData(bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    const QSize full = reader.size();
+    if (full.isValid() && qMin(full.width(), full.height()) > px * 2)
+    {
+        reader.setScaledSize(full.scaled(px * 2, px * 2, Qt::KeepAspectRatioByExpanding));
+    }
+    const QImage image = reader.read();
+    if (image.isNull())
     {
         return QImage();
     }
@@ -66,16 +81,26 @@ QImage CoverImage(const QByteArray& bytes, int px, qreal radiusPx)
     return out;
 }
 
+constexpr int kCoverThreads = 3;
 constexpr int kMaxWaiting = 400;    // further back than this, a scrolled-past row isn't worth reading
-constexpr int kMaxCachedCovers = 4000;
+constexpr int kCoverCacheMb = 64;   // a few screens of the biggest covers, thousands of the small ones
+constexpr int kGeneratedCacheMb = 24;
 
-} // namespace
+void Keep(QCache<QString, QPixmap>& cache, const QString& key, const QPixmap& pixmap)
+{
+    cache.insert(key, new QPixmap(pixmap), qMax(1, pixmap.width() * pixmap.height() * 4 / 1024));
+}
 
-// --- CoverCache --------------------------------------------------------------------
+}
+
+// CoverCache
 
 CoverCache::CoverCache(QObject* parent) : QObject(parent)
 {
-    m_pool.setMaxThreadCount(2);
+    m_pixmaps.setMaxCost(kCoverCacheMb * 1024);
+    m_generated.setMaxCost(kGeneratedCacheMb * 1024);
+    m_pool.setMaxThreadCount(kCoverThreads);
+    m_pool.setThreadPriority(QThread::LowPriority); // scrolling and playback come first
     // Covers arrive one by one; the views repaint for a batch of them.
     m_notify.setSingleShot(true);
     m_notify.setInterval(60);
@@ -93,10 +118,9 @@ QPixmap CoverCache::cover(const QString& path, int size, qreal radius, const QSt
     if (!path.isEmpty())
     {
         const QString key = QStringLiteral("%1|%2|%3").arg(path).arg(size).arg(radius);
-        const auto it = m_pixmaps.constFind(key);
-        if (it != m_pixmaps.constEnd())
+        if (const QPixmap* cached = m_pixmaps.object(key))
         {
-            return *it;
+            return *cached;
         }
         if (!m_noCover.contains(key) && !m_pending.contains(key))
         {
@@ -111,25 +135,32 @@ QPixmap CoverCache::cover(const QString& path, int size, qreal radius, const QSt
     }
 
     const QString generatedKey = QStringLiteral("%1|%2|%3|%4").arg(seed).arg(size).arg(radius).arg(static_cast<int>(mark));
-    auto it = m_generated.find(generatedKey);
-    if (it == m_generated.end())
+    if (const QPixmap* cached = m_generated.object(generatedKey))
     {
-        it = m_generated.insert(generatedKey, theme::generatedArt(seed, size, radius, mark));
+        return *cached;
     }
-    return *it;
+    const QPixmap art = theme::generatedArt(seed, size, radius, mark);
+    Keep(m_generated, generatedKey, art);
+    return art;
 }
 
 void CoverCache::invalidate(const QString& path)
 {
     const QString prefix = path + '|';
-    m_pixmaps.removeIf([&prefix](const auto& entry) { return entry.key().startsWith(prefix); });
+    for (const QString& key : m_pixmaps.keys())
+    {
+        if (key.startsWith(prefix))
+        {
+            m_pixmaps.remove(key);
+        }
+    }
     m_noCover.removeIf([&prefix](const QString& key) { return key.startsWith(prefix); });
 }
 
 void CoverCache::startNext()
 {
     const qreal dpr = qApp->devicePixelRatio();
-    while (m_running < 2 && !m_waiting.isEmpty())
+    while (m_running < kCoverThreads && !m_waiting.isEmpty())
     {
         const Request request = m_waiting.takeLast(); // the most recently painted first
         ++m_running;
@@ -146,13 +177,9 @@ void CoverCache::startNext()
                 }
                 else
                 {
-                    if (m_pixmaps.size() > kMaxCachedCovers)
-                    {
-                        m_pixmaps.clear();
-                    }
                     QPixmap pixmap = QPixmap::fromImage(image);
                     pixmap.setDevicePixelRatio(dpr);
-                    m_pixmaps.insert(request.key, pixmap);
+                    Keep(m_pixmaps, request.key, pixmap);
                     if (!m_notify.isActive())
                     {
                         m_notify.start();
@@ -164,24 +191,9 @@ void CoverCache::startNext()
     }
 }
 
-// --- Tracks table ------------------------------------------------------------------
+// Tracks table
 
-bool TrackTableItem::operator<(const QTableWidgetItem& other) const
-{
-    const QVariant a = data(kTrackSortRole);
-    const QVariant b = other.data(kTrackSortRole);
-    if (a.isValid() && b.isValid())
-    {
-        if (a.typeId() == QMetaType::QString)
-        {
-            return QString::localeAwareCompare(a.toString(), b.toString()) < 0;
-        }
-        return QVariant::compare(a, b) == QPartialOrdering::Less;
-    }
-    return QString::localeAwareCompare(text(), other.text()) < 0;
-}
-
-TracksTableDelegate::TracksTableDelegate(QTableWidget* table, CoverCache* covers)
+TracksTableDelegate::TracksTableDelegate(TracksTable* table, CoverCache* covers)
     : QStyledItemDelegate(table), m_table(table), m_covers(covers)
 {
     m_t = theme::tokens(true);
@@ -354,7 +366,7 @@ bool TracksTableDelegate::eventFilter(QObject* watched, QEvent* event)
     return false;
 }
 
-// Grey placeholder rows in the columns' places, fading out down the list.
+// Grey placeholder rows, fading out down the list.
 void TracksTableDelegate::paintSkeleton(QPainter* p) const
 {
     using namespace tracks_column;
@@ -397,7 +409,7 @@ void TracksTableDelegate::paintSkeleton(QPainter* p) const
     p->setOpacity(1.0);
 }
 
-// --- Selection bar -----------------------------------------------------------------
+// Selection bar
 
 SelectionActionBar::SelectionActionBar(QWidget* parent) : QFrame(parent)
 {
@@ -461,7 +473,7 @@ void SelectionActionBar::setCloseIcon(const QIcon& icon)
     m_closeButton->setIcon(icon);
 }
 
-// --- A-Z index ---------------------------------------------------------------------
+// A-Z index
 
 namespace {
 constexpr int kLetterPitch = 13; // 10 px letter + 3 px gap
@@ -534,7 +546,7 @@ void AlphabetIndex::mousePressEvent(QMouseEvent* event)
     emit letterClicked(letterAt(event->position().toPoint().y()));
 }
 
-// --- Album grid --------------------------------------------------------------------
+// Album grid
 
 namespace {
 constexpr int kGridGap = 18;
@@ -711,7 +723,7 @@ void AlbumGrid::mouseMoveEvent(QMouseEvent* event)
     {
         m_hover = index;
         setCursor(index >= 0 ? Qt::PointingHandCursor : Qt::ArrowCursor);
-        setToolTip(index >= 0 ? m_albums[index].name : QString());
+        setToolTip(index >= 0 ? theme::plainToolTip(m_albums[index].name) : QString());
         update();
     }
 }
@@ -756,7 +768,7 @@ void AlbumGrid::contextMenuEvent(QContextMenuEvent* event)
     }
 }
 
-// --- Album panel -------------------------------------------------------------------
+// Album panel
 
 namespace {
 constexpr int kPanelPadding = 18;
@@ -774,7 +786,9 @@ AlbumPanel::AlbumPanel(CoverCache* covers, QWidget* parent) : QWidget(parent), m
 
     m_title = new QLabel(this);
     m_title->setFont(PixelFont(font(), 22, QFont::Medium));
+    m_title->setTextFormat(Qt::PlainText);
     m_details = new QLabel(this);
+    m_details->setTextFormat(Qt::PlainText);
     m_details->setObjectName("SoftLabel");
     m_details->setFont(PixelFont(font(), 13));
 
@@ -810,8 +824,9 @@ void AlbumPanel::setColors(const theme::Tokens& tokens, const QIcon& play, const
 
 void AlbumPanel::setAlbum(const QString& title, const QString& details, const QVector<TrackInfo>& tracks)
 {
+    m_wholeTitle = title;
     m_title->setText(title);
-    m_title->setToolTip(title);
+    m_title->setToolTip(theme::plainToolTip(title));
     m_details->setText(details);
     m_tracks = tracks;
     m_hoverTrack = -1;
@@ -832,7 +847,7 @@ void AlbumPanel::setPlayingPath(const QString& path)
 void AlbumPanel::setNotchX(int x)
 {
     m_notchX = x;
-    // Lay the header out for the current width (the grid sets the geometry first).
+    // The grid sets the geometry first.
     const QRect content = rect().adjusted(kPanelPadding, kNotch + kPanelPadding, -kPanelPadding, -kPanelPadding);
     const int textLeft = content.left() + kPanelCover + 22;
     int buttonsRight = content.right() + 1;
@@ -846,7 +861,7 @@ void AlbumPanel::setNotchX(int x)
     buttonsRight -= m_shuffle->width() + 12;
     const int textWidth = qMax(40, buttonsRight - textLeft);
     m_title->setGeometry(textLeft, content.top() - 2, textWidth, 28);
-    m_title->setText(m_title->fontMetrics().elidedText(m_title->toolTip(), Qt::ElideRight, textWidth));
+    m_title->setText(m_title->fontMetrics().elidedText(m_wholeTitle, Qt::ElideRight, textWidth));
     m_details->setGeometry(textLeft, content.top() + 28, textWidth, 18);
     update();
 }
@@ -912,9 +927,9 @@ void AlbumPanel::paintEvent(QPaintEvent*)
 
     const QRect cover(kPanelPadding, kNotch + kPanelPadding, kPanelCover, kPanelCover);
     const QString coverPath = m_tracks.isEmpty() ? QString() : m_tracks.first().path;
-    p.drawPixmap(cover, m_covers->cover(coverPath, kPanelCover, 8, m_title->toolTip(), theme::Icon::Album));
+    p.drawPixmap(cover, m_covers->cover(coverPath, kPanelCover, 8, m_wholeTitle, theme::Icon::Album));
 
-    // The tracks, two columns filled top to bottom.
+    // Two columns, filled top to bottom.
     const QRect list = trackListRect();
     const int rows = rowCount();
     const int columnWidth = (list.width() - kTrackColumnGap) / 2;
@@ -979,7 +994,7 @@ void AlbumPanel::leaveEvent(QEvent*)
     }
 }
 
-// --- Artist rows -------------------------------------------------------------------
+// Artist rows
 
 ArtistRowDelegate::ArtistRowDelegate(CoverCache* covers, QObject* parent)
     : QStyledItemDelegate(parent), m_covers(covers), m_t(theme::tokens(true))
@@ -1022,7 +1037,7 @@ void ArtistRowDelegate::paint(QPainter* p, const QStyleOptionViewItem& option, c
     p->restore();
 }
 
-// --- Most played -------------------------------------------------------------------
+// Most played
 
 namespace {
 constexpr int kRankedRowHeight = 42;
@@ -1093,7 +1108,7 @@ void MostPlayedList::paintEvent(QPaintEvent*)
         p.setPen(m_t.muted);
         p.drawText(QRect(inner.left(), row.top(), 16, row.height()), Qt::AlignRight | Qt::AlignVCenter, QString::number(i + 1));
 
-        const int timeWidth = 44;
+        const int timeWidth = 60;
         const int playsWidth = 90;
         const int restLeft = inner.left() + 30;
         const int restWidth = inner.width() - 30 - timeWidth - playsWidth;
@@ -1175,4 +1190,4 @@ QString FormatLongDuration(double seconds)
     return QObject::tr("%1 min").arg(minutes);
 }
 
-} // namespace audioforge
+}

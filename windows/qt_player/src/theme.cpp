@@ -1,15 +1,18 @@
-#include "audioforge/theme.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/accents.hpp"
 
+#include <QApplication>
 #include <QFile>
 #include <QHash>
 #include <QLinearGradient>
 #include <QRadialGradient>
 #include <QPainter>
 #include <QSvgRenderer>
+#include <QTextDocument>
 
 #include <initializer_list>
 
-namespace audioforge::theme {
+namespace dusktune::theme {
 
 namespace {
 
@@ -20,7 +23,6 @@ QColor Mix(const QColor& a, const QColor& b, qreal amountOfA)
                             a.blueF() * amountOfA + b.blueF() * (1 - amountOfA));
 }
 
-// The two in-between text tones come from text and muted.
 Tokens WithMixes(Tokens t)
 {
     t.textSoft = Mix(t.text, t.muted, 0.35);
@@ -28,11 +30,9 @@ Tokens WithMixes(Tokens t)
     return t;
 }
 
-} // namespace
-
-const Tokens& tokens(bool dark)
+const Tokens& BaseTokens(bool dark)
 {
-    // "Midnight" -- near-black warm neutrals with a soft peach accent.
+    // Near-black warm neutrals with a soft peach accent.
     static const Tokens darkTokens = WithMixes({
         QColor(15, 12, 13),    // bg
         QColor(11, 9, 10),     // sidebar
@@ -46,7 +46,7 @@ const Tokens& tokens(bool dark)
         QColor(27, 18, 16),    // accentText
         {}, {},
     });
-    // Warm cream counterpart -- accent darkened so it still reads on white.
+    // Warm cream; the accent is darker so it still reads on white.
     static const Tokens lightTokens = WithMixes({
         QColor(248, 243, 239),
         QColor(240, 233, 227),
@@ -63,8 +63,84 @@ const Tokens& tokens(bool dark)
     return dark ? darkTokens : lightTokens;
 }
 
-// Fusion honors the palette for everything the stylesheet doesn't cover
-// (checkbox indicators, dialogs' default backgrounds, disabled text, ...).
+Look g_look;
+Tokens g_tokens[2] = {BaseTokens(false), BaseTokens(true)}; // BaseTokens with g_look applied: light, dark
+
+}
+
+Tokens tokensWith(bool dark, const Look& look)
+{
+    Tokens t = BaseTokens(dark);
+    if (dark && look.pureBlack)
+    {
+        t.bg = t.sidebar = QColor(0, 0, 0); // cards and the player bar stay raised above it
+    }
+    if (look.accent.isValid())
+    {
+        // Accent text sits on all of these; the selected row is surfaceHi.
+        const AccentTones tones = accentTones(look.accent, dark, {t.bg, t.sidebar, t.surface, t.surfaceHi});
+        t.accent = tones.accent;
+        t.accentHover = tones.accentHover;
+        t.accentText = tones.accentText;
+    }
+    return t;
+}
+
+void setLook(const Look& look)
+{
+    g_look = look;
+    g_tokens[0] = tokensWith(false, look);
+    g_tokens[1] = tokensWith(true, look);
+}
+
+const Look& look()
+{
+    return g_look;
+}
+
+const Tokens& tokens(bool dark)
+{
+    return g_tokens[dark ? 1 : 0];
+}
+
+Notifier* Notifier::instance()
+{
+    static Notifier notifier;
+    return &notifier;
+}
+
+QColor nowPlayingAccent(bool dark)
+{
+    return tokens(dark || g_look.accent.isValid()).accent;
+}
+
+QColor nowPlayingAccentText(bool dark)
+{
+    return tokens(dark || g_look.accent.isValid()).accentText;
+}
+
+QString nowPlayingStyleSheet(bool dark)
+{
+    const Tokens& t = tokens(true);
+    QString css = QStringLiteral("QPushButton#PillToggle:checked { color: %1; background: %2; border-color: %2; }")
+                      .arg(t.accentText.name(), t.accent.name());
+    if (!dark && g_look.accent.isValid())
+    {
+        // The app's sheet has the light-mode tone.
+        css += QStringLiteral("QPushButton#BigPlayButton { background: %1; }"
+                              "QPushButton#BigPlayButton:hover { background: %2; }"
+                              "QPushButton#BigPlayButton:disabled { background: %3; }")
+                   .arg(t.accent.name(), t.accentHover.name(), tokens(false).surfaceHi.name());
+    }
+    if (dark && g_look.pureBlack)
+    {
+        css += QStringLiteral("QWidget#NowPlayingContent { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,"
+                              " stop:0 rgba(0,0,0,89), stop:1 rgba(0,0,0,204)); }");
+    }
+    return css;
+}
+
+// Fusion takes from the palette what the stylesheet doesn't cover (indicators, dialogs, disabled text).
 QPalette palette(bool dark)
 {
     const Tokens& t = tokens(dark);
@@ -111,6 +187,8 @@ QLabel#PageSubtitle { color: @muted; font-size: 12px; }
 QLabel#SoftLabel { color: @textSoft; }
 QLabel#Caption { color: @muted; font-size: 10px; font-weight: 500; }
 QLabel#MiniSubtitle { color: @muted; font-size: 12px; }
+QLabel#MiniPlayingOn { color: @accent; font-size: 11px; font-weight: 500; }
+QMenu#PlayOnMenu::item:disabled { color: @muted; }
 QLabel#NavCount { color: @muted; font-size: 11px; background: transparent; }
 QLabel#EmptyTile { background: @surfaceHi; border-radius: 14px; }
 QLabel#EmptyTitle { color: @text; font-size: 21px; font-weight: 500; }
@@ -208,7 +286,7 @@ QProgressBar { background: @surfaceHi; border: none; border-radius: 3px; min-hei
 QProgressBar::chunk { background: @accent; border-radius: 3px; }
 
 QFrame#QueuePanel { background: @surface; border: 1px solid @border; border-radius: 16px; }
-QLabel#PanelTitle { color: @text; font-family: "Playfair Display", Georgia, serif; font-size: 24px; font-weight: 500; }
+QLabel#PanelTitle { color: @text; font-family: "Playfair Display", @chinese, Georgia, serif; font-size: 24px; font-weight: 500; }
 QLabel#Toast { background: @surfaceHi; color: @text; border: 1px solid @border; border-radius: 12px; padding: 9px 18px; }
 QTableCornerButton::section { background: transparent; border: none; }
 
@@ -228,6 +306,7 @@ QSlider::sub-page:horizontal { background: @accent; border-radius: 2px; }
 QSlider::add-page:horizontal { background: @surfaceHi; border-radius: 2px; }
 QSlider::handle:horizontal { background: @text; width: 12px; height: 12px; margin: -4px 0; border-radius: 6px; }
 QSlider::handle:horizontal:hover { background: @accent; }
+QSlider#CenteredSlider::sub-page:horizontal { background: @surfaceHi; }
 QSlider::groove:vertical { width: 4px; background: @surfaceHi; border-radius: 2px; }
 QSlider::add-page:vertical { background: @accent; border-radius: 2px; }
 QSlider::sub-page:vertical { background: @surfaceHi; border-radius: 2px; }
@@ -237,8 +316,17 @@ QSlider::sub-page:horizontal:disabled, QSlider::add-page:vertical:disabled { bac
 QSlider::handle:disabled { background: @muted; }
 
 QCheckBox { color: @text; spacing: 8px; }
+QCheckBox::indicator, QRadioButton::indicator, QListView::indicator { width: 12px; height: 12px; background: @surface; border: 1px solid @muted; border-radius: 3px; }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover, QCheckBox::indicator:focus, QRadioButton::indicator:focus { border-color: @accent; }
+QCheckBox::indicator:checked, QListView::indicator:checked { background: @accent; border-color: @accent; image: url(@tick); }
+QRadioButton::indicator { border-radius: 7px; }
+QRadioButton::indicator:checked { width: 6px; height: 6px; background: @accentText; border: 4px solid @accent; }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: @border; }
+QCheckBox::indicator:checked:disabled { background: @muted; border-color: @muted; }
+QRadioButton::indicator:checked:disabled { background: @surface; border-color: @muted; }
 QComboBox { background: @surface; color: @text; border: 1px solid @border; border-radius: 10px; padding: 6px 30px 6px 12px; }
 QComboBox:hover { border-color: @accent; }
+QComboBox:disabled { color: @muted; border-color: @border; }
 QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: center right; width: 26px; border: none; background: transparent; }
 QComboBox::down-arrow { image: url(@comboArrow); width: 14px; height: 14px; }
 QComboBox::down-arrow:on { top: 1px; }
@@ -248,6 +336,12 @@ QMenu { background: @surfaceHi; color: @text; border: 1px solid @border; border-
 QMenu::item { padding: 6px 18px; border-radius: 6px; }
 QMenu::item:selected { background: @accent; color: @accentText; }
 )";
+
+    if (dark && g_look.pureBlack)
+    {
+        // Up Next's rows sit on the window colour: black there would cut through its raised, rounded panel.
+        css += QStringLiteral("QFrame#QueuePanel QScrollArea > QWidget > QWidget { background: transparent; }\n");
+    }
 
     // Longest names first so "@accentHover" isn't eaten by "@accent".
     const std::initializer_list<std::pair<const char*, QColor>> replacements = {
@@ -259,6 +353,10 @@ QMenu::item:selected { background: @accent; color: @accentText; }
     };
     // Qt stylesheets can't recolour an image, so each theme has its own arrow.
     css.replace(QLatin1String("@comboArrow"), dark ? QLatin1String(":/icons/ui/combo-arrow-dark.svg") : QLatin1String(":/icons/ui/combo-arrow-light.svg"));
+    // The tick is on the accent, which can be light or dark in either theme.
+    css.replace(QLatin1String("@tick"), t.accentText.lightness() > 127 ? QLatin1String(":/icons/ui/tick-light.svg") : QLatin1String(":/icons/ui/tick-dark.svg"));
+    // Playfair has no Chinese, and what Windows falls back to mixes several fonts in one title.
+    css.replace(QLatin1String("@chinese"), QLatin1Char('"') + QApplication::font().families().value(1, QStringLiteral("Microsoft YaHei UI")) + QLatin1Char('"'));
     for (const auto& [name, color] : replacements)
     {
         css.replace(QLatin1String(name), color.name());
@@ -320,16 +418,18 @@ QString IconFileName(Icon kind)
         case Icon::Star:         return "star";
         case Icon::StarFilled:   return "star-filled";
         case Icon::Chapters:     return "chapters";
+        case Icon::Bookmark:     return "bookmark";
+        case Icon::Pencil:       return "pencil";
+        case Icon::PlayOn:       return "play-on";
+        case Icon::Sync:         return "sync";
     }
     return QString();
 }
 
-// The SVGs (resources/ui/) are drawn in "currentColor"; that keyword
-// is swapped for a concrete color before rendering, so one file serves
-// every theme and button state.
+// The SVGs are drawn in "currentColor", swapped for the real one before rendering.
 QPixmap RenderIcon(Icon kind, const QColor& color, int logicalSize, qreal dpr)
 {
-    static QHash<int, QByteArray> sources; // raw SVG text, read from the resource once per icon
+    static QHash<int, QByteArray> sources; // raw SVG text, by icon
     auto it = sources.find(static_cast<int>(kind));
     if (it == sources.end())
     {
@@ -351,8 +451,7 @@ QPixmap RenderIcon(Icon kind, const QColor& color, int logicalSize, qreal dpr)
         renderer.render(&p, QRectF(0, 0, px, px));
     }
 
-    // QIcon's alpha comes from the color itself (e.g. disabled states),
-    // so apply it here -- hex names above drop the alpha channel.
+    // The hex name above drops the alpha channel, so it's applied here.
     if (color.alpha() < 255)
     {
         QPainter p(&pixmap);
@@ -363,7 +462,7 @@ QPixmap RenderIcon(Icon kind, const QColor& color, int logicalSize, qreal dpr)
     pixmap.setDevicePixelRatio(dpr);
     return pixmap;
 }
-} // namespace
+}
 
 QIcon icon(Icon kind, const QColor& normal, const QColor& checked, const QColor& disabled, int logicalSize)
 {
@@ -405,7 +504,6 @@ QPixmap generatedArt(const QString& seed, int logicalSize, qreal radius, Icon ma
     p.setPen(Qt::NoPen);
     p.setBrush(gradient);
     p.drawRoundedRect(QRectF(0, 0, px, px), radius * kDpr, radius * kDpr);
-    // A soft glow in the upper left.
     QRadialGradient glow(px * 0.25, px * 0.2, px * 0.7);
     glow.setColorAt(0.0, QColor(255, 255, 255, 60));
     glow.setColorAt(1.0, QColor(255, 255, 255, 0));
@@ -420,6 +518,12 @@ QPixmap generatedArt(const QString& seed, int logicalSize, qreal radius, Icon ma
     return pixmap;
 }
 
+QString plainToolTip(const QString& text)
+{
+    return Qt::mightBeRichText(text) ? QStringLiteral("<span>") + text.toHtmlEscaped().replace('\n', QLatin1String("<br>")) + QStringLiteral("</span>")
+                                     : text;
+}
+
 QPixmap roundedPixmap(const QPixmap& source, qreal radius)
 {
     if (source.isNull())
@@ -430,12 +534,13 @@ QPixmap roundedPixmap(const QPixmap& source, qreal radius)
     QPixmap result(source.size());
     result.fill(Qt::transparent);
 
-    // Filling a rounded rect with the image as its brush (rather than
-    // clipping) keeps the corners antialiased.
+    // The image as a brush, not a clip, keeps the corners antialiased.
     QPainter p(&result);
     p.setRenderHint(QPainter::Antialiasing);
     p.setPen(Qt::NoPen);
-    p.setBrush(QBrush(source));
+    QPixmap pixels = source;
+    pixels.setDevicePixelRatio(1.0); // a brush of a high-DPI picture is drawn smaller, and tiled
+    p.setBrush(QBrush(pixels));
     const qreal r = radius * source.devicePixelRatio();
     p.drawRoundedRect(QRectF(QPointF(0, 0), QSizeF(source.size())), r, r);
     p.end();
@@ -444,4 +549,4 @@ QPixmap roundedPixmap(const QPixmap& source, qreal radius)
     return result;
 }
 
-} // namespace audioforge::theme
+}

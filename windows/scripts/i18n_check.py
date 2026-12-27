@@ -23,8 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SOURCES = [ROOT / "qt_player", ROOT / "common"]
 I18N = ROOT / "resources" / "i18n"
 
-# Qt's own button texts (QMessageBox, QDialogButtonBox, text-field menus) are
-# looked up the same way; the files may translate these too.
+# Qt's own button texts are looked up the same way, so the files may translate these too.
 QT_STRINGS = {
     "OK", "Cancel", "Close", "&Yes", "&No", "Yes", "No", "Apply", "Save", "&OK", "&Cancel", "&Close",
     "&Undo", "&Redo", "Cu&t", "&Copy", "&Paste", "Delete", "Select All",
@@ -56,7 +55,7 @@ def unescape(body):
         else:
             out.append({"n": "\n", "t": "\t", '"': '"', "'": "'", "\\": "\\"}.get(n, n))
             i += 2
-    # The literals are UTF-8 in the source; \x escapes would be bytes of it.
+    # The source has non-ASCII text directly as UTF-8. UTF-8 bytes written as \x escapes would come out wrong.
     return "".join(out)
 
 
@@ -83,8 +82,7 @@ def source_strings():
 
 
 def main():
-    # The strings include "·", "…" and Chinese; a Windows console or pipe
-    # defaults to a codepage that can't print them.
+    # A Windows console or pipe defaults to a codepage that can't print "…" or Chinese.
     sys.stdout.reconfigure(encoding="utf-8")
     strings = source_strings()
     if "--keys" in sys.argv:

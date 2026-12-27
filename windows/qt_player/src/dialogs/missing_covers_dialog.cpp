@@ -1,8 +1,8 @@
-#include "audioforge/dialogs/missing_covers_dialog.hpp"
-#include "audioforge/media_mux.hpp"
-#include "audioforge/online_lookup.hpp"
-#include "audioforge/track_metadata.hpp"
-#include "audioforge/widgets/online_views.hpp"
+#include "dusktune/dialogs/missing_covers_dialog.hpp"
+#include "dusktune/media_mux.hpp"
+#include "dusktune/online_lookup.hpp"
+#include "dusktune/track_metadata.hpp"
+#include "dusktune/widgets/online_views.hpp"
 
 #include <QApplication>
 #include <QHBoxLayout>
@@ -15,7 +15,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 constexpr int kChecksPerTick = 8;
@@ -69,7 +69,7 @@ MissingCoversDialog::MissingCoversDialog(QNetworkAccessManager* network, const Q
     l->addLayout(buttons);
     connect(m_list, &QListWidget::itemChanged, this, &MissingCoversDialog::updateButtons);
 
-    // First which ones have no cover (reading tags: a few per tick, so the window stays responsive).
+    // Reading tags is slow: a few per tick, so the window stays responsive.
     m_checkTimer = new QTimer(this);
     m_checkTimer->setInterval(0);
     connect(m_checkTimer, &QTimer::timeout, this, &MissingCoversDialog::checkSome);
@@ -212,4 +212,4 @@ void MissingCoversDialog::save()
     emit coversSaved(written);
 }
 
-} // namespace audioforge
+}

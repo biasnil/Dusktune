@@ -1,6 +1,6 @@
-#include "audioforge/widgets/up_next_panel.hpp"
-#include "audioforge/theme.hpp"
-#include "audioforge/track_metadata.hpp"
+#include "dusktune/widgets/up_next_panel.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/track_metadata.hpp"
 
 #include <QAbstractItemModel>
 #include <QEvent>
@@ -16,7 +16,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -28,17 +28,16 @@ constexpr int kDurationRole = Qt::UserRole + 2;
 constexpr int kCurrentRole = Qt::UserRole + 3;
 constexpr int kPathRole = Qt::UserRole + 4;
 constexpr int kDimRole = Qt::UserRole + 5;         // History rows are drawn faded
-constexpr int kMaxUpcomingCovers = 60;           // covers further down stay placeholders (cheap to show 300 rows)
+constexpr int kMaxUpcomingCovers = 60;           // covers further down stay placeholders
 
 
-// One track row: cover, title over artist, length on the right -- the iOS SongRow.
+// Cover, title over artist, length on the right, like the iOS app's SongRow.
 class TrackRowDelegate : public QStyledItemDelegate
 {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
 
-    // Set explicitly: the list's stylesheet (selection-background-color) repurposes
-    // the palette's Highlight role, so it can't carry the accent.
+    // The list's stylesheet changes the palette's Highlight, so that can't carry the accent.
     static inline QColor accent = QColor(240, 195, 164);
 
     QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override
@@ -130,7 +129,7 @@ QPixmap Thumbnail(const QByteArray& bytes)
     return theme::roundedPixmap(cropped, 6);
 }
 
-} // namespace
+}
 
 UpNextPanel::UpNextPanel(QWidget* parent) : QFrame(parent)
 {
@@ -227,7 +226,7 @@ UpNextPanel::UpNextPanel(QWidget* parent) : QFrame(parent)
     l->addWidget(m_footer);
     l->addStretch();
 
-    // Drag-reordering Playing Next: the list moves the row itself; the queue follows.
+    // The list moves the row itself; the queue follows.
     connect(m_playingNextList->model(), &QAbstractItemModel::rowsMoved, this,
             [this](const QModelIndex&, int start, int, const QModelIndex&, int row) {
         if (m_rebuilding)
@@ -235,8 +234,7 @@ UpNextPanel::UpNextPanel(QWidget* parent) : QFrame(parent)
             return;
         }
         const int to = row > start ? row - 1 : row;
-        // Re-emitted on the next event-loop turn: PlayerWindow rebuilds this
-        // list in response, which mustn't happen inside the model's own move.
+        // Later: PlayerWindow rebuilds this list in response, which mustn't happen inside the model's own move.
         QTimer::singleShot(0, this, [this, start, to]() { emit movePlayingNext(start, to); });
     });
 
@@ -291,7 +289,7 @@ QListWidgetItem* UpNextPanel::makeItem(const TrackInfo& track, bool isCurrent, i
     item->setData(kCurrentRole, isCurrent);
     item->setData(kPathRole, track.path);
     item->setData(kDataRole, data);
-    item->setToolTip(track.title + (track.artist.isEmpty() ? QString() : " — " + track.artist));
+    item->setToolTip(theme::plainToolTip(track.title + (track.artist.isEmpty() ? QString() : " — " + track.artist)));
     auto cached = m_covers.constFind(track.path);
     item->setData(Qt::DecorationRole, cached != m_covers.constEnd() && !cached->isNull() ? *cached : m_placeholder);
     return item;
@@ -405,7 +403,7 @@ void UpNextPanel::setHeaderIcons(const QIcon& more, const QIcon& close)
     m_closeButton->setIcon(close);
 }
 
-// A few covers per event-loop turn, so a long queue never stalls the UI.
+// A few per event-loop turn, so a long queue never stalls the UI.
 void UpNextPanel::loadNextCovers()
 {
     for (int n = 0; n < 4 && !m_coverQueue.isEmpty(); ++n)
@@ -489,4 +487,4 @@ bool UpNextPanel::eventFilter(QObject* watched, QEvent* event)
     return QFrame::eventFilter(watched, event);
 }
 
-} // namespace audioforge
+}

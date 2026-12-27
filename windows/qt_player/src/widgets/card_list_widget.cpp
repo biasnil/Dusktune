@@ -1,6 +1,6 @@
-#include "audioforge/widgets/card_list_widget.hpp"
+#include "dusktune/widgets/card_list_widget.hpp"
 
-namespace audioforge {
+namespace dusktune {
 
 CardListWidget::CardListWidget(const QSize& iconSize, const QSize& gridSize, QWidget* parent) : QListWidget(parent)
 {
@@ -52,4 +52,4 @@ void CardListWidget::updateGeometries()
     }
 }
 
-} // namespace audioforge
+}

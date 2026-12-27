@@ -1,4 +1,4 @@
-#include "audioforge/wallpaper_library.hpp"
+#include "dusktune/wallpaper_library.hpp"
 
 #include <QDir>
 #include <QFile>
@@ -8,12 +8,11 @@
 #include <QStandardPaths>
 #include <QUuid>
 
-namespace audioforge {
+namespace dusktune {
 
 QString WallpaperLibrary::wallpapersJsonPath()
 {
-    // Same %APPDATA%\AudioForge\ folder AudioForge.ini and warnings.log
-    // already live in (see ErrorReporter::appendToLog in warnings.cpp).
+    // The folder of Dusktune.ini and warnings.log.
     QString dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     QDir().mkpath(dir);
     return dir + "/wallpapers.json";
@@ -24,7 +23,6 @@ bool WallpaperLibrary::load()
     QFile file(wallpapersJsonPath());
     if (!file.open(QIODevice::ReadOnly))
     {
-        // No file yet (first run) -- not an error, just start empty.
         return false;
     }
 
@@ -101,7 +99,7 @@ QString WallpaperLibrary::resolveVideoFor(const QString& trackPath) const
             return entry.videoPath;
         }
     }
-    return m_globalVideoPath; // may be empty -- "no wallpaper" is valid
+    return m_globalVideoPath; // may be empty: no wallpaper
 }
 
-} // namespace audioforge
+}

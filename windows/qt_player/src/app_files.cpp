@@ -1,5 +1,6 @@
-#include "audioforge/app_files.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -11,12 +12,11 @@
 #include <QSettings>
 #include <QUrl>
 
-namespace audioforge {
+namespace dusktune {
 
 QString AppDataFolder()
 {
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge");
-    return QFileInfo(settings.fileName()).absolutePath();
+    return QFileInfo(AppSettings().fileName()).absolutePath();
 }
 
 QJsonObject ReadJsonFile(const QString& path)
@@ -49,4 +49,4 @@ void ShowInFileManager(const QString& path)
 #endif
 }
 
-} // namespace audioforge
+}

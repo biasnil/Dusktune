@@ -1,14 +1,14 @@
 # Terma dan Syarat
 
-Terma ini terpakai pada apl AudioForge untuk Windows. Dengan menggunakan apl ini, anda bersetuju dengannya.
+Terma ini terpakai pada apl Dusktune untuk Windows. Dengan menggunakan apl ini, anda bersetuju dengannya.
 
 ## Tiada jaminan
 
-AudioForge disediakan "seadanya", tanpa sebarang jaminan, sama ada nyata atau tersirat, termasuk kesesuaian untuk tujuan tertentu. Pembangun tidak bertanggungjawab atas sebarang kerosakan atau kehilangan akibat penggunaannya.
+Dusktune disediakan "seadanya", tanpa sebarang jaminan, sama ada nyata atau tersirat, termasuk kesesuaian untuk tujuan tertentu. Pembangun tidak bertanggungjawab atas sebarang kerosakan atau kehilangan akibat penggunaannya.
 
 ## Fail anda
 
-AudioForge boleh mengedit tag dan kulit album dalam fail muzik anda, dan mengalihkan fail ke Tong Kitar Semula apabila anda memintanya. Anda bertanggungjawab atas fail yang anda edit atau alih keluar. Simpan sandaran muzik yang penting bagi anda.
+Dusktune boleh mengedit tag dan kulit album dalam fail muzik anda, dan mengalihkan fail ke Tong Kitar Semula apabila anda memintanya. Anda bertanggungjawab atas fail yang anda edit atau alih keluar. Simpan sandaran muzik yang penting bagi anda.
 
 ## Perkhidmatan lain
 
@@ -16,7 +16,7 @@ Lirik datang daripada LRCLIB dan, jika anda menambah kunci anda sendiri, Musixma
 
 ## Kod sumber
 
-Kod sumber diterbitkan di [github.com/biasnil/Audio-Forge](https://github.com/biasnil/Audio-Forge). Lesen yang terpakai ada dalam repositori tersebut.
+Kod sumber diterbitkan di [github.com/biasnil/Dusktune](https://github.com/biasnil/Dusktune). Lesen yang terpakai ada dalam repositori tersebut.
 
 Apl ini mengandungi komponen pihak ketiga di bawah lesen masing-masing, yang disenaraikan di bawah Penghargaan.
 

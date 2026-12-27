@@ -1,6 +1,6 @@
-#include "audioforge/update_checker.hpp"
-#include "audioforge/app_info.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/update_checker.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QDateTime>
 #include <QJsonArray>
@@ -16,16 +16,11 @@
 
 #include <array>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 constexpr qint64 kAutoCheckIntervalMs = 24LL * 60 * 60 * 1000;
-
-QSettings AppSettings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge");
-}
 
 // "1.4.0" / "v1.4" -> {1, 4, 0}; a trailing letter ("1.1.1a") is ignored.
 std::optional<std::array<int, 3>> ParseVersion(const QString& text)
@@ -49,7 +44,7 @@ QString ReleasePage(const QString& tag)
     return QString("%1/releases/tag/%2").arg(app::kRepoUrl, tag);
 }
 
-} // namespace
+}
 
 std::optional<int> CompareVersions(const QString& a, const QString& b)
 {
@@ -87,7 +82,7 @@ std::optional<ReleaseInfo> NewestDesktopRelease(const QByteArray& json, const QS
         const QString tag = release.value("tag_name").toString();
         if (!ParseVersion(tag))
         {
-            continue; // "Androidv1.4.0" and anything else that isn't a plain version
+            continue; // "Androidv1.4.0" or anything else that isn't a plain version
         }
         const QString version = tag.startsWith('v', Qt::CaseInsensitive) ? tag.mid(1) : tag;
         if (!best || CompareVersions(version, best->version).value_or(0) > 0)
@@ -106,8 +101,7 @@ std::optional<ReleaseInfo> NewestDesktopRelease(const QByteArray& json, const QS
 UpdateChecker::UpdateChecker(QNetworkAccessManager* network, QObject* parent)
     : QObject(parent), m_network(network), m_dueTimer(new QTimer(this))
 {
-    // What the last successful check found, so the Version row says
-    // "available" straight away -- unless this is that version (or newer).
+    // What the last successful check found, so the Version row shows it at once.
     QSettings settings = AppSettings();
     const QString known = settings.value("latestKnownVersion").toString();
     if (!known.isEmpty() && CompareVersions(known, app::Version()).value_or(0) > 0)
@@ -117,8 +111,7 @@ UpdateChecker::UpdateChecker(QNetworkAccessManager* network, QObject* parent)
         m_releaseUrl = settings.value("latestKnownUrl", ReleasePage(known)).toString();
     }
 
-    // Shortly after startup, then hourly for an app left open for days; each
-    // only asks GitHub once 24 hours have passed since the last check.
+    // Shortly after startup, then hourly for an app left open; GitHub is only asked once 24 hours have passed.
     connect(m_dueTimer, &QTimer::timeout, this, &UpdateChecker::checkIfDue);
     m_dueTimer->start(60 * 60 * 1000);
     QTimer::singleShot(8000, this, &UpdateChecker::checkIfDue);
@@ -183,7 +176,7 @@ void UpdateChecker::runCheck(bool automatic)
         if (!valid)
         {
             ErrorReporter::logOnly("Update check failed: " + reply->errorString());
-            // An automatic check that fails stays quiet: the row keeps what it showed.
+            // A failed automatic check stays quiet: the row keeps what it showed.
             setState(automatic ? before : State::Failed);
             return;
         }
@@ -196,7 +189,7 @@ void UpdateChecker::runCheck(bool automatic)
         m_releaseUrl = newer ? newer->url : QString();
         setState(newer ? State::Available : State::UpToDate);
 
-        // The automatic check tells about each new version once.
+        // The automatic check tells about each version once.
         if (newer && automatic && settings.value("updateNotifiedVersion").toString() != newer->version)
         {
             settings.setValue("updateNotifiedVersion", newer->version);
@@ -211,4 +204,4 @@ void UpdateChecker::setState(State state)
     emit stateChanged();
 }
 
-} // namespace audioforge
+}

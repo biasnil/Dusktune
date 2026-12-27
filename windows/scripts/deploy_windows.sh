@@ -1,28 +1,14 @@
 #!/usr/bin/env bash
-# Builds a self-contained AudioForge folder that runs on a Windows machine
-# with no MSYS2 or Qt installed. Run from the MSYS2 UCRT64 shell after
-# building:
-#
-#   scripts/deploy_windows.sh [path/to/audioforge.exe] [dist-folder]
-#
-# (defaults: build/audioforge.exe -> dist/)
-#
-# Why each step is needed:
-#   - windeployqt6 copies the Qt DLLs and most plugins, but NOT the DLLs
-#     those plugins depend on. The QtMultimedia FFmpeg backend
-#     (multimedia/ffmpegmediaplugin.dll) alone pulls in ~80 codec and
-#     support DLLs from /ucrt64/bin (avcodec, libx264, libvpx, gnutls,
-#     cairo, ...). Without them Qt reports "No QtMultimedia backends
-#     found" and the video wallpaper can't play.
-#   - On MSYS2's Qt 6 the plugin folder is multimedia/ (older Qt versions
-#     used mediaservice/).
-#   - windeployqt6 doesn't always write qt.conf, so it's written here.
+# Builds a Dusktune folder that runs without MSYS2 or Qt. After building, from the MSYS2 UCRT64 shell:
+# scripts/deploy_windows.sh [path/to/dusktune.exe] [dist-folder], by default build/dusktune.exe and dist
+# UCRT=/path/to/msys64/ucrt64 runs it from another shell that has ldd, such as Git Bash.
 set -euo pipefail
 
-EXE="${1:-build/audioforge.exe}"
+EXE="${1:-build/dusktune.exe}"
 DIST="${2:-dist}"
-UCRT_BIN=/ucrt64/bin
-QT_PLUGINS=/ucrt64/share/qt6/plugins
+UCRT="${UCRT:-/ucrt64}"
+UCRT_BIN="$UCRT/bin"
+QT_PLUGINS="$UCRT/share/qt6/plugins"
 
 if [ ! -f "$EXE" ]; then
     echo "error: $EXE not found -- build first, or pass the .exe path" >&2
@@ -36,41 +22,50 @@ EXE_NAME="$(basename "$EXE")"
 echo "== windeployqt6"
 windeployqt6 --release "$DIST/$EXE_NAME"
 
+# Video wallpapers need this plugin. windeployqt6 copies no plugin's own DLLs; the loop below does.
 echo "== QtMultimedia FFmpeg backend"
 mkdir -p "$DIST/multimedia"
 cp "$QT_PLUGINS/multimedia/ffmpegmediaplugin.dll" "$DIST/multimedia/"
 
-# Genre detection's ONNX Runtime. Windows has its own, older onnxruntime.dll
-# in System32 (Windows ML), which ldd -- like Windows -- finds before
-# /ucrt64/bin, so the loop below would never copy ours. Copied explicitly;
-# its own dependencies are then picked up by the loop.
+# ldd finds Windows' older onnxruntime.dll in System32 first, so the loop below would never copy ours.
 echo "== ONNX Runtime"
 cp "$UCRT_BIN/onnxruntime.dll" "$DIST/"
 
+# windeployqt6 only copies the plugin for Windows' own TLS. Qt loads this one and OpenSSL by name,
+# so ldd on the .exe doesn't show them.
+echo "== Sync: OpenSSL, QR codes"
+mkdir -p "$DIST/tls"
+cp "$QT_PLUGINS/tls/qopensslbackend.dll" "$DIST/tls/"
+cp "$UCRT_BIN/libssl-3-x64.dll" "$UCRT_BIN/libcrypto-3-x64.dll" "$DIST/"
+cp "$UCRT_BIN/libZXing.dll" "$UCRT_BIN/libzint.dll" "$DIST/"
+# The camera scanner needs nothing more: the FFmpeg backend opens cameras through Windows.
+
+# Read from beside the .exe by Download from link.
+echo "== Artist names"
+mkdir -p "$DIST/data"
+cp "$(dirname "$0")/../resources/data/artists.names" "$DIST/data/"
+
+# windeployqt6 doesn't always write it.
 echo "== qt.conf"
 printf '[Paths]\nPlugins = .\n' > "$DIST/qt.conf"
 
-# ldd is run from inside $DIST, where Windows' DLL search finds anything
-# already copied next to the .exe, so only dependencies still resolving to
-# /ucrt64/bin are reported. Each pass checks every DLL/EXE in the folder,
-# including the ones copied in the previous pass (they can have
-# dependencies of their own); stops once nothing points at /ucrt64/bin.
+# From inside $DIST, ldd finds what is already copied, so only DLLs still missing resolve to /ucrt64/bin.
+# Copied DLLs can have dependencies of their own, so it repeats until none are left.
 cd "$DIST"
 
-# If ldd can't read the .exe at all, "no missing dependencies" below would
-# be a false all-clear.
+# If ldd can't read the .exe at all, "none missing" below would be a false all-clear.
 if ! ldd "$EXE_NAME" 2>/dev/null | grep -q '=>'; then
     echo "error: ldd produced no dependency list for $EXE_NAME -- run this from the MSYS2 UCRT64 shell" >&2
     exit 1
 fi
 
 list_missing() {
-    # `|| true`: ldd can fail on an odd file, and grep finds nothing on the
-    # last pass -- neither should abort the script under pipefail.
+    # ldd can fail on an odd file and grep finds nothing on the last pass;
+    # neither may stop the script under pipefail.
     { find . \( -iname '*.dll' -o -iname '*.exe' \) -print0 \
         | xargs -0 -n1 ldd 2>/dev/null || true; } \
         | { grep -o "$UCRT_BIN/[^ ]*" || true; } \
-        | xargs -r -n1 basename \
+        | sed 's|.*/||' \
         | sort -u
 }
 
@@ -93,8 +88,7 @@ while :; do
     echo "   pass $pass: copied $copied DLL(s)"
 
     if [ "$copied" -eq 0 ]; then
-        # Everything listed is already here but still resolves to
-        # /ucrt64/bin -- more copying won't fix it.
+        # Everything listed is already here, so more copying won't fix it.
         echo "error: these still resolve to $UCRT_BIN:" >&2
         echo "$missing" >&2
         exit 1
@@ -103,4 +97,4 @@ done
 
 echo "== done: $(pwd) has no remaining $UCRT_BIN dependencies"
 echo "   Test it on a machine without MSYS2 before shipping; Qt warnings are"
-echo "   logged to %APPDATA%\\AudioForge\\warnings.log."
+echo "   logged to %APPDATA%\\Dusktune\\warnings.log."

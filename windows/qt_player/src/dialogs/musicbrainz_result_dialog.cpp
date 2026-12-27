@@ -1,5 +1,5 @@
-#include "audioforge/dialogs/musicbrainz_result_dialog.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/dialogs/musicbrainz_result_dialog.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QVBoxLayout>
 #include <QListWidget>
@@ -7,7 +7,7 @@
 #include <QDialogButtonBox>
 #include <QPushButton>
 
-namespace audioforge {
+namespace dusktune {
 
 MusicBrainzResultDialog::MusicBrainzResultDialog(const QVector<MusicBrainzCandidate>& candidates, QWidget* parent) : QDialog(parent)
 {
@@ -76,4 +76,4 @@ int MusicBrainzResultDialog::selectedIndex() const
     return m_list->currentItem() ? m_list->currentItem()->data(Qt::UserRole).toInt() : -1;
 }
 
-} // namespace audioforge
+}

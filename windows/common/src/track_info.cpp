@@ -1,10 +1,10 @@
-#include "audioforge/track_info.hpp"
-#include "audioforge/translations.hpp"
+#include "dusktune/track_info.hpp"
+#include "dusktune/translations.hpp"
 
 #include <QDateTime>
 #include <QFileInfo>
 
-namespace audioforge {
+namespace dusktune {
 
 QString FormatAudioInfo(const TrackInfo& t)
 {
@@ -27,6 +27,10 @@ QString FormatAudioInfo(const TrackInfo& t)
 
 QString FormatDuration(int seconds)
 {
+    if (seconds >= 3600)
+    {
+        return QString("%1:%2:%3").arg(seconds / 3600).arg(seconds / 60 % 60, 2, 10, QChar('0')).arg(seconds % 60, 2, 10, QChar('0'));
+    }
     return QString("%1:%2").arg(seconds / 60).arg(seconds % 60, 2, 10, QChar('0'));
 }
 
@@ -36,4 +40,4 @@ qint64 FileAddedMs(const QFileInfo& file)
     return born.isValid() ? born.toMSecsSinceEpoch() : file.lastModified().toMSecsSinceEpoch();
 }
 
-} // namespace audioforge
+}

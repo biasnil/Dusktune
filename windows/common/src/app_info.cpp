@@ -1,19 +1,41 @@
-#include "audioforge/app_info.hpp"
+#include "dusktune/app_info.hpp"
 
-#ifndef AUDIOFORGE_VERSION
-#define AUDIOFORGE_VERSION "0.0.0" // set by CMakeLists.txt
+#include <QCoreApplication>
+#include <QSettings>
+
+#ifndef DUSKTUNE_VERSION
+#define DUSKTUNE_VERSION "0.0.0" // set by CMakeLists.txt
 #endif
 
-namespace audioforge::app {
+namespace dusktune {
+
+namespace {
+SettingsNames g_settings{QStringLiteral("Dusktune"), QStringLiteral("Dusktune"), QStringLiteral("Dusktune")};
+}
+
+namespace app {
 
 QString Version()
 {
-    return QStringLiteral(AUDIOFORGE_VERSION);
+    return QStringLiteral(DUSKTUNE_VERSION);
 }
 
 QByteArray UserAgent()
 {
-    return QByteArray("AudioForge/") + AUDIOFORGE_VERSION + " ( " + kRepoUrl + " )";
+    return QByteArray("Dusktune/") + DUSKTUNE_VERSION + " ( " + kRepoUrl + " )";
 }
 
-} // namespace audioforge::app
+}
+
+QSettings AppSettings()
+{
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, g_settings.folder, g_settings.file);
+}
+
+void UseSettings(const SettingsNames& names)
+{
+    g_settings = names;
+    QCoreApplication::setApplicationName(names.appName);
+}
+
+}

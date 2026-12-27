@@ -1,10 +1,10 @@
-#include "audioforge/dialogs/track_list_dialog.hpp"
+#include "dusktune/dialogs/track_list_dialog.hpp"
 
 #include <QLabel>
 #include <QVBoxLayout>
 #include <QListWidget>
 
-namespace audioforge {
+namespace dusktune {
 
 TrackListDialog::TrackListDialog(const QString& title, const QVector<TrackInfo>& tracks, QWidget* parent,
                                  const QString& emptyText)
@@ -43,4 +43,4 @@ TrackListDialog::TrackListDialog(const QString& title, const QVector<TrackInfo>&
     });
 }
 
-} // namespace audioforge
+}

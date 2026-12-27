@@ -1,4 +1,4 @@
-#include "audioforge/podcasts.hpp"
+#include "dusktune/podcasts.hpp"
 
 #include <QDir>
 #include <QFileInfo>
@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-namespace audioforge {
+namespace dusktune {
 
 QVector<PodcastShow> PodcastShows(const MusicLibrary& library)
 {
@@ -43,4 +43,4 @@ QVector<PodcastShow> PodcastShows(const MusicLibrary& library)
     return shows;
 }
 
-} // namespace audioforge
+}

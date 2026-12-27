@@ -1,5 +1,5 @@
-#include "audioforge/dialogs/playlist_edit_dialog.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/dialogs/playlist_edit_dialog.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -8,7 +8,7 @@
 #include <QDialogButtonBox>
 #include <QFileInfo>
 
-namespace audioforge {
+namespace dusktune {
 
 PlaylistEditDialog::PlaylistEditDialog(PlaylistData& playlist, const QVector<TrackInfo>& allTracks, QWidget* parent)
     : QDialog(parent), m_playlist(playlist), m_allTracks(allTracks)
@@ -72,8 +72,7 @@ void PlaylistEditDialog::refreshList()
 
 void PlaylistEditDialog::removeSelected()
 {
-    // By row, not by path -- a track added to the playlist twice should
-    // only lose the one copy that was selected.
+    // By row, not by path: a song added twice should only lose the selected copy.
     int row = m_list->currentRow();
     if (row < 0 || row >= m_playlist.trackPaths.size())
     {
@@ -141,4 +140,4 @@ void PlaylistEditDialog::confirmDelete()
     }
 }
 
-} // namespace audioforge
+}

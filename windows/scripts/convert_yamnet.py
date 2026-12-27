@@ -68,6 +68,7 @@ def main():
                     "--opset", "17"], check=True)
     model = onnx.load(str(OUT))
     print("repaired", fix_slices(model), "Slice node(s)")
+    model.graph.doc_string = ""  # tf2onnx writes the .tflite file's full path here
     onnx.checker.check_model(model)
     onnx.save(model, str(OUT))
     if not compare(tflite, OUT):

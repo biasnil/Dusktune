@@ -1,12 +1,12 @@
-#include "audioforge/visualizer_media.hpp"
-#include "audioforge/app_files.hpp"
+#include "dusktune/visualizer_media.hpp"
+#include "dusktune/app_files.hpp"
 
 #include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QUuid>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -15,7 +15,7 @@ QString MediaPath()
     return AppDataFolder() + "/visualizer_media.json";
 }
 
-} // namespace
+}
 
 bool VisualizerMediaEntry::isVideo() const
 {
@@ -126,4 +126,4 @@ void VisualizerMediaLibrary::removeEntry(const QString& id)
     m_entries.removeIf([&id](const VisualizerMediaEntry& e) { return e.id == id; });
 }
 
-} // namespace audioforge
+}

@@ -1,8 +1,7 @@
-#include "audioforge/cover_art_writer.hpp"
-
-#include <QFileInfo>
+#include "dusktune/cover_art_writer.hpp"
 
 #include <taglib/attachedpictureframe.h>
+#include <taglib/fileref.h>
 #include <taglib/flacfile.h>
 #include <taglib/flacpicture.h>
 #include <taglib/id3v2tag.h>
@@ -10,8 +9,10 @@
 #include <taglib/mp4file.h>
 #include <taglib/mp4tag.h>
 #include <taglib/mpegfile.h>
+#include <taglib/wavfile.h>
+#include <taglib/xiphcomment.h>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -26,10 +27,9 @@ TagLib::ByteVector Bytes(const QByteArray& data)
     return TagLib::ByteVector(data.constData(), static_cast<unsigned int>(data.size()));
 }
 
-// M4A / M4B: the "covr" atom.
-bool WriteMp4Cover(const QString& path, const QByteArray& imageData, const QString& mimeType)
+// The "covr" atom.
+bool WriteMp4Cover(TagLib::MP4::File& file, const QByteArray& imageData, const QString& mimeType)
 {
-    TagLib::MP4::File file(AF_TAGLIB_PATH(path));
     if (!file.isValid() || !file.tag())
     {
         return false;
@@ -41,58 +41,78 @@ bool WriteMp4Cover(const QString& path, const QByteArray& imageData, const QStri
     return file.save();
 }
 
-// FLAC: a front-cover picture block.
-bool WriteFlacCover(const QString& path, const QByteArray& imageData, const QString& mimeType)
+TagLib::FLAC::Picture* FrontCover(const QByteArray& imageData, const QString& mimeType)
 {
-    TagLib::FLAC::File file(AF_TAGLIB_PATH(path));
+    auto* picture = new TagLib::FLAC::Picture();
+    picture->setType(TagLib::FLAC::Picture::FrontCover);
+    picture->setMimeType(TagLib::String(mimeType.toStdString()));
+    picture->setData(Bytes(imageData));
+    return picture;
+}
+
+// A front-cover picture block.
+bool WriteFlacCover(TagLib::FLAC::File& file, const QByteArray& imageData, const QString& mimeType)
+{
     if (!file.isValid())
     {
         return false;
     }
     file.removePictures();
-    auto* picture = new TagLib::FLAC::Picture();
-    picture->setType(TagLib::FLAC::Picture::FrontCover);
-    picture->setMimeType(TagLib::String(mimeType.toStdString()));
-    picture->setData(Bytes(imageData));
-    file.addPicture(picture); // the file takes ownership
+    file.addPicture(FrontCover(imageData, mimeType)); // the file takes ownership
     return file.save();
 }
 
-} // namespace
-
-bool WriteCoverArt(const QString& path, const QByteArray& imageData, const QString& mimeType)
+// MP3, raw AAC and WAV: an APIC frame.
+bool SetId3Cover(TagLib::ID3v2::Tag* id3v2, const QByteArray& imageData, const QString& mimeType)
 {
-    const QString suffix = QFileInfo(path).suffix().toLower();
-    if (suffix == QLatin1String("m4a") || suffix == QLatin1String("m4b") || suffix == QLatin1String("mp4") || suffix == QLatin1String("aac"))
-    {
-        return WriteMp4Cover(path, imageData, mimeType);
-    }
-    if (suffix == QLatin1String("flac"))
-    {
-        return WriteFlacCover(path, imageData, mimeType);
-    }
-
-    TagLib::MPEG::File file(AF_TAGLIB_PATH(path));
-    if (!file.isValid())
-    {
-        return false;
-    }
-
-    TagLib::ID3v2::Tag* id3v2 = file.ID3v2Tag(true); // true = create the tag if the file doesn't have one yet
     if (!id3v2)
     {
         return false;
     }
-
-    id3v2->removeFrames("APIC"); // full replace, not an add -- see header comment
+    id3v2->removeFrames("APIC"); // a full replace, not an add
 
     auto* picFrame = new TagLib::ID3v2::AttachedPictureFrame();
     picFrame->setMimeType(TagLib::String(mimeType.toStdString()));
     picFrame->setType(TagLib::ID3v2::AttachedPictureFrame::FrontCover);
     picFrame->setPicture(Bytes(imageData));
-    id3v2->addFrame(picFrame); // the tag takes ownership of picFrame
-
-    return file.save();
+    id3v2->addFrame(picFrame); // the tag takes ownership
+    return true;
 }
 
-} // namespace audioforge
+}
+
+bool WriteCoverArt(const QString& path, const QByteArray& imageData, const QString& mimeType)
+{
+    // By what the file is, not its extension: an .aac can be raw AAC or MP4,
+    // and an ID3 tag in front of a WAV file would break it.
+    TagLib::FileRef ref(AF_TAGLIB_PATH(path));
+    if (ref.isNull() || !ref.file()->isValid())
+    {
+        return false;
+    }
+    if (auto* mp4 = dynamic_cast<TagLib::MP4::File*>(ref.file()))
+    {
+        return WriteMp4Cover(*mp4, imageData, mimeType);
+    }
+    if (auto* flac = dynamic_cast<TagLib::FLAC::File*>(ref.file()))
+    {
+        return WriteFlacCover(*flac, imageData, mimeType);
+    }
+    if (auto* wav = dynamic_cast<TagLib::RIFF::WAV::File*>(ref.file()))
+    {
+        return SetId3Cover(wav->ID3v2Tag(), imageData, mimeType) && wav->save();
+    }
+    if (auto* mpeg = dynamic_cast<TagLib::MPEG::File*>(ref.file()))
+    {
+        return SetId3Cover(mpeg->ID3v2Tag(true), imageData, mimeType) && mpeg->save(); // true = create the tag if there's none yet
+    }
+    if (auto* xiph = dynamic_cast<TagLib::Ogg::XiphComment*>(ref.tag())) // OGG and Opus
+    {
+        xiph->removeAllPictures();
+        xiph->addPicture(FrontCover(imageData, mimeType)); // the comment takes ownership
+        return ref.save();
+    }
+    return false;
+}
+
+}

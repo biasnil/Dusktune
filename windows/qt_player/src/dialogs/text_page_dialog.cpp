@@ -1,10 +1,10 @@
-#include "audioforge/dialogs/text_page_dialog.hpp"
+#include "dusktune/dialogs/text_page_dialog.hpp"
 
 #include <QDialogButtonBox>
 #include <QTextBrowser>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 TextPageDialog::TextPageDialog(const QString& title, const QString& markdown, QWidget* parent) : QDialog(parent)
 {
@@ -24,4 +24,4 @@ TextPageDialog::TextPageDialog(const QString& title, const QString& markdown, QW
     layout->addWidget(buttons);
 }
 
-} // namespace audioforge
+}

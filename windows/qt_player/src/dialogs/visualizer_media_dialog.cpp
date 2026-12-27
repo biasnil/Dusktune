@@ -1,8 +1,8 @@
-#include "audioforge/dialogs/visualizer_media_dialog.hpp"
-#include "audioforge/dialogs/wallpaper_track_picker_dialog.hpp"
-#include "audioforge/translations.hpp"
-#include "audioforge/warnings.hpp"
-#include "audioforge/widgets/visualizer_widget.hpp"
+#include "dusktune/dialogs/visualizer_media_dialog.hpp"
+#include "dusktune/dialogs/wallpaper_track_picker_dialog.hpp"
+#include "dusktune/translations.hpp"
+#include "dusktune/warnings.hpp"
+#include "dusktune/widgets/visualizer_widget.hpp"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -17,7 +17,7 @@
 #include <QScrollArea>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -37,8 +37,7 @@ QFrame* Card()
     return card;
 }
 
-// Everything in a box, removed (for refresh()). Deleted later: the button
-// that asked for the refresh may be inside one of these cards.
+// Deleted later: the button that asked for the refresh may be inside one of these cards.
 void ClearBox(QVBoxLayout* box)
 {
     while (QLayoutItem* item = box->takeAt(0))
@@ -52,7 +51,7 @@ void ClearBox(QVBoxLayout* box)
     }
 }
 
-} // namespace
+}
 
 VisualizerMediaDialog::VisualizerMediaDialog(VisualizerMediaLibrary& library, const QVector<TrackInfo>& allTracks,
                                              QWidget* parent)
@@ -187,7 +186,7 @@ QFrame* VisualizerMediaDialog::makeCard(const VisualizerMediaEntry& entry)
     sub->setObjectName("SettingsSubtitle");
     column->addWidget(sub);
 
-    // Round / Square and Spin: apply at once, the preview follows.
+    // These apply at once, and the preview follows.
     auto* options = new QHBoxLayout();
     options->setSpacing(6);
     auto* round = new QPushButton(tr("Round"));
@@ -320,4 +319,4 @@ void VisualizerMediaDialog::removeEntry(const QString& id)
     }
 }
 
-} // namespace audioforge
+}

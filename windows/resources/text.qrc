@@ -1,5 +1,5 @@
 <!--
-    i18n/<code>.json: the interface translations (see common/include/audioforge/translations.hpp
+    i18n/<code>.json: the interface translations (see common/include/dusktune/translations.hpp
     and scripts/i18n_check.py). English is the source text, so there's no en.json.
 
     about/*_<code>.md: Settings > About > Terms & Conditions and Privacy, one per language.

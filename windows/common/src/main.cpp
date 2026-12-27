@@ -1,11 +1,13 @@
 #include <QApplication>
+#include <QDir>
 #include <QIcon>
 #include <QFont>
 #include <QFontDatabase>
-#include "audioforge/app_info.hpp"
-#include "audioforge/player_window.hpp"
-#include "audioforge/translations.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/player_window.hpp"
+#include "dusktune/single_instance.hpp"
+#include "dusktune/translations.hpp"
+#include "dusktune/warnings.hpp"
 
 namespace {
 \
@@ -26,51 +28,84 @@ void qtMessageHandler(QtMsgType type, const QMessageLogContext& context, const Q
         ? message
         : "[" + category + "] " + message;
 
-    audioforge::ErrorReporter::logOnly(QString(levelName) + ": " + formatted);
+    dusktune::ErrorReporter::logOnly(QString(levelName) + ": " + formatted);
 
     if (type == QtFatalMsg)
     {
-        abort(); // Qt's default handler does this too -- a fatal message means Qt itself considers the process unrecoverable
+        abort(); // as Qt's own handler does
     }
 }
 
-} // namespace
+}
 
 int main(int argc, char** argv)
 {
     QApplication app(argc, argv);
-    app.setApplicationVersion(audioforge::app::Version());
-    qInstallMessageHandler(qtMessageHandler); // installed after QApplication so ErrorReporter's QStandardPaths lookup is reliable
+    dusktune::UseSettings(dusktune::FindSettings()); // also names the folder of warnings.log
+    app.setApplicationVersion(dusktune::app::Version());
+    qInstallMessageHandler(qtMessageHandler); // after QApplication, which ErrorReporter's QStandardPaths lookup needs
 
-    // Before any window exists: every tr() from here on is in this language.
-    const QString language = audioforge::ResolveLanguage(audioforge::SavedLanguage());
-    audioforge::InstallTranslation(language);
+    dusktune::SingleInstance instance; // before the window, so it stays claimed until that has saved everything
+    const dusktune::SingleInstance::Start start = instance.start();
+    if (start == dusktune::SingleInstance::Start::HandedOver)
+    {
+        return 0;
+    }
+    dusktune::CarryOver carriedOver;
+    if (start == dusktune::SingleInstance::Start::First)
+    {
+        carriedOver = dusktune::CarryOverSettings();
+    }
 
-    // "Fusion" is the Qt style that actually honors a custom QPalette --
-    // the native Windows style mostly ignores palette colors, so theme
-    // switching would silently do nothing without this.
+    // Before any window exists, so every tr() is in this language.
+    const QString language = dusktune::ResolveLanguage(dusktune::SavedLanguage());
+    dusktune::InstallTranslation(language);
+
+    // The native Windows style mostly ignores a custom QPalette, so themes need Fusion.
     app.setStyle("Fusion");
-    app.setWindowIcon(QIcon(":/icons/audioforge.png"));
+    app.setWindowIcon(QIcon(":/icons/dusktune.png"));
 
-    // Bundled fonts (resources/fonts, SIL Open Font License): Inter for the
-    // interface, Playfair Display for big titles. Neither has Chinese/Japanese
-    // glyphs, so the family list falls back to YaHei for those characters
-    // (JhengHei for a Traditional Chinese interface: its glyph shapes).
+    // Bundled fonts (SIL Open Font License) have no Chinese or Japanese glyphs: those fall back to YaHei,
+    // or JhengHei for its Traditional Chinese shapes.
     for (const char* font : {":/fonts/Inter.ttf", ":/fonts/PlayfairDisplay.ttf", ":/fonts/PlayfairDisplay-Italic.ttf"})
     {
         if (QFontDatabase::addApplicationFont(QString::fromLatin1(font)) < 0)
         {
-            audioforge::ErrorReporter::logOnly(QString("Couldn't load bundled font %1").arg(font));
+            dusktune::ErrorReporter::logOnly(QString("Couldn't load bundled font %1").arg(font));
         }
     }
     QFont uiFont;
     const char* chineseFont = language == QLatin1String("zh_Hant") ? "Microsoft JhengHei UI" : "Microsoft YaHei UI";
     uiFont.setFamilies({"Inter", chineseFont, "Segoe UI"});
     uiFont.setPointSizeF(9.5);
-    uiFont.setHintingPreference(QFont::PreferNoHinting); // keeps Inter's shapes; Qt's default hinting squashes it on Windows
+    uiFont.setHintingPreference(QFont::PreferNoHinting); // Windows' default hinting squashes Inter
     app.setFont(uiFont);
 
-    audioforge::PlayerWindow window;
+    QString problem;
+    if (start == dusktune::SingleInstance::Start::NoAnswer)
+    {
+        problem = QObject::tr("Dusktune is already open, but it doesn't answer. Try again in a moment, or end it in "
+                              "Task Manager and open it again.");
+    }
+    else if (carriedOver.result == dusktune::CarryOver::Result::OldAppOpen)
+    {
+        problem = QObject::tr("AudioForge is still open. Dusktune is its new name and takes over its library and settings, so only one "
+                              "of them can run. Close AudioForge, also its icon beside the clock, then open Dusktune again.");
+    }
+    else if (carriedOver.result == dusktune::CarryOver::Result::Unreadable)
+    {
+        problem = QObject::tr("Dusktune can't read this file with your settings, so it didn't start:\n\n%1\n\nNothing is lost. Another "
+                              "program may be using the file. Try again in a moment, or restart the computer.")
+                      .arg(QDir::toNativeSeparators(carriedOver.file));
+    }
+    if (!problem.isEmpty())
+    {
+        dusktune::ErrorReporter::warn(nullptr, QStringLiteral("Dusktune"), problem);
+        return 1;
+    }
+
+    dusktune::PlayerWindow window;
+    QObject::connect(&instance, &dusktune::SingleInstance::showRequested, &window, &dusktune::PlayerWindow::showFromTray);
     window.show();
 
     return app.exec();

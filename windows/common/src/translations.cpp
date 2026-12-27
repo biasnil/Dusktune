@@ -1,5 +1,6 @@
-#include "audioforge/translations.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/translations.hpp"
+#include "dusktune/app_info.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QFile>
 #include <QHash>
@@ -9,15 +10,14 @@
 #include <QSettings>
 #include <QTranslator>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 QString g_activeLanguage = QStringLiteral("en");
 
-// Looks each string up by its English text alone, whatever class it's
-// translated in -- which also covers Qt's own buttons (OK, Cancel, Yes, No...)
-// when the JSON file has them.
+// Looks strings up by their English text alone, whatever class they're in.
+// That also covers Qt's own buttons (OK, Cancel) when the JSON file has them.
 class JsonTranslator : public QTranslator
 {
 public:
@@ -58,11 +58,6 @@ private:
     QHash<QString, QString> m_strings;
 };
 
-QSettings AppSettings()
-{
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, "AudioForge", "AudioForge");
-}
-
 bool IsKnownLanguage(const QString& code)
 {
     for (const LanguageOption& option : LanguageOptions())
@@ -75,12 +70,12 @@ bool IsKnownLanguage(const QString& code)
     return false;
 }
 
-} // namespace
+}
 
 const QVector<LanguageOption>& LanguageOptions()
 {
     static const QVector<LanguageOption> options = {
-        {QStringLiteral("system"), QString()}, // label is tr("System default"), set by the picker
+        {QStringLiteral("system"), QString()}, // the picker shows tr("System default")
         {QStringLiteral("en"), QStringLiteral("English")},
         {QStringLiteral("fr"), QStringLiteral("Français")},
         {QStringLiteral("zh_Hans"), QStringLiteral("简体中文")},
@@ -107,7 +102,7 @@ QString ResolveLanguage(const QString& setting)
     {
         return IsKnownLanguage(setting) ? setting : QStringLiteral("en");
     }
-    // Windows' display languages, most preferred first: "zh-Hant-TW", "fr-FR", ...
+    // Windows' display languages, preferred first: "zh-Hant-TW", "fr-FR", ...
     for (const QString& tag : QLocale::system().uiLanguages())
     {
         const QString lower = tag.toLower();
@@ -140,7 +135,7 @@ void InstallTranslation(const QString& language)
     {
         return; // the source text is English
     }
-    auto* translator = new JsonTranslator(); // lives as long as the app
+    auto* translator = new JsonTranslator();
     translator->setParent(QCoreApplication::instance());
     if (!translator->load(QString(":/i18n/%1.json").arg(g_activeLanguage)))
     {
@@ -170,4 +165,4 @@ QString ReadLocalizedText(const QString& base)
     return QString();
 }
 
-} // namespace audioforge
+}

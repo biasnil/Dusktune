@@ -1,4 +1,4 @@
-#include "audioforge/dialogs/smart_playlist_dialog.hpp"
+#include "dusktune/dialogs/smart_playlist_dialog.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -13,7 +13,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -24,7 +24,7 @@ const SmartField kFields[] = {SmartField::Title, SmartField::Artist, SmartField:
 const SmartSort kSorts[] = {SmartSort::Title, SmartSort::MostPlayed, SmartSort::RecentlyPlayed,
                             SmartSort::RecentlyAdded, SmartSort::Random, SmartSort::Bpm};
 
-} // namespace
+}
 
 SmartPlaylistDialog::SmartPlaylistDialog(const SmartPlaylist& initial,
                                          std::function<int(const SmartPlaylist&)> countMatches, QWidget* parent)
@@ -236,4 +236,4 @@ void SmartPlaylistDialog::updateCount()
     }
 }
 
-} // namespace audioforge
+}

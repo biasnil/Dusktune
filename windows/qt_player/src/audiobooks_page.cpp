@@ -1,11 +1,9 @@
-#include "audioforge/audiobooks_page.hpp"
-#include "audioforge/media_mux.hpp"
-#include "audioforge/track_metadata.hpp"
-#include "audioforge/app_files.hpp"
-#include "audioforge/widgets/online_views.hpp"
+#include "dusktune/audiobooks_page.hpp"
+#include "dusktune/media_mux.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/widgets/online_views.hpp"
 
 #include <QDir>
-#include <QDirIterator>
 #include <QEvent>
 #include <QFile>
 #include <QFileInfo>
@@ -22,7 +20,9 @@
 #include <QNetworkReply>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QPainter>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTextDocumentFragment>
@@ -34,11 +34,38 @@
 #include <algorithm>
 #include <memory>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
 constexpr int kPartAttempts = 3;
+constexpr int kBookProgressRole = online_role::Data + 20; // 0..1, -1 = not started
+
+// A book's row, with a thin bar under the text showing how far it is.
+class BookRowDelegate : public OnlineRowDelegate
+{
+public:
+    using OnlineRowDelegate::OnlineRowDelegate;
+
+    void paint(QPainter* p, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+        OnlineRowDelegate::paint(p, option, index);
+        const QVariant value = index.data(kBookProgressRole);
+        if (!value.isValid() || value.toDouble() < 0.0)
+        {
+            return;
+        }
+        const QRectF track(option.rect.left() + 61, option.rect.bottom() - 6, option.rect.width() - 61 - 12, 3);
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing);
+        p->setPen(Qt::NoPen);
+        p->setBrush(colors().border);
+        p->drawRoundedRect(track, 1.5, 1.5);
+        p->setBrush(colors().accent);
+        p->drawRoundedRect(QRectF(track.left(), track.top(), qMax(3.0, track.width() * qMin(value.toDouble(), 1.0)), track.height()), 1.5, 1.5);
+        p->restore();
+    }
+};
 
 // "1234.5" (seconds) or "20:34" / "1:02:03" -> seconds.
 double ParseLength(const QString& text)
@@ -109,7 +136,7 @@ QString PartFile(const QString& folder, int index)
     return QDir(folder).filePath(QStringLiteral("%1.mp3").arg(index + 1, 3, 10, QChar('0')));
 }
 
-} // namespace
+}
 
 QString AudiobooksRoot()
 {
@@ -146,8 +173,9 @@ double AudiobooksPage::Job::progress() const
     return qBound(0.0, (finished + (current >= 0 ? partProgress : 0.0)) / book.parts.size(), 1.0);
 }
 
-AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* images, QWidget* parent)
-    : QWidget(parent), m_network(network), m_images(images)
+AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* images, AudiobookLibrary* library,
+                               AudiobookStore* store, QWidget* parent)
+    : QWidget(parent), m_network(network), m_images(images), m_library(library), m_store(store)
 {
     auto* l = new QVBoxLayout(this);
     l->setContentsMargins(28, 24, 28, 0);
@@ -174,6 +202,7 @@ AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* im
     });
     header->addWidget(m_backButton, 0, Qt::AlignTop);
     header->addLayout(OnlinePageTitle(tr("Audiobooks"), &m_subtitle));
+    m_subtitle->setMinimumWidth(1); // a long folder path mustn't widen the window
     header->addStretch();
     m_findButton = OnlineButton(tr("Find free audiobooks"), "PrimaryButton");
     connect(m_findButton, &QPushButton::clicked, this, [this]() {
@@ -194,6 +223,7 @@ AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* im
     m_stack = new QStackedWidget();
     l->addWidget(m_stack, 1);
     m_delegate = new OnlineRowDelegate(images, this);
+    m_bookDelegate = new BookRowDelegate(images, this);
     auto makeList = [this, images]() {
         auto* list = new QListWidget();
         list->setItemDelegate(m_delegate);
@@ -215,11 +245,15 @@ AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* im
         return label;
     };
 
-    // 0: the books on this PC (downloads in progress first).
+    // Page 0: the books on this PC
     auto* booksPage = new QWidget();
     auto* booksLayout = new QVBoxLayout(booksPage);
     booksLayout->setContentsMargins(0, 0, 0, 0);
     m_books = makeList();
+    m_books->setItemDelegate(m_bookDelegate);
+    m_books->setAccessibleName(tr("Audiobooks"));
+    connect(m_library, &AudiobookLibrary::changed, this, &AudiobooksPage::showBooks);
+    connect(m_store, &AudiobookStore::bookmarksChanged, this, &AudiobooksPage::updateProgress);
     booksLayout->addWidget(m_books, 1);
     m_booksStatus = makeStatus();
     booksLayout->addWidget(m_booksStatus, 1);
@@ -228,18 +262,23 @@ AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* im
     connect(m_books, &QListWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
         QListWidgetItem* item = m_books->itemAt(pos);
         const int index = item ? item->data(online_role::Data).toInt() : -1;
-        if (index < 0 || index >= m_bookPaths.size())
+        const Audiobook* book = index >= 0 ? m_library->bookByKey(m_bookKeys.value(index)) : nullptr;
+        if (!book)
         {
             return;
         }
-        const QString path = m_bookPaths[index];
+        const QString key = book->key;
+        const QString path = book->parts.first().track.path;
         QMenu menu(this);
-        menu.addAction(tr("Play"), this, [this, path]() { emit playFile(path); });
+        menu.addAction(tr("Play"), this, [this, key]() { emit playBook(key, false); });
+        menu.addAction(tr("Play from the start"), this, [this, key]() { emit playBook(key, true); });
+        menu.addAction(tr("Chapters and bookmarks"), this, [this, key]() { emit showBook(key); });
+        menu.addSeparator();
         menu.addAction(tr("Show in Folder"), this, [path]() { ShowInFileManager(path); });
         menu.exec(m_books->viewport()->mapToGlobal(pos));
     });
 
-    // 1: LibriVox search.
+    // Page 1: LibriVox search
     auto* searchPage = new QWidget();
     auto* searchLayout = new QVBoxLayout(searchPage);
     searchLayout->setContentsMargins(0, 0, 0, 0);
@@ -256,7 +295,7 @@ AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* im
     searchLayout->addWidget(m_resultsStatus, 1);
     m_stack->addWidget(searchPage);
 
-    // 2: a book -- cover, details, Download, description, chapters.
+    // Page 2: a book
     auto* bookPage = new QWidget();
     auto* bookLayout = new QVBoxLayout(bookPage);
     bookLayout->setContentsMargins(0, 0, 12, 24);
@@ -337,6 +376,11 @@ AudiobooksPage::AudiobooksPage(QNetworkAccessManager* network, WebImageCache* im
 
 AudiobooksPage::~AudiobooksPage()
 {
+    m_closing.store(true);
+    for (QThread* thread : findChildren<QThread*>())
+    {
+        thread->wait(); // putting a book together: it reports back here
+    }
     for (Job* job : m_jobs)
     {
         if (job->reply)
@@ -356,6 +400,7 @@ void AudiobooksPage::activate()
 void AudiobooksPage::setColors(const theme::Tokens& tokens)
 {
     m_delegate->setColors(tokens);
+    m_bookDelegate->setColors(tokens);
     m_backButton->setIcon(theme::icon(theme::Icon::Back, tokens.text));
     m_books->viewport()->update();
     m_results->viewport()->update();
@@ -368,8 +413,10 @@ void AudiobooksPage::setPlayingPath(const QString& path)
     {
         QListWidgetItem* item = m_books->item(i);
         const int index = item->data(online_role::Data).toInt();
-        item->setData(online_role::Accent, index >= 0 && m_bookPaths.value(index) == path);
+        const Audiobook* book = index >= 0 ? m_library->bookByKey(m_bookKeys.value(index)) : nullptr;
+        item->setData(online_role::Accent, book && book->partIndex(path) >= 0);
     }
+    updateProgress();
 }
 
 void AudiobooksPage::showLibrary()
@@ -387,22 +434,15 @@ void AudiobooksPage::refreshBooks()
     {
         m_subtitle->setText(QDir::toNativeSeparators(AudiobooksRoot()));
     }
-    m_bookPaths.clear();
-    QDirIterator it(AudiobooksRoot(), {"*.m4b", "*.m4a", "*.mp3", "*.aac"}, QDir::Files, QDirIterator::Subdirectories);
-    while (it.hasNext())
-    {
-        const QString path = it.next();
-        if (!path.contains(QLatin1String("/.downloads/")))
-        {
-            m_bookPaths << path;
-        }
-    }
-    std::sort(m_bookPaths.begin(), m_bookPaths.end(), [](const QString& a, const QString& b) {
-        return QString::localeAwareCompare(QFileInfo(a).completeBaseName(), QFileInfo(b).completeBaseName()) < 0;
-    });
+    m_library->rescan();
+    showBooks();
+}
 
+void AudiobooksPage::showBooks()
+{
+    const int scroll = m_books->verticalScrollBar()->value();
+    m_bookKeys.clear();
     m_books->clear();
-    // Downloads still going (or waiting for "Try again") first.
     for (int j = 0; j < m_jobs.size(); ++j)
     {
         const Job* job = m_jobs[j];
@@ -426,38 +466,70 @@ void AudiobooksPage::refreshBooks()
         item->setData(online_role::Data, -1 - j);
         m_books->addItem(item);
     }
-    for (int i = 0; i < m_bookPaths.size(); ++i)
+    for (const Audiobook& book : m_library->books())
     {
-        const QString& path = m_bookPaths[i];
-        const TrackInfo info = ReadTrackInfo(path, false);
-        auto* item = new QListWidgetItem(info.title.isEmpty() ? QFileInfo(path).completeBaseName() : info.title);
-        QStringList details;
-        if (!info.artist.isEmpty())
-        {
-            details << info.artist;
-        }
-        if (info.durationSeconds > 0)
-        {
-            details << Hours(info.durationSeconds);
-            const double position = resumePosition ? resumePosition(path) : -1.0;
-            if (position > 0)
-            {
-                details << tr("%1% listened").arg(qBound(1, qRound(100.0 * position / info.durationSeconds), 100));
-            }
-        }
-        item->setData(online_role::Subtitle, details.join(QStringLiteral(" · ")));
+        auto* item = new QListWidgetItem(book.title);
+        const QString path = book.parts.first().track.path;
         item->setData(online_role::ImageUrl, QStringLiteral("cover:") + path);
-        item->setData(online_role::Seed, item->text());
+        item->setData(online_role::Seed, book.title);
         item->setData(online_role::Mark, static_cast<int>(theme::Icon::Book));
-        item->setData(online_role::Accent, path == m_playingPath);
-        item->setData(online_role::Data, i);
-        item->setToolTip(QDir::toNativeSeparators(path));
+        item->setData(online_role::Accent, book.partIndex(m_playingPath) >= 0);
+        item->setData(online_role::Data, m_bookKeys.size());
+        item->setToolTip(QDir::toNativeSeparators(book.parts.size() == 1 ? path : QFileInfo(path).absolutePath()));
+        m_bookKeys << book.key;
         m_books->addItem(item);
     }
+    updateProgress();
+    m_books->verticalScrollBar()->setValue(scroll);
     m_booksStatus->setText(tr("No audiobooks yet. Find free ones from LibriVox, or put .m4b or .mp3 books in %1.")
                                .arg(QDir::toNativeSeparators(AudiobooksRoot())));
-    m_booksStatus->setVisible(m_books->count() == 0);
+    m_booksStatus->setVisible(m_books->count() == 0 && m_library->isReady());
     m_books->setVisible(m_books->count() > 0);
+}
+
+void AudiobooksPage::updateProgress()
+{
+    for (int i = 0; i < m_books->count(); ++i)
+    {
+        QListWidgetItem* item = m_books->item(i);
+        const int index = item->data(online_role::Data).toInt();
+        const Audiobook* book = index >= 0 ? m_library->bookByKey(m_bookKeys.value(index)) : nullptr;
+        if (!book)
+        {
+            continue;
+        }
+        QStringList details;
+        if (!book->author.isEmpty())
+        {
+            details << book->author;
+        }
+        if (book->parts.size() > 1)
+        {
+            details << tr("%1 parts").arg(book->parts.size());
+        }
+        else if (book->parts.first().chapters.size() > 1)
+        {
+            details << tr("%1 chapters").arg(book->parts.first().chapters.size());
+        }
+        if (book->seconds() > 0)
+        {
+            details << Hours(book->seconds());
+        }
+        if (const int marks = m_store->bookmarksFor(*book).size(); marks > 0)
+        {
+            details << (marks == 1 ? tr("1 bookmark") : tr("%1 bookmarks").arg(marks));
+        }
+        const BookProgress progress = progressOf ? progressOf(*book) : BookProgress();
+        const QString state = progress.finished ? tr("Finished")
+            : progress.listened > 0
+                ? tr("%1% · %2 left").arg(qBound(1, qRound(progress.fraction() * 100), 99)).arg(Hours(progress.remaining()))
+                : QString();
+        item->setData(online_role::Subtitle, details.join(QStringLiteral(" · ")));
+        item->setData(online_role::Trailing, state);
+        item->setData(kBookProgressRole, progress.finished ? 1.0 : progress.listened > 0 ? progress.fraction() : -1.0);
+        item->setData(Qt::AccessibleTextRole,
+                      QStringList{item->text(), item->data(online_role::Subtitle).toString(), state}.join(QStringLiteral(", ")));
+    }
 }
 
 void AudiobooksPage::search(const QString& text)
@@ -568,8 +640,7 @@ void AudiobooksPage::openBook(const FreeBook& found)
             m_book.author = JoinedField(metadata.value("creator"));
         }
 
-        // The chapters: the item's MP3s in the best of LibriVox's usual
-        // formats, in track order. A JPEG in the item is its cover.
+        // The item's MP3s in the best of LibriVox's usual formats, in track order. A JPEG in it is the cover.
         struct File
         {
             QString name, title;
@@ -705,7 +776,6 @@ void AudiobooksPage::startDownload(const FreeBook& book)
     }
     saveJob(*job);
     m_jobs << job;
-    // The cover first, while it's at hand.
     if (!book.coverUrl.isEmpty())
     {
         QNetworkReply* cover = NetworkGet(m_network, QUrl(book.coverUrl));
@@ -719,7 +789,7 @@ void AudiobooksPage::startDownload(const FreeBook& book)
             }
         });
     }
-    emit message(tr("Downloading “%1”. You can keep using AudioForge meanwhile.").arg(book.title));
+    emit message(tr("Downloading “%1”. You can keep using Dusktune meanwhile.").arg(book.title));
     downloadNextPart(job);
     updateBookButton();
 }
@@ -756,7 +826,7 @@ void AudiobooksPage::resumeSavedDownloads()
     }
     if (m_stack->currentIndex() == 0)
     {
-        refreshBooks();
+        showBooks();
     }
 }
 
@@ -776,7 +846,7 @@ void AudiobooksPage::downloadNextPart(Job* job)
     auto refresh = [this, job]() {
         if (m_stack->currentIndex() == 0)
         {
-            refreshBooks();
+            showBooks();
         }
         if (m_stack->currentIndex() == 2 && m_book.id == job->book.id)
         {
@@ -809,7 +879,13 @@ void AudiobooksPage::downloadNextPart(Job* job)
     QNetworkReply* reply = NetworkGet(m_network, QUrl(job->book.parts[next].url));
     reply->setReadBufferSize(1024 * 1024);
     job->reply = reply;
-    connect(reply, &QNetworkReply::readyRead, this, [reply, file]() { file->write(reply->readAll()); });
+    connect(reply, &QNetworkReply::readyRead, this, [reply, file]() {
+        const QByteArray data = reply->readAll();
+        if (file->write(data) != data.size())
+        {
+            reply->abort(); // the disk is full: a cut-off file mustn't pass for a whole one
+        }
+    });
     connect(reply, &QNetworkReply::downloadProgress, this, [job, refresh](qint64 received, qint64 total) {
         if (total > 0)
         {
@@ -819,9 +895,10 @@ void AudiobooksPage::downloadNextPart(Job* job)
     });
     connect(reply, &QNetworkReply::finished, this, [this, job, reply, file, target, next]() {
         reply->deleteLater();
-        file->write(reply->readAll());
+        const QByteArray rest = reply->readAll();
+        const bool stored = file->write(rest) == rest.size() && file->flush();
         file->close();
-        if (reply->error() == QNetworkReply::NoError)
+        if (reply->error() == QNetworkReply::NoError && stored)
         {
             QFile::remove(target);
             file->rename(target);
@@ -862,7 +939,8 @@ void AudiobooksPage::assemble(Job* job)
     QDir().mkpath(AudiobooksRoot());
     const QString id = job->book.id;
     QThread* thread = QThread::create([this, request, id]() {
-        const QString error = JoinAudioToMp4(request);
+        // Stopped by closing the app: the parts stay, and it's put together next time.
+        const QString error = JoinAudioToMp4(request, [this](double) { return !m_closing.load(); });
         QMetaObject::invokeMethod(this, [this, error, id, request]() {
             Job* job = jobFor(id);
             if (!job)
@@ -875,6 +953,7 @@ void AudiobooksPage::assemble(Job* job)
                 QDir(job->folder()).removeRecursively();
                 m_jobs.removeOne(job);
                 delete job;
+                m_library->rescan();
                 emit message(tr("“%1” is in your audiobooks.").arg(request.title));
             }
             else
@@ -884,11 +963,12 @@ void AudiobooksPage::assemble(Job* job)
             }
             if (m_stack->currentIndex() == 0)
             {
-                refreshBooks();
+                showBooks();
             }
             updateBookButton();
         }, Qt::QueuedConnection);
     });
+    thread->setParent(this); // so closing the app waits for it
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     thread->start(QThread::LowPriority);
 }
@@ -910,7 +990,7 @@ bool AudiobooksPage::eventFilter(QObject* watched, QEvent* event)
         const int data = index.data(online_role::Data).toInt();
         if (data >= 0)
         {
-            emit playFile(m_bookPaths.value(data));
+            emit playBook(m_bookKeys.value(data), false);
         }
         else if (Job* job = m_jobs.value(-1 - data); job && job->failed)
         {
@@ -934,4 +1014,4 @@ bool AudiobooksPage::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace audioforge
+}

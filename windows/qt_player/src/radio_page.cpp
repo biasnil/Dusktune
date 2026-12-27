@@ -1,6 +1,6 @@
-#include "audioforge/radio_page.hpp"
-#include "audioforge/app_files.hpp"
-#include "audioforge/widgets/online_views.hpp"
+#include "dusktune/radio_page.hpp"
+#include "dusktune/app_files.hpp"
+#include "dusktune/widgets/online_views.hpp"
 
 #include <QButtonGroup>
 #include <QComboBox>
@@ -25,7 +25,7 @@
 #include <algorithm>
 #include <memory>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -64,7 +64,7 @@ QVector<RadioStation> FromJson(const QJsonArray& array)
     return stations;
 }
 
-} // namespace
+}
 
 QString RadioStation::details() const
 {
@@ -134,7 +134,6 @@ RadioPage::RadioPage(QNetworkAccessManager* network, WebImageCache* images, QWid
     l->addLayout(OnlinePageTitle(tr("Radio"), &m_subtitle));
     m_subtitle->setText(tr("Stations from the Radio Browser directory"));
 
-    // Search and country.
     auto* searchRow = new QHBoxLayout();
     searchRow->setContentsMargins(0, 18, 0, 0);
     searchRow->setSpacing(8);
@@ -150,7 +149,6 @@ RadioPage::RadioPage(QNetworkAccessManager* network, WebImageCache* images, QWid
     searchRow->addWidget(m_country);
     l->addLayout(searchRow);
 
-    // Top / Favorites / Recently played.
     auto* modes = new QHBoxLayout();
     modes->setContentsMargins(0, 14, 0, 10);
     modes->setSpacing(6);
@@ -376,7 +374,7 @@ void RadioPage::requestStations(const QVector<QUrlQuery>& queries)
             }
             if (pending->failed && pending->results.at(0).isEmpty())
             {
-                // This mirror didn't answer: the next one, once around.
+                // This mirror didn't answer: try the next, once around.
                 if (++m_server % kServerCount != 0)
                 {
                     requestStations(queries);
@@ -551,4 +549,4 @@ bool RadioPage::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-} // namespace audioforge
+}

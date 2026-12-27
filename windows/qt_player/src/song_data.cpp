@@ -1,18 +1,26 @@
-#include "audioforge/song_data.hpp"
-#include "audioforge/app_files.hpp"
+#include "dusktune/song_data.hpp"
+#include "dusktune/app_files.hpp"
 
 #include <QDateTime>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QThread>
-#include <QThreadPool>
 #include <QTimer>
 
 #include <cmath>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
+
+// Half the cores, 6 at most: a 10-minute song takes ~30 MB while it's analyzed.
+int AnalysisThreads()
+{
+    return qBound(1, QThread::idealThreadCount() / 2, 6);
+}
+
+// Results come in steadily, and every save writes them all: less often than the 2 s of other changes.
+constexpr int kResultsSaveMs = 10000;
 
 QJsonObject ToJson(const SongAnalysis& a)
 {
@@ -96,18 +104,18 @@ SongAnalysis FromJson(const QJsonObject& o)
     return a;
 }
 
-} // namespace
+}
 
 
 SongDataStore::SongDataStore(QObject* parent) : QObject(parent)
 {
-    m_folder = AppDataFolder(); // next to AudioForge.ini
+    m_folder = AppDataFolder();
 
 
     m_saveTimer = new QTimer(this);
     m_saveTimer->setSingleShot(true);
-    m_saveTimer->setInterval(2000);
-    connect(m_saveTimer, &QTimer::timeout, this, &SongDataStore::saveNow);
+    connect(m_saveTimer, &QTimer::timeout, this, &SongDataStore::save);
+    m_writer.setMaxThreadCount(1);
 }
 
 SongDataStore::~SongDataStore()
@@ -161,48 +169,61 @@ void SongDataStore::load()
 
 void SongDataStore::saveNow()
 {
+    save();
+    m_writer.waitForDone();
+}
+
+// The hashes are shared, not copied: the writer keeps them as they are now while the UI thread goes on.
+void SongDataStore::save()
+{
     m_saveTimer->stop();
     if (m_analysisDirty)
     {
-        QJsonObject songs;
-        for (auto it = m_analysis.constBegin(); it != m_analysis.constEnd(); ++it)
-        {
-            songs[it.key()] = ToJson(it.value());
-        }
-        WriteJsonFile(m_folder + "/analysis.json", QJsonObject{{"songs", songs}});
         m_analysisDirty = false;
+        m_writer.start([path = m_folder + "/analysis.json", analysis = m_analysis]() {
+            QJsonObject songs;
+            for (auto it = analysis.constBegin(); it != analysis.constEnd(); ++it)
+            {
+                songs[it.key()] = ToJson(it.value());
+            }
+            WriteJsonFile(path, QJsonObject{{"songs", songs}});
+        });
     }
     if (m_statsDirty)
     {
-        QJsonObject resume;
-        for (auto it = m_resume.constBegin(); it != m_resume.constEnd(); ++it)
-        {
-            resume[it.key()] = it.value();
-        }
-        QJsonObject songs;
-        for (auto it = m_stats.constBegin(); it != m_stats.constEnd(); ++it)
-        {
-            const SongStats& s = it.value();
-            QJsonObject o;
-            if (s.playCount > 0) o["playCount"] = s.playCount;
-            if (s.lastPlayedMs > 0) o["lastPlayed"] = static_cast<double>(s.lastPlayedMs);
-            if (s.loved) o["loved"] = true;
-            if (s.lyricsOffsetMs != 0) o["lyricsOffsetMs"] = s.lyricsOffsetMs;
-            if (s.played) o["played"] = true;
-            songs[it.key()] = o;
-        }
-        WriteJsonFile(m_folder + "/songstats.json", QJsonObject{{"resumePositions", resume}, {"songs", songs}});
         m_statsDirty = false;
+        m_writer.start([path = m_folder + "/songstats.json", positions = m_resume, stats = m_stats]() {
+            QJsonObject resume;
+            for (auto it = positions.constBegin(); it != positions.constEnd(); ++it)
+            {
+                resume[it.key()] = it.value();
+            }
+            QJsonObject songs;
+            for (auto it = stats.constBegin(); it != stats.constEnd(); ++it)
+            {
+                const SongStats& s = it.value();
+                QJsonObject o;
+                if (s.playCount > 0) o["playCount"] = s.playCount;
+                if (s.lastPlayedMs > 0) o["lastPlayed"] = static_cast<double>(s.lastPlayedMs);
+                if (s.loved) o["loved"] = true;
+                if (s.lyricsOffsetMs != 0) o["lyricsOffsetMs"] = s.lyricsOffsetMs;
+                if (s.played) o["played"] = true;
+                songs[it.key()] = o;
+            }
+            WriteJsonFile(path, QJsonObject{{"resumePositions", resume}, {"songs", songs}});
+        });
     }
     if (m_genresDirty)
     {
-        QJsonObject songs;
-        for (auto it = m_genres.constBegin(); it != m_genres.constEnd(); ++it)
-        {
-            songs[it.key()] = GenreToJson(it.value());
-        }
-        WriteJsonFile(m_folder + "/genre.json", QJsonObject{{"songs", songs}});
         m_genresDirty = false;
+        m_writer.start([path = m_folder + "/genre.json", genres = m_genres]() {
+            QJsonObject songs;
+            for (auto it = genres.constBegin(); it != genres.constEnd(); ++it)
+            {
+                songs[it.key()] = GenreToJson(it.value());
+            }
+            WriteJsonFile(path, QJsonObject{{"songs", songs}});
+        });
     }
 }
 
@@ -225,7 +246,7 @@ void SongDataStore::storeGenre(const QString& path, const DetectedGenre& genre)
 {
     m_genres.insert(path, genre);
     m_genresDirty = true;
-    scheduleSave();
+    scheduleSave(kResultsSaveMs);
 }
 
 int SongDataStore::detectedGenreCount(const QVector<TrackInfo>& tracks) const
@@ -260,7 +281,17 @@ void SongDataStore::storeAnalysis(const QString& path, const SongAnalysis& analy
 {
     m_analysis.insert(path, analysis);
     m_analysisDirty = true;
-    scheduleSave();
+    scheduleSave(kResultsSaveMs);
+}
+
+void SongDataStore::forgetAnalysis(const QString& path)
+{
+    m_analysisDirty |= m_analysis.remove(path) > 0;
+    m_genresDirty |= m_genres.remove(path) > 0;
+    if (m_analysisDirty || m_genresDirty)
+    {
+        scheduleSave();
+    }
 }
 
 int SongDataStore::analyzedCount(const QVector<TrackInfo>& tracks) const
@@ -358,27 +389,29 @@ void SongDataStore::setStats(const QString& path, const SongStats& stats)
     scheduleSave();
 }
 
-void SongDataStore::scheduleSave()
+void SongDataStore::scheduleSave(int delayMs)
 {
-    m_saveTimer->start(); // restarts -- the latest state is what gets written
+    // Never pushed back by further changes: during an analysis run they don't stop coming.
+    if (!m_saveTimer->isActive() || m_saveTimer->remainingTime() > delayMs)
+    {
+        m_saveTimer->start(delayMs);
+    }
 }
 
-// --- LibraryAnalyzer ----------------------------------------------------------
+// LibraryAnalyzer
 
 LibraryAnalyzer::LibraryAnalyzer(SongDataStore* store, QObject* parent)
     : QObject(parent), m_store(store), m_pool(new QThreadPool(this))
 {
-    // Two at a time on a typical PC, one on a 2-core laptop -- always leaving
-    // a core for the UI and audio. Low priority so playback never stutters
-    // while a big library is analyzed.
-    m_pool->setMaxThreadCount(qBound(1, QThread::idealThreadCount() / 2, 2));
+    // So playback never stutters.
+    m_pool->setMaxThreadCount(AnalysisThreads());
     m_pool->setThreadPriority(QThread::LowPriority);
 }
 
 LibraryAnalyzer::~LibraryAnalyzer()
 {
     cancel();
-    m_pool->waitForDone(); // workers only touch their own data, but must not outlive the pool
+    m_pool->waitForDone(); // workers must not outlive the pool
 }
 
 void LibraryAnalyzer::start(const QVector<TrackInfo>& tracks)
@@ -412,14 +445,13 @@ void LibraryAnalyzer::start(const QVector<TrackInfo>& tracks)
     auto cancelled = m_cancelled;
     for (const TrackInfo& t : todo)
     {
-        const QString path = t.path;
-        m_pool->start([this, generation, cancelled, path]() {
-            std::optional<SongAnalysis> result;
-            if (!cancelled->load())
+        m_pool->start([this, generation, cancelled, t]() {
+            if (cancelled->load())
             {
-                result = AnalyzeSongFile(path);
+                return;
             }
-            QMetaObject::invokeMethod(this, [this, generation, path, result]() { onResult(generation, path, result); },
+            const std::optional<SongAnalysis> result = AnalyzeSongFile(t.path, cancelled.get());
+            QMetaObject::invokeMethod(this, [this, generation, t, result]() { onResult(generation, t, result); },
                                       Qt::QueuedConnection);
         });
     }
@@ -432,23 +464,29 @@ void LibraryAnalyzer::cancel()
         return;
     }
     m_cancelled->store(true);
-    m_pool->clear(); // drops the songs that haven't started; the two in progress finish and are kept
+    m_pool->clear(); // drops the songs that haven't started; the ones in progress stop within a moment
     const bool wasRunning = m_total > 0;
     m_total = 0;
     m_done = 0;
     ++m_generation; // results still in flight are stored, but no longer counted
-    m_store->saveNow();
+    m_store->save();
     if (wasRunning)
     {
         emit finished(false);
     }
 }
 
-void LibraryAnalyzer::onResult(int generation, const QString& path, const std::optional<SongAnalysis>& result)
+void LibraryAnalyzer::onResult(int generation, const TrackInfo& track, std::optional<SongAnalysis> result)
 {
     if (result)
     {
-        m_store->storeAnalysis(path, *result);
+        // analysisFor() compares with the library's length; the decoder counts another one for some files
+        // (VBR without a header), and they'd be analyzed again every time.
+        if (track.durationSeconds > 0.0)
+        {
+            result->duration = track.durationSeconds;
+        }
+        m_store->storeAnalysis(track.path, *result);
     }
     if (generation != m_generation)
     {
@@ -460,17 +498,17 @@ void LibraryAnalyzer::onResult(int generation, const QString& path, const std::o
     {
         m_total = 0;
         m_done = 0;
-        m_store->saveNow();
+        m_store->save();
         emit finished(true);
     }
 }
 
-// --- GenreAnalyzer --------------------------------------------------------------
+// GenreAnalyzer
 
 GenreAnalyzer::GenreAnalyzer(SongDataStore* store, QObject* parent)
     : QObject(parent), m_store(store), m_pool(new QThreadPool(this))
 {
-    m_pool->setMaxThreadCount(1); // one song at a time; the classifier isn't shared between threads
+    m_pool->setMaxThreadCount(AnalysisThreads());
     m_pool->setThreadPriority(QThread::LowPriority);
 }
 
@@ -506,7 +544,7 @@ void GenreAnalyzer::start(const QVector<TrackInfo>& tracks)
     m_total = todo.size();
     emit progressChanged(m_done, m_total);
 
-    // One model for the whole run, loaded by the first song (on the worker thread).
+    // One model for the whole run, loaded by the first song on a worker thread and freed with the last.
     auto classifier = std::make_shared<GenreClassifier>();
     const int generation = m_generation;
     auto cancelled = m_cancelled;
@@ -519,8 +557,12 @@ void GenreAnalyzer::start(const QVector<TrackInfo>& tracks)
             {
                 return;
             }
-            const DetectedGenre result = classifier->detect(path, duration);
-            QMetaObject::invokeMethod(this, [this, generation, path, result]() { onResult(generation, path, result); },
+            const std::optional<DetectedGenre> result = classifier->detect(path, duration, cancelled.get());
+            if (!result)
+            {
+                return;
+            }
+            QMetaObject::invokeMethod(this, [this, generation, path, result]() { onResult(generation, path, *result); },
                                       Qt::QueuedConnection);
         });
     }
@@ -537,7 +579,7 @@ void GenreAnalyzer::cancel()
     m_total = 0;
     m_done = 0;
     ++m_generation;
-    m_store->saveNow();
+    m_store->save();
     emit finished(false);
 }
 
@@ -554,9 +596,9 @@ void GenreAnalyzer::onResult(int generation, const QString& path, const Detected
     {
         m_total = 0;
         m_done = 0;
-        m_store->saveNow();
+        m_store->save();
         emit finished(true);
     }
 }
 
-} // namespace audioforge
+}

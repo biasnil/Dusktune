@@ -1,0 +1,2 @@
+*.sh text eol=lf
+resources/data/artists.names -text

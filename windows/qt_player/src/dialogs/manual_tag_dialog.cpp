@@ -1,6 +1,9 @@
-#include "audioforge/dialogs/manual_tag_dialog.hpp"
-#include "audioforge/track_metadata_tags.hpp"
+#include "dusktune/dialogs/manual_tag_dialog.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/track_metadata_tags.hpp"
 
+#include <QGuiApplication>
+#include <QPalette>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QScrollArea>
@@ -12,15 +15,11 @@
 #include <QInputDialog>
 #include <QMessageBox>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
-// Always shown, in this order, whether or not the file actually has them --
-// keeps the editor looking the same from file to file instead of varying
-// with whatever a given file's encoder happened to write. Anything else the
-// file has (or the user adds via "+ Add tag") shows up below these, and can
-// be deleted; these can't.
+// Shown first and in this order even when the file doesn't have them; they can't be deleted.
 const QStringList& CoreTagKeys()
 {
     static const QStringList keys = {
@@ -29,9 +28,7 @@ const QStringList& CoreTagKeys()
     return keys;
 }
 
-// Small dark card matching the "Key: ALBUM" / value-box look in the
-// screenshot -- label on top, value field below, a X button to drop the
-// row entirely.
+// The tag's name over its value.
 QFrame* MakeRowFrame()
 {
     auto* frame = new QFrame;
@@ -46,7 +43,7 @@ QFrame* MakeRowFrame()
     return frame;
 }
 
-} // namespace
+}
 
 ManualTagDialog::ManualTagDialog(const QString& path, const QMap<QString, QString>& tags,
                                   const QByteArray& coverArt, QWidget* parent)
@@ -55,12 +52,10 @@ ManualTagDialog::ManualTagDialog(const QString& path, const QMap<QString, QStrin
 {
     setWindowTitle(tr("Edit tags (Manual)"));
     resize(760, 640);
-    setStyleSheet("QDialog { background: #101010; }");
 
     auto* outer = new QVBoxLayout(this);
     m_outerLayout = outer;
 
-    // --- Header row: title + "Fill from internet" -------------------------
     auto* header = new QHBoxLayout;
     auto* titleLabel = new QLabel(tr("Edit tags (Manual)"));
     titleLabel->setStyleSheet("color: white; font-size: 22px; font-weight: 600;");
@@ -86,7 +81,6 @@ ManualTagDialog::ManualTagDialog(const QString& path, const QMap<QString, QStrin
     m_findStatus->hide();
     outer->addWidget(m_findStatus);
 
-    // --- Body: cover art on the left, scrollable tag rows on the right ----
     auto* body = new QHBoxLayout;
 
     auto* coverLabel = new QLabel;
@@ -131,7 +125,6 @@ ManualTagDialog::ManualTagDialog(const QString& path, const QMap<QString, QStrin
         addTagRow(key, tags.value(key));
     }
 
-    // --- Footer: + Add tag / Cancel / Save --------------------------------
     auto* footer = new QHBoxLayout;
     auto* addTagButton = new QPushButton(tr("+ Add tag"));
     addTagButton->setStyleSheet("QPushButton { color: #ccc; background: transparent; border: none; }"
@@ -146,8 +139,20 @@ ManualTagDialog::ManualTagDialog(const QString& path, const QMap<QString, QStrin
     footer->addWidget(cancelButton);
 
     auto* saveButton = new QPushButton(tr("Save"));
-    saveButton->setStyleSheet("QPushButton { background: #6c3ce9; color: white; border-radius: 6px; padding: 8px 20px; }"
-                              "QPushButton:hover { background: #7d4ef0; }");
+    // The dialog is dark in both themes; its violet gives way to a chosen accent.
+    auto applyLook = [this, saveButton]() {
+        const bool black = QGuiApplication::palette().color(QPalette::Window) == QColor(0, 0, 0);
+        setStyleSheet(black ? "QDialog { background: #000000; }" : "QDialog { background: #101010; }");
+        const theme::Tokens& t = theme::tokens(true);
+        const bool own = theme::look().accent.isValid();
+        saveButton->setStyleSheet(QString("QPushButton { background: %1; color: %2; border-radius: 6px; padding: 8px 20px; }"
+                                          "QPushButton:hover { background: %3; }")
+                                      .arg(own ? t.accent.name() : QStringLiteral("#6c3ce9"),
+                                           own ? t.accentText.name() : QStringLiteral("white"),
+                                           own ? t.accentHover.name() : QStringLiteral("#7d4ef0")));
+    };
+    applyLook();
+    connect(theme::Notifier::instance(), &theme::Notifier::changed, this, applyLook);
     connect(saveButton, &QPushButton::clicked, this, &ManualTagDialog::trySave);
     footer->addWidget(saveButton);
 
@@ -179,9 +184,7 @@ void ManualTagDialog::addTagRow(const QString& key, const QString& value, bool i
     auto* valueEdit = new QLineEdit(value);
     frameLayout->addWidget(valueEdit);
 
-    // Insert before the trailing stretch so new rows keep landing at the
-    // bottom of the list rather than after the stretch (where they'd be
-    // invisible/squashed).
+    // Before the trailing stretch, so new rows land at the bottom.
     m_rowsLayout->insertWidget(m_rowsLayout->count() - 1, frame);
     m_rows.append({frame, key, valueEdit, isCore});
 }
@@ -194,7 +197,7 @@ void ManualTagDialog::removeTagRow(QWidget* container)
         {
             if (m_rows[i].isCore)
             {
-                return; // default fields can't be removed -- no delete button reaches here anyway
+                return; // default fields can't be removed
             }
             m_rows.removeAt(i);
             break;
@@ -321,4 +324,4 @@ void ManualTagDialog::trySave()
     accept();
 }
 
-} // namespace audioforge
+}

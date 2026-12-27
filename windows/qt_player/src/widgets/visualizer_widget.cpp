@@ -1,6 +1,7 @@
-#include "audioforge/widgets/visualizer_widget.hpp"
-#include "audioforge/translations.hpp"
-#include "audioforge/warnings.hpp"
+#include "dusktune/widgets/visualizer_widget.hpp"
+#include "dusktune/theme.hpp"
+#include "dusktune/translations.hpp"
+#include "dusktune/warnings.hpp"
 
 #include <QConicalGradient>
 #include <QFileInfo>
@@ -17,7 +18,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -43,7 +44,7 @@ QColor Lighter(const QColor& color, float amount)
     return Lerp(color, QColor(255, 255, 255, color.alpha()), amount);
 }
 
-// The colour with its hue turned (two-colour styles from one cover colour).
+// For two-colour styles from one cover colour.
 QColor ShiftHue(const QColor& color, float degrees)
 {
     float h, s, v, a;
@@ -83,7 +84,7 @@ QPainterPath WavePath(int points, qreal width, YOf y)
     return path;
 }
 
-// The image scaled to fill `target` exactly, the overflow cropped (like the covers).
+// The overflow is cropped, like the covers.
 QImage FillCrop(const QImage& image, const QSize& target)
 {
     const QImage scaled = image.scaled(target, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
@@ -91,7 +92,7 @@ QImage FillCrop(const QImage& image, const QSize& target)
                        target.width(), target.height());
 }
 
-} // namespace
+}
 
 QString VisualizerStyleName(VisualizerStyle style)
 {
@@ -176,7 +177,7 @@ void VisualizerWidget::setStyle(VisualizerStyle style)
 
 void VisualizerWidget::setColor(const QColor& color)
 {
-    m_color = color.isValid() ? color : QColor(240, 195, 164);
+    m_songColor = color;
     update();
 }
 
@@ -321,7 +322,7 @@ void VisualizerWidget::onMediaFailed()
 
 void VisualizerWidget::tick()
 {
-    // Without a tap (a GIF / video preview), frames still run: the media spins.
+    // Without a tap (a GIF / video preview) frames still run: the media spins.
     advance(m_tap ? m_tap->levels() : std::array<float, VisualizerTap::kBands>{});
 }
 
@@ -374,6 +375,7 @@ float VisualizerWidget::energy() const
 
 void VisualizerWidget::paintEvent(QPaintEvent*)
 {
+    m_color = m_songColor.isValid() ? m_songColor : theme::tokens(true).accent; // always on a dark background
     QPainter p(this);
     p.setRenderHint(QPainter::Antialiasing);
     if (!m_mediaPath.isEmpty() && !m_mediaFailed && !m_mediaFrame.isNull())
@@ -432,7 +434,7 @@ void VisualizerWidget::drawStyle(QPainter& p)
     }
 }
 
-// --- Bars ----------------------------------------------------------------------
+// Bars
 
 void VisualizerWidget::classicBars(QPainter& p)
 {
@@ -448,7 +450,6 @@ void VisualizerWidget::classicBars(QPainter& p)
     {
         const qreal height = std::max(h * 0.92 * at(i / (count - 1.0f)), h * 0.03);
         const qreal left = i * slot + (slot - barWidth) / 2;
-        // A soft halo behind each bar, then the bar.
         p.setBrush(WithAlpha(m_color, 0.18f));
         p.drawRect(QRectF(left - barWidth * 0.15, h - height - barWidth * 0.15, barWidth * 1.3, height + barWidth * 0.15));
         p.setBrush(gradient);
@@ -509,7 +510,7 @@ void VisualizerWidget::neonBars(QPainter& p)
     }
 }
 
-// --- Waves ----------------------------------------------------------------------
+// Waves
 
 // A thin, jittery line following the whole spectrum.
 void VisualizerWidget::lineWave(QPainter& p)
@@ -582,7 +583,7 @@ void VisualizerWidget::flowingWave(QPainter& p)
     }
 }
 
-// --- Circular, particles, geometric --------------------------------------------------
+// Circular, particles, geometric
 
 // Concentric rings that breathe, ringed by a dial of ticks following the spectrum.
 void VisualizerWidget::radial(QPainter& p)
@@ -600,7 +601,6 @@ void VisualizerWidget::radial(QPainter& p)
         p.setPen(QPen(WithAlpha(Lighter(m_color, 0.3f), 0.85f - ring * 0.15f), r * 0.012));
         p.drawEllipse(c, radius, radius);
     }
-    // Rotating dashed arcs.
     p.save();
     p.translate(c);
     p.rotate(t * 20.0f);
@@ -630,8 +630,7 @@ void VisualizerWidget::particles(QPainter& p)
     const qreal w = width(), h = height();
     const QPointF c = rect().center();
     const qreal minSide = std::min(w, h);
-    // Moved by the time since the last drawing, like the Android app (the
-    // Settings previews are driven from outside, without this widget's timer).
+    // By the time since the last drawing: the Settings previews are driven from outside, without this timer.
     const float dt = m_particleTime < 0.0f ? 0.0f : std::clamp(m_timeSeconds - m_particleTime, 0.0f, 0.1f);
     m_particleTime = m_timeSeconds;
     const float b = bass();
@@ -658,7 +657,6 @@ void VisualizerWidget::particles(QPainter& p)
     }), m_particles.end());
     for (const Particle& pt : m_particles)
     {
-        // A short streak behind fast sparks.
         p.setPen(QPen(WithAlpha(spark, pt.life * 0.35f), pt.size));
         p.drawLine(QPointF(pt.x - pt.vx * 0.05f, pt.y - pt.vy * 0.05f), QPointF(pt.x, pt.y));
         p.setPen(Qt::NoPen);
@@ -700,14 +698,13 @@ void VisualizerWidget::geometric(QPainter& p)
     }
 }
 
-// --- Record --------------------------------------------------------------------------
+// Record
 
 // A record turning while music plays, the song's cover on its label.
 void VisualizerWidget::disc(QPainter& p)
 {
     const QPointF c = rect().center();
     const qreal r = std::min(width(), height()) * 0.47;
-    // A glow on the beat, behind the record.
     p.setPen(Qt::NoPen);
     p.setBrush(WithAlpha(m_color, 0.12f + 0.25f * bass()));
     p.drawEllipse(c, r * 1.04, r * 1.04);
@@ -755,4 +752,4 @@ void VisualizerWidget::disc(QPainter& p)
     p.drawEllipse(c, r * 0.03, r * 0.03);
 }
 
-} // namespace audioforge
+}

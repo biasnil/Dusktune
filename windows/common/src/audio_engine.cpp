@@ -1,14 +1,43 @@
 #define MINIAUDIO_IMPLEMENTATION
-#include "audioforge/audio_engine.hpp"
-#include "audioforge/ffmpeg_audio.hpp"
+#include "dusktune/audio_engine.hpp"
+#include "dusktune/ffmpeg_audio.hpp"
+#include "dusktune/karaoke.hpp"
 
-namespace audioforge {
+#include <algorithm>
+#include <cmath>
+#include <mutex>
+#include "dusktune/pause_skipper.hpp"
 
-// Standard 10-band graphic EQ spacing (roughly one octave apart, 31Hz-16kHz).
+namespace dusktune {
+
 static const double kEqBandFrequencies[AudioEngine::kEqBandCount] =
 {
     31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0
 };
+
+#ifdef MA_HAS_WASAPI
+// miniaudio restarts a device after a move even if the new one couldn't be opened, and then uses a null audio client.
+static ma_result StartOpenedDevice(ma_device* device)
+{
+    return device->wasapi.pAudioClientPlayback ? ma_device_start__wasapi(device) : MA_DEVICE_NOT_INITIALIZED;
+}
+
+// miniaudio moves its device inside these two notifications, partly without a lock. Held around them
+// so ensureOutputRunning() can't reopen the device meanwhile.
+static std::mutex s_moveMutex;
+
+static HRESULT STDMETHODCALLTYPE OnDeviceStateChangedLocked(ma_IMMNotificationClient* client, const WCHAR* id, DWORD state)
+{
+    const std::lock_guard<std::mutex> lock(s_moveMutex);
+    return ma_IMMNotificationClient_OnDeviceStateChanged(client, id, state);
+}
+
+static HRESULT STDMETHODCALLTYPE OnDefaultDeviceChangedLocked(ma_IMMNotificationClient* client, ma_EDataFlow flow, ma_ERole role, const WCHAR* id)
+{
+    const std::lock_guard<std::mutex> lock(s_moveMutex);
+    return ma_IMMNotificationClient_OnDefaultDeviceChanged(client, flow, role, id);
+}
+#endif
 
 AudioEngine::~AudioEngine()
 {
@@ -35,23 +64,56 @@ AudioEngine::~AudioEngine()
 bool AudioEngine::init()
 {
     ma_engine_config config = ma_engine_config_init();
-    config.onProcess = &AudioEngine::OnProcess; // the visualizer's feed
+    config.onProcess = &AudioEngine::OnProcess;
     config.pProcessUserData = this;
+    config.notificationCallback = &AudioEngine::OnDeviceNotification;
+#ifdef MA_HAS_WASAPI
+    g_maNotificationCientVtbl.OnDeviceStateChanged = &OnDeviceStateChangedLocked;
+    g_maNotificationCientVtbl.OnDefaultDeviceChanged = &OnDefaultDeviceChangedLocked;
+#endif
     m_engineInitialized = (ma_engine_init(&config, &m_engine) == MA_SUCCESS);
     if (m_engineInitialized)
     {
         m_channels = ma_engine_get_channels(&m_engine);
         m_visualizer.setSampleRate(static_cast<int>(ma_engine_get_sample_rate(&m_engine)));
         initEqualizerChain();
+        m_effects.configure(static_cast<int>(ma_engine_get_sample_rate(&m_engine)), static_cast<int>(m_channels));
+        m_effectsReady.store(true, std::memory_order_release);
+#ifdef MA_HAS_WASAPI
+        if (ma_device* device = ma_engine_get_device(&m_engine); device->pContext->backend == ma_backend_wasapi)
+        {
+            device->pContext->callbacks.onDeviceStart = &StartOpenedDevice;
+        }
+#endif
     }
     return m_engineInitialized;
 }
 
 ma_result AudioEngine::initSlot(int slot, const QString& path, ma_data_source* preopened)
 {
+    if (!preopened && !IsStreamUrl(path) && m_isSpeech && m_isSpeech(path))
+    {
+        ma_data_source* inner = IsFfmpegAudioFile(path) ? OpenFfmpegAudio(path) : nullptr;
+        if (!inner && IsFfmpegAudioFile(path))
+        {
+            return MA_INVALID_FILE;
+        }
+        ma_data_source* source = OpenPauseSkipper(path, inner, m_pauseSkipping);
+        const ma_result result = source ? ma_sound_init_from_data_source(&m_engine, source, 0, NULL, &m_soundSlots[slot])
+                                        : MA_INVALID_FILE;
+        if (result != MA_SUCCESS)
+        {
+            ClosePauseSkipper(source);
+            CloseFfmpegAudio(inner);
+            return result;
+        }
+        m_slotPauses[slot] = source;
+        m_slotSource[slot] = inner;
+        return MA_SUCCESS;
+    }
     if (preopened || IsFfmpegAudioFile(path) || IsStreamUrl(path))
     {
-        // AAC / M4A and internet radio: miniaudio can't decode them -- FFmpeg does, as a data source.
+        // miniaudio can't decode AAC, OGG, Opus or internet radio.
         ma_data_source* source = preopened ? preopened : OpenFfmpegAudio(path);
         if (!source)
         {
@@ -66,10 +128,7 @@ ma_result AudioEngine::initSlot(int slot, const QString& path, ma_data_source* p
         m_slotSource[slot] = source;
         return MA_SUCCESS;
     }
-    // QString stores UTF-16 internally; toStdWString() hands us a wchar_t*
-    // path that plugs straight into miniaudio's wide-char API, avoiding the
-    // legacy-codepage issues that break non-ASCII (e.g. Chinese) filenames
-    // with the plain char* overload.
+    // The wide-char API: the char* one goes through the legacy codepage and breaks non-ASCII file names.
     const std::wstring pathW = path.toStdWString();
     return ma_sound_init_from_file_w(&m_engine, pathW.c_str(), MA_SOUND_FLAG_STREAM, NULL, NULL, &m_soundSlots[slot]);
 }
@@ -77,6 +136,8 @@ ma_result AudioEngine::initSlot(int slot, const QString& path, ma_data_source* p
 void AudioEngine::uninitSlot(int slot)
 {
     ma_sound_uninit(&m_soundSlots[slot]); // stops reading from the source first
+    ClosePauseSkipper(m_slotPauses[slot]);
+    m_slotPauses[slot] = nullptr;
     CloseFfmpegAudio(m_slotSource[slot]);
     m_slotSource[slot] = nullptr;
     m_slotLoaded[slot] = false;
@@ -85,7 +146,116 @@ void AudioEngine::uninitSlot(int slot)
 void AudioEngine::OnProcess(void* userData, float* framesOut, ma_uint64 frameCount)
 {
     auto* self = static_cast<AudioEngine*>(userData);
+    if (!self->m_effectsReady.load(std::memory_order_acquire))
+    {
+        return; // the device starts inside ma_engine_init, before configure()
+    }
+    self->healEqualizer(framesOut, static_cast<int>(frameCount));
+    self->m_effects.process(framesOut, static_cast<int>(frameCount), static_cast<int>(self->m_channels));
+    self->applyHold(framesOut, static_cast<int>(frameCount));
     self->m_visualizer.push(framesOut, frameCount, self->m_channels); // a no-op while it's off
+}
+
+// A NaN or infinity from a float file would stay in the bands' filters for good and silence every later song.
+void AudioEngine::healEqualizer(const float* frames, int frameCount)
+{
+    const int channels = static_cast<int>(m_channels);
+    bool finite = true;
+    for (int i = qMax(0, frameCount - 1) * channels; i < frameCount * channels; ++i)
+    {
+        finite = finite && std::isfinite(frames[i]);
+    }
+    if (finite || !m_eqBandsInitialized)
+    {
+        return;
+    }
+    for (ma_peak_node& band : m_eqBands)
+    {
+        // ma_biquad_clear_cache() only clears the first channel.
+        std::fill_n(band.peak.bq.pR1, channels, ma_biquad_coefficient{});
+        std::fill_n(band.peak.bq.pR2, channels, ma_biquad_coefficient{});
+    }
+}
+
+void AudioEngine::OnDeviceNotification(const ma_device_notification* notification)
+{
+    if (notification->type != ma_device_notification_type_rerouted)
+    {
+        return;
+    }
+    auto* engine = static_cast<ma_engine*>(notification->pDevice->pUserData);
+    auto* self = static_cast<AudioEngine*>(engine->pProcessUserData);
+    if (!self->outputRerouted)
+    {
+        return;
+    }
+    if (self->m_holdAfterReroute.load())
+    {
+        self->m_holdFrames.store(static_cast<int>(notification->pDevice->sampleRate / 2));
+    }
+    self->outputRerouted();
+}
+
+void AudioEngine::applyHold(float* frames, int frameCount)
+{
+    const int channels = static_cast<int>(m_channels);
+    int hold = m_holdFrames.load();
+    if (hold > 0)
+    {
+        std::fill(frames, frames + frameCount * channels, 0.0f);
+        m_holdFrames.compare_exchange_strong(hold, qMax(0, hold - frameCount)); // unless it was just released
+        m_fadeInAfterHold = true;
+    }
+    else if (m_fadeInAfterHold)
+    {
+        m_fadeInAfterHold = false;
+        const int fade = qMin(frameCount, 256); // avoids a click
+        for (int i = 0; i < fade; ++i)
+        {
+            for (int channel = 0; channel < channels; ++channel)
+            {
+                frames[i * channels + channel] *= static_cast<float>(i) / fade;
+            }
+        }
+    }
+}
+
+bool AudioEngine::ensureOutputRunning()
+{
+#ifdef MA_HAS_WASAPI
+    ma_device* device = m_engineInitialized ? ma_engine_get_device(&m_engine) : nullptr;
+    if (!device || device->pContext->backend != ma_backend_wasapi || ma_device_is_started(device))
+    {
+        return true;
+    }
+    const std::unique_lock<std::mutex> lock(s_moveMutex, std::try_to_lock);
+    if (!lock.owns_lock())
+    {
+        return false; // being moved right now
+    }
+    ma_mutex_lock(&device->startStopLock);
+    const bool stopped = ma_device_get_state(device) == ma_device_state_stopped;
+    if (stopped)
+    {
+        // A stream that failed by itself leaves this signalled; the next stop then wouldn't wait for the audio thread.
+        ResetEvent(static_cast<HANDLE>(device->stopEvent));
+    }
+    ma_mutex_unlock(&device->startStopLock);
+    if (!stopped)
+    {
+        return ma_device_is_started(device); // a move finished meanwhile, or it is just stopping
+    }
+    ma_mutex_lock(&device->wasapi.rerouteLock);
+    const ma_result opened = ma_device_reroute__wasapi(device, ma_device_type_playback);
+    if (opened == MA_SUCCESS)
+    {
+        device->wasapi.isDetachedPlayback = MA_FALSE; // or the old device's return would reopen it while it plays
+    }
+    ma_mutex_unlock(&device->wasapi.rerouteLock);
+    return opened == MA_SUCCESS && ma_device_start(device) == MA_SUCCESS;
+#else
+    return true;
+#endif
 }
 
 void AudioEngine::initEqualizerChain()
@@ -99,9 +269,7 @@ void AudioEngine::initEqualizerChain()
         ma_peak_node_config config = ma_peak_node_config_init(channels, sampleRate, 0.0, 1.0, kEqBandFrequencies[i]);
         if (ma_peak_node_init(graph, &config, NULL, &m_eqBands[i]) != MA_SUCCESS)
         {
-            // Leave m_eqBandsInitialized false -- the equalizer just won't
-            // be available (isEqualizerAvailable() reports this), rather
-            // than crashing on a half-built node chain.
+            // Not marked as initialized, so isEqualizerAvailable() reports it instead of using a half-built chain.
             for (int j = 0; j < i; ++j)
             {
                 ma_peak_node_uninit(&m_eqBands[j], NULL);
@@ -110,12 +278,8 @@ void AudioEngine::initEqualizerChain()
         }
     }
 
-    // Chain them in series: band[0] -> band[1] -> ... -> band[9] -> the
-    // engine's own output. Sounds attach to band[0]'s input when the EQ is
-    // enabled (see routeSoundThroughEqualizer) -- multiple sounds attached
-    // to the same input bus mix together automatically, same as they'd mix
-    // at the engine endpoint directly, so this doesn't change how the
-    // dual-slot crossfade mixing works.
+    // In series, and on to the engine's output. Sounds attached to the first band mix there as they would at the
+    // endpoint, so crossfades work the same.
     for (int i = 0; i < kEqBandCount - 1; ++i)
     {
         ma_node_attach_output_bus(&m_eqBands[i], 0, &m_eqBands[i + 1], 0);
@@ -130,7 +294,7 @@ bool AudioEngine::loadAndPlay(const QString& path, bool start, ma_data_source* p
     if (!m_engineInitialized)
     {
         CloseFfmpegAudio(preopened);
-        return false; // no audio device -- init() already reported it; a sound can't exist without the engine
+        return false; // no audio device; init() already reported it
     }
     if (m_slotLoaded[m_activeSlot])
     {
@@ -138,6 +302,7 @@ bool AudioEngine::loadAndPlay(const QString& path, bool start, ma_data_source* p
     }
 
     ma_result result = initSlot(m_activeSlot, path, preopened);
+    m_effects.requestReset();
 
     if (result != MA_SUCCESS)
     {
@@ -182,9 +347,7 @@ void AudioEngine::pause()
     {
         ma_sound_stop(&ActiveSound());
     }
-    // Mid-fade, the incoming track is audible too -- it has to stop with
-    // the outgoing one, or it would keep playing (at part volume, with the
-    // fade frozen because the outgoing cursor no longer advances).
+    // The incoming track is audible mid-fade too, and would go on alone with the fade frozen.
     if (m_crossfading && m_slotLoaded[InactiveSlot()])
     {
         ma_sound_stop(&m_soundSlots[InactiveSlot()]);
@@ -258,6 +421,7 @@ void AudioEngine::seekToSeconds(float seconds)
     if (isLoaded())
     {
         ma_sound_seek_to_second(&ActiveSound(), seconds);
+        m_effects.requestReset();
     }
 }
 
@@ -285,7 +449,17 @@ bool AudioEngine::startCrossfadeTo(const QString& nextPath, float startSeconds, 
     m_slotLoaded[inactive] = true;
     if (startSeconds > 0.0f)
     {
-        ma_sound_seek_to_second(&sound, startSeconds);
+        if (ma_data_source* pauses = m_slotPauses[inactive])
+        {
+            // Now, not when it starts: the skipper needs a moment to decode ahead.
+            ma_uint32 sampleRate = 0;
+            ma_data_source_get_data_format(pauses, NULL, NULL, &sampleRate, NULL, 0);
+            ma_data_source_seek_to_pcm_frame(pauses, static_cast<ma_uint64>(startSeconds * sampleRate));
+        }
+        else
+        {
+            ma_sound_seek_to_second(&sound, startSeconds);
+        }
     }
     m_incomingStartSeconds = startSeconds;
     ma_sound_set_pitch(&sound, pitch);
@@ -359,8 +533,9 @@ void AudioEngine::updateCrossfadeVolumes(float activeVolume, float nextVolume)
 void AudioEngine::finalizeCrossfade()
 {
     uninitSlot(m_activeSlot);
-    m_activeSlot = InactiveSlot(); // the preloaded slot is now active
+    m_activeSlot = InactiveSlot();
     m_crossfading = false;
+    m_effects.karaoke().songChanged();
 }
 
 void AudioEngine::abortCrossfade()
@@ -375,8 +550,7 @@ void AudioEngine::abortCrossfade()
         uninitSlot(inactive);
     }
     m_crossfading = false;
-    // A gapless hand-off had scheduled the active sound to stop where the
-    // next one takes over -- without the hand-off it must play to its end.
+    // A gapless hand-off had scheduled the active sound to stop early; without it, it must play to its end.
     clearActiveStop();
 }
 
@@ -388,13 +562,34 @@ void AudioEngine::routeSoundThroughEqualizer(ma_sound& sound)
     }
     else
     {
-        // Straight to the engine's own output, bypassing the EQ chain
-        // entirely -- this is also where a freshly-loaded sound already
-        // ends up by default, so this branch is really only exercised
-        // when re-routing an already-loaded sound after the EQ is
-        // switched off (see setEqualizerEnabled).
+        // Bypasses the EQ. New sounds are attached here by default, so this matters for one that was in the EQ chain.
         ma_node_attach_output_bus(&sound, 0, ma_node_graph_get_endpoint(ma_engine_get_node_graph(&m_engine)), 0);
     }
+}
+
+void AudioEngine::setPauseSkipping(bool on)
+{
+    m_pauseSkipping = on;
+    for (ma_data_source* pauses : m_slotPauses)
+    {
+        SetPauseSkipping(pauses, on);
+    }
+}
+
+bool AudioEngine::isSkippingPauses() const
+{
+    return isLoaded() && IsPauseSkipping(m_slotPauses[m_activeSlot]);
+}
+
+std::optional<float> AudioEngine::secondsToEnd() const
+{
+    // After a seek the audio thread hasn't made yet, what's known is still about the old position.
+    if (!isSkippingPauses() || ma_atomic_load_64(const_cast<ma_uint64*>(&m_soundSlots[m_activeSlot].seekTarget)) != MA_SEEK_TARGET_NONE)
+    {
+        return std::nullopt;
+    }
+    const std::optional<double> left = PauseSkipperSecondsLeft(m_slotPauses[m_activeSlot]);
+    return left ? std::optional<float>(static_cast<float>(*left)) : std::nullopt;
 }
 
 void AudioEngine::setEqualizerEnabled(bool enabled)
@@ -405,9 +600,7 @@ void AudioEngine::setEqualizerEnabled(bool enabled)
     }
     m_eqEnabled = enabled;
 
-    // Re-route whichever slot(s) are currently loaded immediately, so
-    // toggling the EQ takes effect on the track that's already playing
-    // rather than only on the next track.
+    // Re-route loaded sounds now, so the switch acts on the track that's playing.
     for (int i = 0; i < 2; ++i)
     {
         if (m_slotLoaded[i])
@@ -446,12 +639,9 @@ void AudioEngine::setEqualizerBandGain(int bandIndex, float gainDb)
     ma_uint32 channels = ma_engine_get_channels(&m_engine);
     ma_uint32 sampleRate = ma_engine_get_sample_rate(&m_engine);
 
-    // ma_peak_node_reinit() takes the underlying biquad filter's config
-    // (ma_peak_config, aka ma_peak2_config) -- NOT the ma_peak_node_config
-    // that ma_peak_node_init() takes. Two different config types for the
-    // node-level API vs. the filter-level API underneath it.
+    // ma_peak_node_reinit() takes the filter's config, not the ma_peak_node_config that ma_peak_node_init() takes.
     ma_peak_config filterConfig = ma_peak2_config_init(ma_format_f32, channels, sampleRate, gainDb, 1.0, kEqBandFrequencies[bandIndex]);
-    ma_peak_node_reinit(&filterConfig, &m_eqBands[bandIndex]); // live update -- no reload of the playing track needed
+    ma_peak_node_reinit(&filterConfig, &m_eqBands[bandIndex]);
 }
 
-} // namespace audioforge
+}

@@ -1,5 +1,5 @@
-#include "audioforge/widgets/visualizer_style_grid.hpp"
-#include "audioforge/widgets/visualizer_widget.hpp"
+#include "dusktune/widgets/visualizer_style_grid.hpp"
+#include "dusktune/widgets/visualizer_widget.hpp"
 
 #include <QEvent>
 #include <QFrame>
@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace audioforge {
+namespace dusktune {
 
 namespace {
 
@@ -20,8 +20,7 @@ constexpr int kMinTile = 96;
 constexpr int kMaxColumns = 5;
 constexpr int kInset = 8; // between the box's edge and the drawing
 
-// A slow made-up spectrum (louder lows), for when nothing plays -- the
-// Android app's idleLevels().
+// A slow made-up spectrum for when nothing plays, like the Android app's idleLevels().
 std::array<float, VisualizerTap::kBands> IdleLevels(qint64 timeMs)
 {
     const double t = timeMs / 1000.0;
@@ -35,7 +34,7 @@ std::array<float, VisualizerTap::kBands> IdleLevels(qint64 timeMs)
     return levels;
 }
 
-} // namespace
+}
 
 VisualizerStyleGrid::VisualizerStyleGrid(VisualizerTap* tap, QWidget* parent)
     : QWidget(parent), m_tap(tap), m_timer(new QTimer(this))
@@ -136,7 +135,7 @@ bool VisualizerStyleGrid::eventFilter(QObject* watched, QEvent* event)
     return QWidget::eventFilter(watched, event);
 }
 
-// --- Layout ------------------------------------------------------------------
+// Layout
 
 namespace {
 
@@ -158,7 +157,7 @@ int HeightFor(int width, int labelHeight)
     return rows * (tile + labelHeight) + (rows - 1) * kGap;
 }
 
-} // namespace
+}
 
 QSize VisualizerStyleGrid::sizeHint() const
 {
@@ -198,7 +197,7 @@ void VisualizerStyleGrid::layoutTiles()
     }
 }
 
-// --- Frames ------------------------------------------------------------------
+// Frames
 
 void VisualizerStyleGrid::showEvent(QShowEvent* event)
 {
@@ -248,4 +247,4 @@ void VisualizerStyleGrid::tick()
     }
 }
 
-} // namespace audioforge
+}

@@ -1,8 +1,8 @@
-#include "audioforge/widgets/clickable_widget.hpp"
+#include "dusktune/widgets/clickable_widget.hpp"
 
 #include <QMouseEvent>
 
-namespace audioforge {
+namespace dusktune {
 
 ClickableWidget::ClickableWidget(QWidget* parent) : QWidget(parent)
 {
@@ -18,4 +18,4 @@ void ClickableWidget::mousePressEvent(QMouseEvent* event)
     QWidget::mousePressEvent(event);
 }
 
-} // namespace audioforge
+}
