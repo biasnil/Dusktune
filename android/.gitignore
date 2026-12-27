@@ -13,3 +13,5 @@
 *.keystore
 *.jks
 keystore.properties
+CLAUDE.md
+CLAUDE.local.md
