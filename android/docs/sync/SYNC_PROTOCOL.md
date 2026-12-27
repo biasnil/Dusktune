@@ -597,7 +597,7 @@ The PC code today (1.4.1): Qt 6 with Network and Multimedia, OpenSSL files prese
 3. Certificate: Qt can use one but not make one. Make it with OpenSSL (`libcrypto`). Give
    `ProtectSecret` the key as PEM text, not DER, and do not save it if the result lacks the
    `dpapi:` prefix. Use Qt's OpenSSL TLS backend, not Schannel, and copy `qopensslbackend.dll`,
-   `libssl-3-x64.dll` and `libcrypto-3-x64.dll` by name in `scripts/deploy_windows.sh`: they are loaded at run
+   `libssl-3-x64.dll` and `libcrypto-3-x64.dll` by name in `windows/scripts/deploy_windows.sh`: they are loaded at run
    time, so its check with `ldd` does not find them, and today's installer does not have them.
 4. `QSslServer` with `VerifyPeer`. In `sslErrors` (direct connection) call `ignoreSslErrors()` only so that the
    handshake can finish. The real check is in **one** place, after `encrypted` and before the first
