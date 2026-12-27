@@ -1023,4 +1023,24 @@
     <string name="sync_only_there">Telefon ini tiada “%2$s”, jadi ia hanya dimainkan pada %1$s.</string>
     <string name="sync_not_allowed">%s tidak membenarkannya. Hidupkan kawalan daripada peranti lain pada halaman Segeraknya.</string>
     <string name="sync_did_not_work">Itu tidak berjaya. Cuba lagi.</string>
+
+    <!-- The long-press menu, and Set as ringtone -->
+    <string name="menu_go_artist">Pergi ke artis</string>
+    <string name="menu_go_album">Pergi ke album</string>
+    <string name="menu_share">Kongsi</string>
+    <string name="menu_share_failed">Tidak dapat berkongsi lagu ini.</string>
+    <string name="menu_edit">Edit</string>
+    <string name="menu_expanded">Dikembangkan</string>
+    <string name="menu_collapsed">Diruntuhkan</string>
+    <string name="ringtone_set">Tetapkan sebagai nada dering</string>
+    <string name="ringtone_hint">Pilih bahagian yang anda mahu, kemudian tetapkan. Lagu itu sendiri tidak berubah.</string>
+    <string name="ringtone_use_title">Gunakan untuk</string>
+    <string name="ringtone_use_calls">Panggilan</string>
+    <string name="ringtone_use_notifications">Pemberitahuan</string>
+    <string name="ringtone_use_alarms">Penggera</string>
+    <string name="ringtone_allow_title">Benarkan sekali</string>
+    <string name="ringtone_allow_text">Untuk menetapkan nada dering, Android mahu anda membenarkan AudioForge mengubah suai tetapan sistem. AudioForge hanya menukar bunyi yang anda pilih.</string>
+    <string name="ringtone_allow_open">Buka tetapan</string>
+    <string name="ringtone_done">Sudah ditetapkan. Satu salinan ada dalam folder %1$s telefon anda.</string>
+    <string name="ringtone_failed">Tidak dapat ditetapkan. Bunyi telefon anda tidak berubah.</string>
 </resources>

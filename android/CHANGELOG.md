@@ -40,6 +40,15 @@
   **Notify me about new songs** (off until you turn it on) checks the charts
   you follow about once a day, also when the app is closed, and shows one
   notification for all of them.
+- **A new long-press menu for songs.** It comes up from the bottom of the
+  screen: the song with its heart, big buttons for Play next, Add to queue
+  and Add to Playlist, then the rest in groups, with Delete apart at the end.
+  New in it: tap the artist to go there, **Go to album** and **Share** (the
+  song's file, to any app). Albums, artists and playlists
+  get the same look, with Play next and Add to queue.
+- **Set as ringtone.** Long-press a song → Edit → Set as ringtone: choose the
+  part you want and use it for calls, notifications or alarms. Android asks
+  once to allow it. Also in the song editor under More.
 - **FM radio button (Radio tab).** Phones with an FM receiver get a button that
   opens the phone's own FM app. Android doesn't let other apps use the
   receiver, so AudioForge can't play FM itself.

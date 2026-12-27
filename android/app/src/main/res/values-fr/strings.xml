@@ -1093,4 +1093,24 @@
     <string name="sync_only_there">Ce téléphone n\'a pas « %2$s », qui n\'est donc lu que sur %1$s.</string>
     <string name="sync_not_allowed">%s ne l\'autorise pas. Activez le contrôle depuis l\'autre appareil sur sa page Synchronisation.</string>
     <string name="sync_did_not_work">Cela n\'a pas fonctionné. Réessayez.</string>
+
+    <!-- The long-press menu, and Set as ringtone -->
+    <string name="menu_go_artist">Aller à l\'artiste</string>
+    <string name="menu_go_album">Aller à l\'album</string>
+    <string name="menu_share">Partager</string>
+    <string name="menu_share_failed">Impossible de partager ce morceau.</string>
+    <string name="menu_edit">Modifier</string>
+    <string name="menu_expanded">Développé</string>
+    <string name="menu_collapsed">Réduit</string>
+    <string name="ringtone_set">Définir comme sonnerie</string>
+    <string name="ringtone_hint">Sélectionnez la partie voulue, puis définissez-la. Le morceau lui-même ne change pas.</string>
+    <string name="ringtone_use_title">Utiliser pour</string>
+    <string name="ringtone_use_calls">Appels</string>
+    <string name="ringtone_use_notifications">Notifications</string>
+    <string name="ringtone_use_alarms">Alarmes</string>
+    <string name="ringtone_allow_title">À autoriser une fois</string>
+    <string name="ringtone_allow_text">Pour définir une sonnerie, Android vous demande d\'autoriser AudioForge à modifier les paramètres système. AudioForge ne change que le son que vous choisissez.</string>
+    <string name="ringtone_allow_open">Ouvrir les paramètres</string>
+    <string name="ringtone_done">C\'est fait. Une copie est dans le dossier %1$s de votre téléphone.</string>
+    <string name="ringtone_failed">Impossible de la définir. Les sons de votre téléphone n\'ont pas changé.</string>
 </resources>

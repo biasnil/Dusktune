@@ -1023,4 +1023,24 @@
     <string name="sync_only_there">这部手机上没有“%2$s”，因此只在 %1$s 上播放。</string>
     <string name="sync_not_allowed">%s 不允许此操作。请在它的“同步”页面允许另一台设备控制。</string>
     <string name="sync_did_not_work">操作未成功，请重试。</string>
+
+    <!-- The long-press menu, and Set as ringtone -->
+    <string name="menu_go_artist">前往艺人</string>
+    <string name="menu_go_album">前往专辑</string>
+    <string name="menu_share">分享</string>
+    <string name="menu_share_failed">无法分享这首歌。</string>
+    <string name="menu_edit">编辑</string>
+    <string name="menu_expanded">已展开</string>
+    <string name="menu_collapsed">已收起</string>
+    <string name="ringtone_set">设为铃声</string>
+    <string name="ringtone_hint">选择想要的片段，然后设置。歌曲本身不会改变。</string>
+    <string name="ringtone_use_title">用于</string>
+    <string name="ringtone_use_calls">来电</string>
+    <string name="ringtone_use_notifications">通知</string>
+    <string name="ringtone_use_alarms">闹钟</string>
+    <string name="ringtone_allow_title">需要允许一次</string>
+    <string name="ringtone_allow_text">要设置铃声，Android 需要你允许 AudioForge 修改系统设置。AudioForge 只会更改你选择的声音。</string>
+    <string name="ringtone_allow_open">打开设置</string>
+    <string name="ringtone_done">已设置。手机的 %1$s 文件夹里有一份副本。</string>
+    <string name="ringtone_failed">无法设置。手机的声音没有改变。</string>
 </resources>

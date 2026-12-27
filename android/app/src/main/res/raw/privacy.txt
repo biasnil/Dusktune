@@ -48,7 +48,7 @@ Genre detection runs entirely on your phone. Nothing is uploaded.
 
 # Your files
 
-The app changes a song's tags or cover only when you tap Save, and deletes a song only after you confirm. Sync adds songs to the Music/AudioForge folder; it never deletes or replaces any. Playlists and loved songs are only added to.
+The app changes a song's tags or cover only when you tap Save, and deletes a song only after you confirm. Set as ringtone saves a copy of the part you choose in your phone's Ringtones, Notifications or Alarms folder, and changes only that sound setting. Sync adds songs to the Music/AudioForge folder; it never deletes or replaces any. Playlists and loved songs are only added to.
 
 # Contact
 

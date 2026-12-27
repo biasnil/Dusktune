@@ -60,7 +60,7 @@ sealed interface Page {
     /** Download from link (GitHub version only), saving as [target]; [link] when shared from another app. */
     data class LinkDownload(val target: LinkTarget, val link: String?, /** Tells sharing the same link twice apart. */ val request: Long = 0) : Page
     /** Edit this song: its audio (cut, trim, volume) and its lyrics' timing. */
-    data class SongEditor(val trackUri: String) : Page
+    data class SongEditor(val trackUri: String, /** Opened to choose the part for a ringtone. */ val ringtone: Boolean = false) : Page
 
     fun encode(): String = when (this) {
         NowPlaying -> "now"
@@ -94,7 +94,7 @@ sealed interface Page {
         FreeBookSearch -> "fbsearch"
         is FreeBookPage -> "fbook:$id"
         is LinkDownload -> "link:" + target.name + (if (request != 0L) "#$request" else "") + "|" + link.orEmpty()
-        is SongEditor -> "songedit:$trackUri"
+        is SongEditor -> (if (ringtone) "ringtone:" else "songedit:") + trackUri
         is PodcastFeed -> "pfeed:" + artworkUrl.orEmpty() + "\t" + feedUrl
     }
 
@@ -135,6 +135,7 @@ sealed interface Page {
             value == "fbsearch" -> FreeBookSearch
             value.startsWith("fbook:") -> FreeBookPage(value.removePrefix("fbook:"))
             value.startsWith("songedit:") -> SongEditor(value.removePrefix("songedit:"))
+            value.startsWith("ringtone:") -> SongEditor(value.removePrefix("ringtone:"), ringtone = true)
             value.startsWith("link:") -> value.removePrefix("link:").let {
                 LinkDownload(
                     LinkTarget.entries.firstOrNull { t -> t.name == it.substringBefore('|').substringBefore('#') } ?: LinkTarget.Songs,

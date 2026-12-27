@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 /** What long-pressing a song offers, available anywhere below [AudioForgeApp]. */
 class TrackActions(
-    /** The long-press menu: Play next / Add to queue / Edit tags / Change cover. */
+    /** The long-press menu ([SongMenuSheet]). */
     val showMenu: (Track) -> Unit,
     /** Straight to the image picker (the tag editor's "Change cover" button). */
     val changeCover: (Track) -> Unit,
@@ -201,27 +201,14 @@ fun rememberTrackActions(
 
     var groupMenu by remember { mutableStateOf<Pair<String, List<Track>>?>(null) }
     groupMenu?.let { (title, tracks) ->
-        AlertDialog(
-            onDismissRequest = { groupMenu = null },
-            title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = {
-                Column {
-                    QueueMenuButtons(
-                        onPlayNext = {
-                            groupMenu = null
-                            playNext(tracks)
-                        },
-                        onAddToQueue = {
-                            groupMenu = null
-                            addToQueue(tracks)
-                        },
-                    )
-                }
+        GroupMenuSheet(
+            title = title,
+            tracks = tracks,
+            onAction = { action ->
+                groupMenu = null
+                if (action == SongAction.PlayNext) playNext(tracks) else addToQueue(tracks)
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { groupMenu = null }) { Text(stringResource(R.string.cancel)) }
-            },
+            onDismiss = { groupMenu = null },
         )
     }
 
@@ -230,84 +217,41 @@ fun rememberTrackActions(
         if (track == null) {
             menuTrackUri = null
         } else {
-            AlertDialog(
-                onDismissRequest = { menuTrackUri = null },
-                title = { Text(track.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        QueueMenuButtons(
-                            onPlayNext = {
-                                menuTrackUri = null
-                                playNext(listOf(track))
-                            },
-                            onAddToQueue = {
-                                menuTrackUri = null
-                                addToQueue(listOf(track))
-                            },
-                        )
-                        val loved = container.songData.isFavorite(track.uri)
-                        TextButton(
-                            onClick = {
-                                menuTrackUri = null
-                                container.songData.toggleFavorite(track.uri)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(if (loved) R.string.unlove else R.string.love)) }
-                        TextButton(
-                            onClick = {
-                                menuTrackUri = null
-                                addToPlaylist(listOf(track))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.playlist_add_to_title)) }
-                        TextButton(
-                            onClick = {
-                                menuTrackUri = null
-                                onOpenPage(Page.EditTags(track.uri))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.tags_edit)) }
-                        TextButton(
-                            onClick = {
-                                menuTrackUri = null
-                                onOpenPage(Page.SongEditor(track.uri))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.editor_open)) }
-                        TextButton(
-                            onClick = {
-                                menuTrackUri = null
-                                changeCover(track)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.cover_change)) }
-                        // Phone-library songs only: hide their whole folder (WhatsApp audio, ringtones...).
-                        if (track.folderKey.isNotEmpty()) {
-                            val folderName = folderPath(track.folderKey).substringAfterLast('/')
-                            TextButton(
-                                onClick = {
-                                    menuTrackUri = null
-                                    container.library.setFolderHidden(track.folderKey, hidden = true)
-                                    showUndoable(context.getString(R.string.folder_hidden, folderName)) {
-                                        container.library.setFolderHidden(track.folderKey, hidden = false)
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) { Text(stringResource(R.string.folder_hide, folderName)) }
+            var loved by remember(uri) { mutableStateOf(container.songData.isFavorite(uri)) }
+            // Phone-library songs only: hide their whole folder (WhatsApp audio, ringtones...).
+            val folder = if (track.folderKey.isEmpty()) null else folderPath(track.folderKey).substringAfterLast('/')
+            SongMenuSheet(
+                track = track,
+                loved = loved,
+                inLibrary = remember(uri) { container.library.tracks.value.any { it.uri == uri } },
+                folder = folder,
+                onLove = {
+                    container.songData.toggleFavorite(uri)
+                    loved = container.songData.isFavorite(uri)
+                },
+                onAction = { action ->
+                    menuTrackUri = null
+                    when (action) {
+                        SongAction.PlayNext -> playNext(listOf(track))
+                        SongAction.AddToQueue -> addToQueue(listOf(track))
+                        SongAction.AddToPlaylist -> addToPlaylist(listOf(track))
+                        SongAction.OpenArtist -> onOpenPage(Page.ArtistDetail(track.artist.trim()))
+                        SongAction.OpenAlbum -> onOpenPage(Page.AlbumDetail(track.album.trim()))
+                        SongAction.Share -> if (!shareSong(context, track)) showMessage(context.getString(R.string.menu_share_failed))
+                        SongAction.EditTags -> onOpenPage(Page.EditTags(track.uri))
+                        SongAction.ChangeCover -> changeCover(track)
+                        SongAction.EditSong -> onOpenPage(Page.SongEditor(track.uri))
+                        SongAction.Ringtone -> onOpenPage(Page.SongEditor(track.uri, ringtone = true))
+                        SongAction.HideFolder -> {
+                            container.library.setFolderHidden(track.folderKey, hidden = true)
+                            showUndoable(context.getString(R.string.folder_hidden, folder)) {
+                                container.library.setFolderHidden(track.folderKey, hidden = false)
+                            }
                         }
-                        TextButton(
-                            onClick = {
-                                menuTrackUri = null
-                                delete(listOf(track))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) { Text(stringResource(R.string.delete_song), color = MaterialTheme.colorScheme.error) }
+                        SongAction.Delete -> delete(listOf(track))
                     }
                 },
-                confirmButton = {},
-                dismissButton = {
-                    TextButton(onClick = { menuTrackUri = null }) { Text(stringResource(R.string.cancel)) }
-                },
+                onDismiss = { menuTrackUri = null },
             )
         }
     }
@@ -324,15 +268,5 @@ fun rememberTrackActions(
             addToPlaylist = addToPlaylist,
             delete = delete,
         )
-    }
-}
-
-@Composable
-private fun QueueMenuButtons(onPlayNext: () -> Unit, onAddToQueue: () -> Unit) {
-    TextButton(onClick = onPlayNext, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.queue_play_next))
-    }
-    TextButton(onClick = onAddToQueue, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.queue_add))
     }
 }

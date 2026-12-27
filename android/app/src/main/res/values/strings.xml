@@ -1059,4 +1059,24 @@
     <string name="sync_only_there">This phone doesn\'t have “%2$s”, so it plays only on %1$s.</string>
     <string name="sync_not_allowed">%s doesn\'t allow this. Turn on control from the other device on its Sync page.</string>
     <string name="sync_did_not_work">That didn\'t work. Try again.</string>
+
+    <!-- The long-press menu, and Set as ringtone -->
+    <string name="menu_go_artist">Go to artist</string>
+    <string name="menu_go_album">Go to album</string>
+    <string name="menu_share">Share</string>
+    <string name="menu_share_failed">Couldn\'t share this song.</string>
+    <string name="menu_edit">Edit</string>
+    <string name="menu_expanded">Expanded</string>
+    <string name="menu_collapsed">Collapsed</string>
+    <string name="ringtone_set">Set as ringtone</string>
+    <string name="ringtone_hint">Select the part you want, then set it. The song itself isn\'t changed.</string>
+    <string name="ringtone_use_title">Use it for</string>
+    <string name="ringtone_use_calls">Calls</string>
+    <string name="ringtone_use_notifications">Notifications</string>
+    <string name="ringtone_use_alarms">Alarms</string>
+    <string name="ringtone_allow_title">Allow this once</string>
+    <string name="ringtone_allow_text">To set a ringtone, Android wants you to allow AudioForge to modify system settings. AudioForge changes only the sound you choose.</string>
+    <string name="ringtone_allow_open">Open settings</string>
+    <string name="ringtone_done">It\'s set. A copy is in your phone\'s %1$s folder.</string>
+    <string name="ringtone_failed">Couldn\'t set it. Your phone\'s sounds weren\'t changed.</string>
 </resources>

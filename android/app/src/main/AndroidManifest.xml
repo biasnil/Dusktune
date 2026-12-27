@@ -33,6 +33,11 @@
          a normal permission, granted without asking. -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
+    <!-- Set as ringtone. Android asks the user on a settings screen of its own, only when it is first used. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- Charts -> Notify me about new songs. Asked for only when that is turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 

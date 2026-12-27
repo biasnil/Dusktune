@@ -98,10 +98,11 @@ import kotlin.math.roundToInt
  * change the volume or normalize; hear it; save as a copy or over the
  * original. Lyric -- the synced lyrics against a close-up of the waveform:
  * set when each line starts, nudge it, shift them all; save them as the
- * song's lyrics, or export a .lrc file.
+ * song's lyrics, or export a .lrc file. With [ringtone], Audio starts with
+ * a part selected and its button sets that as the phone's ringtone.
  */
 @Composable
-fun SongEditorPage(trackUri: String, onBack: () -> Unit) {
+fun SongEditorPage(trackUri: String, ringtone: Boolean, onBack: () -> Unit) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -154,7 +155,7 @@ fun SongEditorPage(trackUri: String, onBack: () -> Unit) {
                     LinearProgressIndicator(progress = { decodeProgress }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 }
                 // Each tab has its own preview, stopped when the tab is left.
-                tab == 0 -> AudioTab(track, loaded, workDir)
+                tab == 0 -> AudioTab(track, loaded, workDir, ringtone)
                 else -> LyricTab(track, loaded)
             }
         }

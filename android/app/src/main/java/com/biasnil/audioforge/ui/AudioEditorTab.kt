@@ -1,5 +1,12 @@
 package com.biasnil.audioforge.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -77,6 +84,8 @@ import com.biasnil.audioforge.edit.EditPreview
 import com.biasnil.audioforge.edit.EditSaver
 import com.biasnil.audioforge.edit.Gap
 import com.biasnil.audioforge.edit.PcmSource
+import com.biasnil.audioforge.edit.RingtoneSetter
+import com.biasnil.audioforge.edit.RingtoneUse
 import com.biasnil.audioforge.edit.WaveView
 import com.biasnil.audioforge.edit.normalizeGainDb
 import kotlinx.coroutines.CancellationException
@@ -94,10 +103,11 @@ import kotlin.math.roundToInt
  * select (then drag the selection's edges to fine-tune). Below it, the
  * common tools (Play, Cut, Trim, Undo, Redo); More tools has the rest.
  * Nothing touches the song until Save: every change can be undone, and a
- * cut part shows as a marker that can be tapped to put it back.
+ * cut part shows as a marker that can be tapped to put it back. For a
+ * [ringtone] the start is selected, and Save makes way for setting it.
  */
 @Composable
-internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
+internal fun AudioTab(track: Track, source: PcmSource, workDir: File, ringtone: Boolean) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -112,7 +122,7 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
     val edit = history[step]
     val minFrames = remember(source) { source.msToFrames(MIN_VIEW_MS) }
     var view by remember(source) { mutableStateOf(WaveView.whole(source.frames, minFrames)) }
-    var selection by remember(source) { mutableStateOf<LongRange?>(null) }
+    var selection by remember(source) { mutableStateOf(if (ringtone) 0L..minOf(source.msToFrames(RINGTONE_MS), source.frames) else null) }
     var pickedGap by remember(source) { mutableStateOf<Gap?>(null) }
     var moreTools by rememberSaveable { mutableStateOf(false) }
     var draggingVolume by remember { mutableStateOf(false) }
@@ -200,6 +210,40 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
                 }
             }
         }
+    }
+
+    // --- Set as ringtone: the selected part, or all of it.
+    var chooseUse by remember { mutableStateOf(false) }
+    var askAllowed by remember { mutableStateOf(false) }
+    var pendingUse by rememberSaveable { mutableStateOf<RingtoneUse?>(null) }
+    fun setSound(use: RingtoneUse) {
+        val part = selection?.takeIf { it.last > it.first }?.let { edit.keepOnly(it.first, it.last) } ?: edit
+        preview.stop()
+        saving = 0f
+        scope.launch {
+            message = try {
+                withContext(Dispatchers.IO) {
+                    val rendered = EditSaver.renderTagged(context, track, source, part, File(workDir, "ringtone")) { saving = it }
+                    try {
+                        RingtoneSetter.set(context, track, rendered, use)
+                    } finally {
+                        rendered.delete()
+                    }
+                }
+                context.getString(R.string.ringtone_done, use.folder)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("AudioTab", "Couldn't set ${track.uri} as $use", e)
+                context.getString(R.string.ringtone_failed)
+            }
+            saving = null
+        }
+    }
+    val allowSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val use = pendingUse
+        pendingUse = null
+        if (use != null && RingtoneSetter.allowed(context)) setSound(use)
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -367,17 +411,21 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
                                 change(AudioEdit.whole(source.frames), context.getString(R.string.editor_did_restore_all), playheadAt = 0)
                             }, enabled = edit.changed) { Text(stringResource(R.string.editor_restore_all)) }
                         }
+                        if (!ringtone) {
+                            OutlinedButton(onClick = { chooseUse = true }, enabled = saving == null) { Text(stringResource(R.string.ringtone_set)) }
+                        }
                     }
                 }
 
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.editor_original_safe),
+                        stringResource(if (ringtone) R.string.ringtone_hint else R.string.editor_original_safe),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
                     )
-                    Button(onClick = { askSave = true }, enabled = edit.changed && saving == null) { Text(stringResource(R.string.editor_save)) }
+                    if (ringtone) Button(onClick = { chooseUse = true }, enabled = saving == null) { Text(stringResource(R.string.ringtone_set)) }
+                    else Button(onClick = { askSave = true }, enabled = edit.changed && saving == null) { Text(stringResource(R.string.editor_save)) }
                 }
                 saving?.let { progress ->
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
@@ -386,6 +434,46 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File) {
         }
     }
 
+    if (chooseUse) {
+        MenuDialog(title = stringResource(R.string.ringtone_use_title), onDismiss = { chooseUse = false }) { close ->
+            RingtoneUse.entries.forEach { use ->
+                MenuDialogButton(
+                    stringResource(
+                        when (use) {
+                            RingtoneUse.Ringtone -> R.string.ringtone_use_calls
+                            RingtoneUse.Notification -> R.string.ringtone_use_notifications
+                            RingtoneUse.Alarm -> R.string.ringtone_use_alarms
+                        }
+                    )
+                ) {
+                    close()
+                    if (RingtoneSetter.allowed(context)) setSound(use)
+                    else {
+                        pendingUse = use
+                        askAllowed = true
+                    }
+                }
+            }
+        }
+    }
+    if (askAllowed) {
+        AlertDialog(
+            onDismissRequest = { askAllowed = false },
+            title = { Text(stringResource(R.string.ringtone_allow_title)) },
+            text = { Text(stringResource(R.string.ringtone_allow_text)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    askAllowed = false
+                    try {
+                        allowSettings.launch(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:${context.packageName}")))
+                    } catch (e: ActivityNotFoundException) {
+                        message = context.getString(R.string.ringtone_failed)
+                    }
+                }) { Text(stringResource(R.string.ringtone_allow_open)) }
+            },
+            dismissButton = { TextButton(onClick = { askAllowed = false }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
     if (askSave) {
         val canReplace = EditSaver.canReplace(track)
         AlertDialog(
@@ -707,4 +795,6 @@ private const val LONG_PRESS = 3
 private const val EDGE_TOUCH_DP = 24
 private const val ZOOM_STEP = 2f
 /** The closest zoom: half a second across the screen. */
+/** What's selected at first for a ringtone. */
+private const val RINGTONE_MS = 30_000L
 private const val MIN_VIEW_MS = 500L
