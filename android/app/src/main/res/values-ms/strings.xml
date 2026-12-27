@@ -1,6 +1,6 @@
 <resources>
     <!-- Malay. Machine-drafted, needs native review before release. -->
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Dusktune</string>
 
     <string name="tab_albums">Album</string>
     <string name="tab_artists">Artis</string>
@@ -18,7 +18,7 @@
 
     <!-- Library -->
     <string name="library_scanning">Mengimbas muzik anda…</string>
-    <string name="library_needs_permission">AudioForge memerlukan akses kepada muzik pada telefon ini untuk menunjukkan pustaka muziknya. Ia hanya membaca fail audio.</string>
+    <string name="library_needs_permission">Dusktune memerlukan akses kepada muzik pada telefon ini untuk menunjukkan pustaka muziknya. Ia hanya membaca fail audio.</string>
     <string name="library_empty">Tiada muzik ditemui. Tambah folder dalam tab Folder, atau pastikan muzik anda ada pada telefon ini.</string>
     <string name="allow_access">Benarkan akses</string>
     <string name="refresh_library">Muat semula pustaka</string>
@@ -114,12 +114,12 @@
     <string name="tags_remove_field">Alih keluar medan</string>
     <string name="tags_hint">Petua: tekan lama pada lagu dalam mana-mana senarai untuk mengedit tagnya.</string>
     <string name="tags_folder_access_title">Benarkan pengeditan dalam folder ini</string>
-    <string name="tags_folder_access_text">Folder ini ditambah sebelum AudioForge boleh mengedit tag, jadi ia hanya ada kebenaran untuk membacanya. Pada skrin seterusnya, pilih folder yang sama sekali lagi dan ketik \"Gunakan folder ini\" untuk membenarkan tag disimpan ke dalam failnya. Ini hanya perlu sekali bagi setiap folder.</string>
+    <string name="tags_folder_access_text">Folder ini ditambah sebelum Dusktune boleh mengedit tag, jadi ia hanya ada kebenaran untuk membacanya. Pada skrin seterusnya, pilih folder yang sama sekali lagi dan ketik \"Gunakan folder ini\" untuk membenarkan tag disimpan ke dalam failnya. Ini hanya perlu sekali bagi setiap folder.</string>
     <string name="tags_folder_access_continue">Teruskan</string>
     <string name="tags_error_wrong_folder">Itu folder yang berlainan. Pilih folder yang sama tempat lagu itu berada untuk membenarkan pengeditan.</string>
     <string name="tags_error_unsupported">Jenis fail ini tidak boleh diedit (fail Opus belum disokong).</string>
     <string name="tags_error_not_a_number">%1$s mestilah nombor bulat.</string>
-    <string name="tags_error_permission">AudioForge tidak dibenarkan mengubah fail ini.</string>
+    <string name="tags_error_permission">Dusktune tidak dibenarkan mengubah fail ini.</string>
     <string name="tags_error_io">Tidak dapat membaca atau menulis fail. Fail mungkin telah dialihkan atau dipadam.</string>
     <string name="tags_error_write">Tidak dapat menyimpan tag.</string>
     <!-- Cover art -->
@@ -428,7 +428,7 @@
     <string name="widgets_background_translucent">Lut sinar</string>
     <string name="widgets_background_hint">Untuk widget yang anda tambah dari sini. Untuk menukar widget yang sudah ada pada skrin utama, tekan lama padanya dan buka tetapannya.</string>
     <string name="widgets_add">Tambah</string>
-    <string name="widgets_pin_unsupported">Skrin utama anda tidak membenarkan apl menambah widget. Tekan lama pada ruang kosong di skrin utama, pilih Widget, dan cari AudioForge.</string>
+    <string name="widgets_pin_unsupported">Skrin utama anda tidak membenarkan apl menambah widget. Tekan lama pada ruang kosong di skrin utama, pilih Widget, dan cari Dusktune.</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">Pratonton widget %1$s</string>
     <string name="widget_style_mini">Mini</string>
@@ -466,8 +466,8 @@
     <string name="stats_top_albums">Album teratas</string>
     <string name="stats_top_genres">Genre teratas</string>
     <string name="stats_genres_hint">Genre datang daripada Kesan Genre dalam Tetapan, atau tag genre setiap lagu.</string>
-    <string name="stats_since">Pendengaran direkodkan mulai AudioForge 1.4.1, jadi main balik sebelum itu tidak dikira. Lagu dikira selepas 30 saat, atau separuh lagu jika ia lebih pendek. Semuanya kekal dalam telefon anda.</string>
-    <string name="year_in_review">AudioForge: Imbasan Tahunan</string>
+    <string name="stats_since">Pendengaran direkodkan mulai Dusktune 1.4.1, jadi main balik sebelum itu tidak dikira. Lagu dikira selepas 30 saat, atau separuh lagu jika ia lebih pendek. Semuanya kekal dalam telefon anda.</string>
+    <string name="year_in_review">Dusktune: Imbasan Tahunan</string>
     <string name="year_in_review_share">Kongsi Imbasan Tahunan</string>
     <string name="year_in_review_top_genre">Genre teratas: %1$s</string>
     <plurals name="stats_plays">
@@ -612,7 +612,7 @@
     <string name="theme_pure_black">Hitam tulen</string>
     <string name="theme_pure_black_explanation">Mod gelap menggunakan hitam sebenar, yang menjimatkan bateri pada skrin OLED. Dimatikan: kelabu gelap yang lebih lembut.</string>
     <string name="theme_colours">Warna</string>
-    <string name="theme_colours_app">Biru AudioForge</string>
+    <string name="theme_colours_app">Biru Dusktune</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">Warna daripada kertas dinding anda</string>
     <string name="theme_colours_custom">Warna anda (pilih di bawah)</string>
@@ -692,15 +692,15 @@
     <string name="editor_no_lyrics">Tiada lirik ditemui untuk lagu ini.</string>
     <string name="editor_back_5">Undur 5 saat</string>
     <string name="editor_shift_all">Semua:</string>
-    <string name="editor_lyric_explanation">Mainkan lagu dan ketik satu baris, kemudian ketik Tetapkan sekarang apabila ia bermula; baris seterusnya dipilih untuk anda. −0.05 / +0.05 mengalihkan satu baris, dan Semua mengalihkan setiap baris. Simpan mengekalkan masa baharu dalam AudioForge; Eksport .lrc menyimpan fail yang boleh dibaca pemain lain.</string>
+    <string name="editor_lyric_explanation">Mainkan lagu dan ketik satu baris, kemudian ketik Tetapkan sekarang apabila ia bermula; baris seterusnya dipilih untuk anda. −0.05 / +0.05 mengalihkan satu baris, dan Semua mengalihkan setiap baris. Simpan mengekalkan masa baharu dalam Dusktune; Eksport .lrc menyimpan fail yang boleh dibaca pemain lain.</string>
     <string name="editor_set_now">Tetapkan sekarang</string>
     <string name="editor_lyrics_save">Simpan</string>
-    <string name="editor_lyrics_saved">Disimpan. AudioForge menggunakan masa baharu untuk lagu ini.</string>
+    <string name="editor_lyrics_saved">Disimpan. Dusktune menggunakan masa baharu untuk lagu ini.</string>
     <string name="editor_lrc_export">Eksport .lrc</string>
     <string name="editor_lrc_exported">Fail .lrc telah disimpan.</string>
     <string name="tags_file_name">Nama fail</string>
     <string name="lrc_access_title">Kemas kini fail lirik juga?</string>
-    <string name="lrc_access_text">Jika lagu ini ada fail lirik .lrc di sebelahnya, AudioForge boleh menamakannya semula dan mengemas kini tajuk serta artisnya. Android memerlukan anda memilih folder lagu itu sekali.</string>
+    <string name="lrc_access_text">Jika lagu ini ada fail lirik .lrc di sebelahnya, Dusktune boleh menamakannya semula dan mengemas kini tajuk serta artisnya. Android memerlukan anda memilih folder lagu itu sekali.</string>
     <string name="lrc_access_choose">Pilih folder</string>
     <string name="lrc_access_skip">Bukan sekarang</string>
     <string name="lrc_access_never">Jangan tanya lagi</string>
@@ -821,8 +821,8 @@
         <item quantity="other">Tambah kesemua %d</item>
     </plurals>
     <string name="chart_notify">Maklumkan saya tentang lagu baharu</string>
-    <string name="chart_notify_note">AudioForge menyemak carta yang anda ikuti kira-kira sekali sehari, walaupun ia ditutup.</string>
-    <string name="chart_notify_refused">Pemberitahuan dimatikan untuk AudioForge. Anda boleh menghidupkannya dalam tetapan telefon. Lagu baharu masih ditanda Baharu di sini.</string>
+    <string name="chart_notify_note">Dusktune menyemak carta yang anda ikuti kira-kira sekali sehari, walaupun ia ditutup.</string>
+    <string name="chart_notify_refused">Pemberitahuan dimatikan untuk Dusktune. Anda boleh menghidupkannya dalam tetapan telefon. Lagu baharu masih ditanda Baharu di sini.</string>
     <string name="chart_notify_open_settings">Buka tetapan</string>
     <string name="chart_channel">Lagu baharu dalam carta anda</string>
     <string name="chart_notification_text">Ketik untuk melihatnya dalam Carta.</string>
@@ -835,7 +835,7 @@
     <plurals name="length_notice">
         <item quantity="other">%d lagu diabaikan kerana panjangnya</item>
     </plurals>
-    <string name="repair_notice">Sebuah lagu sedang disimpan semasa AudioForge ditutup dan mungkin tidak dapat dimainkan.</string>
+    <string name="repair_notice">Sebuah lagu sedang disimpan semasa Dusktune ditutup dan mungkin tidak dapat dimainkan.</string>
     <string name="repair_action">Baiki</string>
     <string name="repair_failed">Tidak dapat membaiki lagu. Cuba lagi kemudian.</string>
     <!-- Sync: the notification while it runs -->
@@ -852,7 +852,7 @@
     <string name="sync_other_device">peranti lain itu</string>
     <string name="sync_intro">Segerak menyalin lagu yang tiada pada telefon ini atau PC anda, dua hala, melalui Wi-Fi anda sendiri. Tiada apa-apa dipadam atau diganti.</string>
     <string name="sync_intro_first">Mula-mula, pasangkan telefon ini dengan PC anda</string>
-    <string name="sync_intro_steps">Ini dibuat sekali sahaja. Buka AudioForge pada PC anda, pergi ke Tetapan, kemudian Segerak. Kemudian pilih satu:</string>
+    <string name="sync_intro_steps">Ini dibuat sekali sahaja. Buka Dusktune pada PC anda, pergi ke Tetapan, kemudian Segerak. Kemudian pilih satu:</string>
     <string name="sync_replaces">Hanya satu peranti boleh dipasangkan pada satu masa. Peranti baharu akan menggantikan %s.</string>
     <string name="sync_show_code">Tunjukkan kod</string>
     <string name="sync_scan">Imbas kod pada PC anda</string>
@@ -865,9 +865,9 @@
         <item quantity="other">%d saat lagi</item>
     </plurals>
     <string name="sync_scan_hint">Halakan kamera ke kod QR pada PC anda.</string>
-    <string name="sync_camera_why">AudioForge menggunakan kamera hanya untuk membaca kod pada PC anda. Tiada gambar disimpan.</string>
+    <string name="sync_camera_why">Dusktune menggunakan kamera hanya untuk membaca kod pada PC anda. Tiada gambar disimpan.</string>
     <string name="sync_camera_allow">Benarkan kamera</string>
-    <string name="sync_camera_blocked">AudioForge tidak dibenarkan menggunakan kamera. Benarkannya dalam tetapan aplikasi, di bawah Kebenaran, atau taip kod itu.</string>
+    <string name="sync_camera_blocked">Dusktune tidak dibenarkan menggunakan kamera. Benarkannya dalam tetapan aplikasi, di bawah Kebenaran, atau taip kod itu.</string>
     <string name="sync_camera_settings">Buka tetapan aplikasi</string>
     <string name="sync_camera_failed">Kamera tidak dapat digunakan sekarang. Aplikasi lain mungkin sedang menggunakannya. Anda boleh taip kod itu.</string>
     <string name="sync_type_note">PC anda menunjukkan kod 8 huruf dan nombor di sebelah kod QR.</string>
@@ -886,27 +886,27 @@
     <string name="sync_problem_wifi">Tiada Wi-Fi</string>
     <string name="sync_problem_wifi_text">Sambungkan telefon ini ke Wi-Fi yang sama dengan PC anda, kemudian cuba lagi.</string>
     <string name="sync_problem_not_found">PC anda tidak dijumpai</string>
-    <string name="sync_problem_not_found_text">Buka AudioForge pada PC anda dan semak perkara ini:</string>
-    <string name="sync_check_open">PC tidak dalam mod tidur, dan Segerak dihidupkan dalam AudioForge padanya.</string>
+    <string name="sync_problem_not_found_text">Buka Dusktune pada PC anda dan semak perkara ini:</string>
+    <string name="sync_check_open">PC tidak dalam mod tidur, dan Segerak dihidupkan dalam Dusktune padanya.</string>
     <string name="sync_check_code">Halaman Segerak pada PC anda menunjukkan kod.</string>
     <string name="sync_check_wifi">Kedua-duanya menggunakan Wi-Fi atau penghala yang sama, dan bukan rangkaian tetamu.</string>
     <string name="sync_check_vpn">VPN dimatikan pada kedua-duanya.</string>
-    <string name="sync_check_firewall">Windows Firewall membenarkan AudioForge pada rangkaian yang anda guna sekarang (Windows mungkin menamakannya awam).</string>
+    <string name="sync_check_firewall">Windows Firewall membenarkan Dusktune pada rangkaian yang anda guna sekarang (Windows mungkin menamakannya awam).</string>
     <string name="sync_check_router">Penghala tidak mengasingkan peranti. Tetapan ini sering dinamakan client isolation atau AP isolation.</string>
     <string name="sync_problem_wrong_code">Kod itu tidak betul</string>
     <string name="sync_problem_wrong_code_text">Lihat kod pada PC anda dan taip semula. Kod itu mungkin sudah berubah.</string>
     <string name="sync_problem_expired">Kod itu sudah tamat tempoh</string>
     <string name="sync_problem_expired_text">Kod sah selama 1 minit. Gunakan yang baharu.</string>
-    <string name="sync_problem_other_code">Ini bukan kod AudioForge</string>
-    <string name="sync_problem_other_code_text">Imbas kod QR pada halaman Segerak AudioForge di PC anda.</string>
-    <string name="sync_problem_update_here">AudioForge pada telefon ini terlalu lama</string>
-    <string name="sync_problem_update_here_text">Kemas kini AudioForge pada telefon ini, kemudian cuba lagi.</string>
-    <string name="sync_problem_update_there">AudioForge pada PC anda terlalu lama</string>
-    <string name="sync_problem_update_there_text">Kemas kini AudioForge pada PC anda, kemudian cuba lagi.</string>
+    <string name="sync_problem_other_code">Ini bukan kod Dusktune</string>
+    <string name="sync_problem_other_code_text">Imbas kod QR pada halaman Segerak Dusktune di PC anda.</string>
+    <string name="sync_problem_update_here">Dusktune pada telefon ini terlalu lama</string>
+    <string name="sync_problem_update_here_text">Kemas kini Dusktune pada telefon ini, kemudian cuba lagi.</string>
+    <string name="sync_problem_update_there">Dusktune pada PC anda terlalu lama</string>
+    <string name="sync_problem_update_there_text">Kemas kini Dusktune pada PC anda, kemudian cuba lagi.</string>
     <string name="sync_problem_not_paired">Tidak lagi dipasangkan</string>
     <string name="sync_problem_not_paired_text">PC anda sudah melupakan telefon ini. Pasangkan semula untuk meneruskan. Lagu yang sudah disalin kekal.</string>
     <string name="sync_problem_lost">Sambungan terputus</string>
-    <string name="sync_problem_lost_text">Biarkan AudioForge terbuka pada kedua-dua peranti dan kekal dalam liputan Wi-Fi, kemudian cuba lagi.</string>
+    <string name="sync_problem_lost_text">Biarkan Dusktune terbuka pada kedua-dua peranti dan kekal dalam liputan Wi-Fi, kemudian cuba lagi.</string>
     <string name="sync_now">Segerak sekarang</string>
     <string name="sync_now_note">Anda akan lihat dahulu apa yang tiada. Tiada apa-apa disalin sebelum anda bersetuju.</string>
     <string name="sync_lists">Segerakkan juga senarai main dan lagu disukai</string>
@@ -969,7 +969,7 @@
         <item quantity="other">%d lagu tidak dapat disalin</item>
     </plurals>
     <string name="sync_waiting">Menunggu sambungan</string>
-    <string name="sync_waiting_text">Penyalinan akan bersambung sendiri apabila kedua-dua peranti berada pada Wi-Fi yang sama dengan AudioForge terbuka.</string>
+    <string name="sync_waiting_text">Penyalinan akan bersambung sendiri apabila kedua-dua peranti berada pada Wi-Fi yang sama dengan Dusktune terbuka.</string>
     <string name="sync_lists_running">Menyegerakkan senarai main dan lagu disukai…</string>
     <string name="sync_done">Segerak selesai</string>
     <string name="sync_stopped">Segerak dihentikan</string>
@@ -985,10 +985,10 @@
         <item quantity="other">%1$d lagu dalam senarai main %2$s tiada pada telefon ini.</item>
     </plurals>
     <string name="sync_fail">Segerak tidak berjaya</string>
-    <string name="sync_fail_not_connected">Tiada sambungan ke %s. Buka AudioForge di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
+    <string name="sync_fail_not_connected">Tiada sambungan ke %s. Buka Dusktune di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
     <string name="sync_fail_busy">Peranti lain itu sedang menyegerak. Tunggu sehingga ia selesai.</string>
-    <string name="sync_fail_open_app">Buka AudioForge pada telefon anda, kemudian ketik Segerak sekali lagi.</string>
-    <string name="sync_fail_folder">AudioForge tidak dapat membaca salah satu folder yang anda tambah, jadi ia tidak tahu lagu mana yang tiada. Pasang semula kad memori, atau buang folder itu daripada pustaka, kemudian cuba lagi.</string>
+    <string name="sync_fail_open_app">Buka Dusktune pada telefon anda, kemudian ketik Segerak sekali lagi.</string>
+    <string name="sync_fail_folder">Dusktune tidak dapat membaca salah satu folder yang anda tambah, jadi ia tidak tahu lagu mana yang tiada. Pasang semula kad memori, atau buang folder itu daripada pustaka, kemudian cuba lagi.</string>
     <string name="sync_fail_space_here">Ruang pada telefon ini tidak cukup. Kosongkan ruang, kemudian segerak lagi. Lagu yang sudah sampai kekal.</string>
     <string name="sync_fail_space_there">Ruang pada %s tidak cukup. Kosongkan ruang di sana, kemudian segerak lagi. Lagu yang sudah sampai kekal.</string>
     <string name="sync_fail_other">Sesuatu tidak kena. Lagu yang sudah sampai kekal. Cuba lagi.</string>
@@ -1000,10 +1000,10 @@
     <string name="sync_play_there_note">Muzik dimainkan pada %s. Telefon ini senyap dan menjadi alat kawalan jauh.</string>
     <string name="sync_play_both_note">Kedua-duanya memainkan lagu yang sama. Bunyinya mungkin sedikit tidak serentak.</string>
     <string name="sync_play_music_only">Podcast, buku audio dan radio hanya dimainkan pada telefon ini.</string>
-    <string name="sync_play_needs_update">AudioForge pada %s perlu dikemas kini untuk ini.</string>
+    <string name="sync_play_needs_update">Dusktune pada %s perlu dikemas kini untuk ini.</string>
     <string name="sync_play_here">Mainkan pada telefon ini</string>
     <string name="sync_playing_on">Pada %s</string>
-    <string name="sync_remote_lost">%s tidak dapat dihubungi. Muzik di sana mungkin terus dimainkan. Buka AudioForge di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
+    <string name="sync_remote_lost">%s tidak dapat dihubungi. Muzik di sana mungkin terus dimainkan. Buka Dusktune di sana dan gunakan Wi-Fi yang sama pada kedua-duanya.</string>
     <string name="sync_nothing_playing">Tiada apa-apa dimainkan</string>
     <string name="sync_position">Kedudukan dalam lagu</string>
     <string name="sync_volume_of">Kelantangan pada %s</string>
@@ -1030,7 +1030,7 @@
     <string name="ringtone_use_notifications">Pemberitahuan</string>
     <string name="ringtone_use_alarms">Penggera</string>
     <string name="ringtone_allow_title">Benarkan sekali</string>
-    <string name="ringtone_allow_text">Untuk menetapkan nada dering, Android mahu anda membenarkan AudioForge mengubah suai tetapan sistem. AudioForge hanya menukar bunyi yang anda pilih.</string>
+    <string name="ringtone_allow_text">Untuk menetapkan nada dering, Android mahu anda membenarkan Dusktune mengubah suai tetapan sistem. Dusktune hanya menukar bunyi yang anda pilih.</string>
     <string name="ringtone_allow_open">Buka tetapan</string>
     <string name="ringtone_done">Sudah ditetapkan. Satu salinan ada dalam folder %1$s telefon anda.</string>
     <string name="ringtone_failed">Tidak dapat ditetapkan. Bunyi telefon anda tidak berubah.</string>

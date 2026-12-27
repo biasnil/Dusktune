@@ -1,6 +1,6 @@
 # Privacy
 
-AudioForge is a music player that works on your phone. It has no accounts, no ads, no analytics and no tracking.
+Dusktune is a music player that works on your phone. It has no accounts, no ads, no analytics and no tracking.
 
 # What the app reads
 
@@ -20,11 +20,11 @@ LRCLIB (lrclib.net): to find lyrics, the song's title and artist, or a search ma
 
 Musixmatch: the song's title and artist, and your API key. Only if you added a key.
 
-GitHub (api.github.com): one request for the number of the latest AudioForge release, to tell you about updates. You can turn this off in Settings, under About.
+GitHub (api.github.com): one request for the number of the latest Dusktune release, to tell you about updates. You can turn this off in Settings, under About.
 
 Apple (itunes.apple.com): the words you type when you search for podcasts. Show artwork in the results is loaded from Apple's servers.
 
-Apple (rss.marketingtools.apple.com and itunes.apple.com), for Top podcasts and Charts: when you open them, the country chosen and which chart; at most once a day per chart. Subscribing to a show from Top podcasts asks Apple for its feed address. Find on YouTube opens YouTube with the song's artist and title; nothing is downloaded. Following a chart changes nothing by itself. If you turn on Notify me about new songs, AudioForge asks Apple for the charts you follow about once a day, also when the app is closed.
+Apple (rss.marketingtools.apple.com and itunes.apple.com), for Top podcasts and Charts: when you open them, the country chosen and which chart; at most once a day per chart. Subscribing to a show from Top podcasts asks Apple for its feed address. Find on YouTube opens YouTube with the song's artist and title; nothing is downloaded. Following a chart changes nothing by itself. If you turn on Notify me about new songs, Dusktune asks Apple for the charts you follow about once a day, also when the app is closed.
 
 Apple (itunes.apple.com), for missing tags and covers: when you tap Find missing info in the tag editor, the song's title and artist; when you use Find missing covers in Settings, each album's name and artist, or for a song with no album, its title and artist. Covers are downloaded from Apple's servers.
 
@@ -42,7 +42,7 @@ Radio stations: when you play a station, its stream comes from the station's own
 
 These services see your phone's IP address, as any website you visit does. Their own privacy policies apply.
 
-Sync with your PC (only after you pair the two): the names, artists, albums, lengths and sizes of your songs, whether you love them, your playlists, the songs you copy, and what is playing with its cover go directly to AudioForge on your PC over your own local network, encrypted, and the same comes back from it. None of it goes over the internet, and no server is involved. While the phone looks for your PC or shows a code, other devices on the same network can see that AudioForge is asking, and the name of your phone.
+Sync with your PC (only after you pair the two): the names, artists, albums, lengths and sizes of your songs, whether you love them, your playlists, the songs you copy, and what is playing with its cover go directly to Dusktune on your PC over your own local network, encrypted, and the same comes back from it. None of it goes over the internet, and no server is involved. While the phone looks for your PC or shows a code, other devices on the same network can see that Dusktune is asking, and the name of your phone.
 
 Genre detection runs entirely on your phone. Nothing is uploaded.
 

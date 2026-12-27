@@ -2,7 +2,7 @@
 <!-- GitHub version only: Download from link. -->
 <resources>
     <string name="link_title">Download from link</string>
-    <string name="link_share_label">Download with AudioForge</string>
+    <string name="link_share_label">Download with Dusktune</string>
     <string name="link_hint">Search YouTube or paste a link</string>
     <string name="link_paste">Paste</string>
     <string name="link_as_songs">Songs</string>

@@ -1,6 +1,6 @@
 # Confidentialité
 
-AudioForge est un lecteur de musique qui fonctionne sur votre téléphone. Il n'a ni compte, ni publicité, ni statistiques d'utilisation, ni suivi.
+Dusktune est un lecteur de musique qui fonctionne sur votre téléphone. Il n'a ni compte, ni publicité, ni statistiques d'utilisation, ni suivi.
 
 # Ce que l'application lit
 
@@ -20,11 +20,11 @@ LRCLIB (lrclib.net) : pour trouver les paroles, le titre et l'artiste du morceau
 
 Musixmatch : le titre et l'artiste du morceau, ainsi que votre clé API. Seulement si vous avez ajouté une clé.
 
-GitHub (api.github.com) : une requête pour connaître le numéro de la dernière version d'AudioForge, afin de vous signaler les mises à jour. Vous pouvez désactiver cela dans Réglages, sous À propos.
+GitHub (api.github.com) : une requête pour connaître le numéro de la dernière version de Dusktune, afin de vous signaler les mises à jour. Vous pouvez désactiver cela dans Réglages, sous À propos.
 
 Apple (itunes.apple.com) : les mots que vous saisissez quand vous recherchez des podcasts. Les pochettes des émissions dans les résultats sont chargées depuis les serveurs d'Apple.
 
-Apple (rss.marketingtools.apple.com et itunes.apple.com), pour Top podcasts et Classements : quand vous les ouvrez, le pays choisi et le classement voulu ; au plus une fois par jour et par classement. S'abonner à une émission depuis Top podcasts demande à Apple l'adresse de son flux. Chercher sur YouTube ouvre YouTube avec l'artiste et le titre du morceau ; rien n'est téléchargé. Suivre un classement ne change rien à lui seul. Si vous activez Me prévenir des nouveaux titres, AudioForge demande à Apple les classements suivis environ une fois par jour, même quand l'app est fermée.
+Apple (rss.marketingtools.apple.com et itunes.apple.com), pour Top podcasts et Classements : quand vous les ouvrez, le pays choisi et le classement voulu ; au plus une fois par jour et par classement. S'abonner à une émission depuis Top podcasts demande à Apple l'adresse de son flux. Chercher sur YouTube ouvre YouTube avec l'artiste et le titre du morceau ; rien n'est téléchargé. Suivre un classement ne change rien à lui seul. Si vous activez Me prévenir des nouveaux titres, Dusktune demande à Apple les classements suivis environ une fois par jour, même quand l'app est fermée.
 
 Apple (itunes.apple.com), pour les tags et pochettes manquants : quand vous touchez Trouver les infos manquantes dans l'éditeur de tags, le titre et l'artiste du morceau ; quand vous utilisez Trouver les pochettes manquantes dans les Réglages, le nom et l'artiste de chaque album, ou pour un morceau sans album, son titre et son artiste. Les pochettes sont téléchargées depuis les serveurs d'Apple.
 
@@ -42,13 +42,13 @@ Stations de radio : quand vous écoutez une station, le flux vient du serveur de
 
 Ces services voient l'adresse IP de votre téléphone, comme tout site web que vous visitez. Leurs propres politiques de confidentialité s'appliquent.
 
-Synchronisation avec votre PC (seulement après avoir associé les deux) : les noms, artistes, albums, durées et tailles de vos titres, vos coups de cœur, vos playlists, les titres que vous copiez, et ce qui est en cours de lecture avec sa pochette sont envoyés directement à AudioForge sur votre PC par votre propre réseau local, chiffrés, et il envoie les mêmes informations en retour. Rien ne passe par Internet et aucun serveur n'intervient. Pendant que le téléphone cherche votre PC ou affiche un code, les autres appareils du même réseau peuvent voir qu'AudioForge le demande, ainsi que le nom de votre téléphone.
+Synchronisation avec votre PC (seulement après avoir associé les deux) : les noms, artistes, albums, durées et tailles de vos titres, vos coups de cœur, vos playlists, les titres que vous copiez, et ce qui est en cours de lecture avec sa pochette sont envoyés directement à Dusktune sur votre PC par votre propre réseau local, chiffrés, et il envoie les mêmes informations en retour. Rien ne passe par Internet et aucun serveur n'intervient. Pendant que le téléphone cherche votre PC ou affiche un code, les autres appareils du même réseau peuvent voir que Dusktune le demande, ainsi que le nom de votre téléphone.
 
 La détection des genres se fait entièrement sur votre téléphone. Rien n'est envoyé.
 
 # Vos fichiers
 
-L'application ne modifie les balises ou la pochette d'un morceau que lorsque vous appuyez sur Enregistrer, et ne supprime un morceau qu'après votre confirmation. La synchronisation ajoute des titres dans le dossier Music/AudioForge ; elle n'en supprime ni n'en remplace aucun. Aux playlists et aux coups de cœur, elle ne fait qu'ajouter.
+L'application ne modifie les balises ou la pochette d'un morceau que lorsque vous appuyez sur Enregistrer, et ne supprime un morceau qu'après votre confirmation. Définir comme sonnerie enregistre une copie de la partie choisie dans le dossier Ringtones, Notifications ou Alarms de votre téléphone, et ne change que ce réglage de son. La synchronisation ajoute des titres dans le dossier Music/AudioForge ; elle n'en supprime ni n'en remplace aucun. Aux playlists et aux coups de cœur, elle ne fait qu'ajouter.
 
 # Contact
 

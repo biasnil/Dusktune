@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Dusktune</string>
 
     <!-- Same tabs, same order as the desktop app -->
     <string name="tab_albums">Albums</string>
@@ -19,7 +19,7 @@
 
     <!-- Library -->
     <string name="library_scanning">Scanning your music…</string>
-    <string name="library_needs_permission">AudioForge needs access to the music on this phone to show its music library. It only reads audio files.</string>
+    <string name="library_needs_permission">Dusktune needs access to the music on this phone to show its music library. It only reads audio files.</string>
     <string name="library_empty">No music found. Add a folder in the Folders tab, or check that your music is on this phone.</string>
     <string name="allow_access">Allow access</string>
     <string name="refresh_library">Refresh library</string>
@@ -115,12 +115,12 @@
     <string name="tags_remove_field">Remove field</string>
     <string name="tags_hint">Tip: long-press a song in any list to edit its tags.</string>
     <string name="tags_folder_access_title">Allow editing in this folder</string>
-    <string name="tags_folder_access_text">This folder was added before AudioForge could edit tags, so it only has permission to read it. In the next screen, choose the same folder again and tap \"Use this folder\" to allow saving tags into its files. This is only needed once per folder.</string>
+    <string name="tags_folder_access_text">This folder was added before Dusktune could edit tags, so it only has permission to read it. In the next screen, choose the same folder again and tap \"Use this folder\" to allow saving tags into its files. This is only needed once per folder.</string>
     <string name="tags_folder_access_continue">Continue</string>
     <string name="tags_error_wrong_folder">That was a different folder. Pick the same folder the song is in to allow editing.</string>
     <string name="tags_error_unsupported">This file type can\'t be edited (Opus files aren\'t supported yet).</string>
     <string name="tags_error_not_a_number">%1$s must be a whole number.</string>
-    <string name="tags_error_permission">AudioForge wasn\'t allowed to change this file.</string>
+    <string name="tags_error_permission">Dusktune wasn\'t allowed to change this file.</string>
     <string name="tags_error_io">Couldn\'t read or write the file. It may have been moved or deleted.</string>
     <string name="tags_error_write">Couldn\'t save the tags.</string>
     <!-- Cover art -->
@@ -439,7 +439,7 @@
     <string name="widgets_background_translucent">Translucent</string>
     <string name="widgets_background_hint">For the widgets you add from here. To change a widget already on your home screen, long-press it and open its settings.</string>
     <string name="widgets_add">Add</string>
-    <string name="widgets_pin_unsupported">Your home screen doesn\'t let apps add widgets. Long-press an empty spot on the home screen, choose Widgets, and look for AudioForge.</string>
+    <string name="widgets_pin_unsupported">Your home screen doesn\'t let apps add widgets. Long-press an empty spot on the home screen, choose Widgets, and look for Dusktune.</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">Preview of the %1$s widget</string>
     <string name="widget_style_mini">Mini</string>
@@ -477,8 +477,8 @@
     <string name="stats_top_albums">Top albums</string>
     <string name="stats_top_genres">Top genres</string>
     <string name="stats_genres_hint">Genres come from Detect Genres in Settings, or from each song\'s genre tag.</string>
-    <string name="stats_since">Listening is recorded from AudioForge 1.4.1 on, so earlier plays aren\'t included. A song counts after 30 seconds, or half of it if it\'s shorter. It all stays on your phone.</string>
-    <string name="year_in_review">AudioForge Year in Review</string>
+    <string name="stats_since">Listening is recorded from Dusktune 1.4.1 on, so earlier plays aren\'t included. A song counts after 30 seconds, or half of it if it\'s shorter. It all stays on your phone.</string>
+    <string name="year_in_review">Dusktune Year in Review</string>
     <string name="year_in_review_share">Share Year in Review</string>
     <string name="year_in_review_top_genre">Top genre: %1$s</string>
     <plurals name="stats_plays">
@@ -626,7 +626,7 @@
     <string name="theme_pure_black">Pure black</string>
     <string name="theme_pure_black_explanation">Dark mode uses true black, which saves battery on OLED screens. Off: a softer dark grey.</string>
     <string name="theme_colours">Colours</string>
-    <string name="theme_colours_app">AudioForge blue</string>
+    <string name="theme_colours_app">Dusktune blue</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">Colours from your wallpaper</string>
     <string name="theme_colours_custom">Your colour (pick one below)</string>
@@ -706,15 +706,15 @@
     <string name="editor_no_lyrics">No lyrics found for this song.</string>
     <string name="editor_back_5">Back 5 seconds</string>
     <string name="editor_shift_all">All:</string>
-    <string name="editor_lyric_explanation">Play the song and tap a line, then tap Set to now when it starts; the next line is picked for you. −0.05 / +0.05 nudge a line, and All moves every line. Save keeps the new timing for this song in AudioForge; Export .lrc saves a file other players can read.</string>
+    <string name="editor_lyric_explanation">Play the song and tap a line, then tap Set to now when it starts; the next line is picked for you. −0.05 / +0.05 nudge a line, and All moves every line. Save keeps the new timing for this song in Dusktune; Export .lrc saves a file other players can read.</string>
     <string name="editor_set_now">Set to now</string>
     <string name="editor_lyrics_save">Save</string>
-    <string name="editor_lyrics_saved">Saved. AudioForge uses the new timing for this song.</string>
+    <string name="editor_lyrics_saved">Saved. Dusktune uses the new timing for this song.</string>
     <string name="editor_lrc_export">Export .lrc</string>
     <string name="editor_lrc_exported">The .lrc file was saved.</string>
     <string name="tags_file_name">File name</string>
     <string name="lrc_access_title">Update the lyrics file too?</string>
-    <string name="lrc_access_text">If this song has a .lrc lyrics file next to it, AudioForge can rename it and update its title and artist to match. Android needs you to choose the song\'s folder once.</string>
+    <string name="lrc_access_text">If this song has a .lrc lyrics file next to it, Dusktune can rename it and update its title and artist to match. Android needs you to choose the song\'s folder once.</string>
     <string name="lrc_access_choose">Choose folder</string>
     <string name="lrc_access_skip">Not now</string>
     <string name="lrc_access_never">Don\'t ask again</string>
@@ -842,8 +842,8 @@
         <item quantity="other">Add all %d</item>
     </plurals>
     <string name="chart_notify">Notify me about new songs</string>
-    <string name="chart_notify_note">AudioForge checks the charts you follow about once a day, even when it is closed.</string>
-    <string name="chart_notify_refused">Notifications are off for AudioForge. You can turn them on in the phone\'s settings. New songs are still marked New here.</string>
+    <string name="chart_notify_note">Dusktune checks the charts you follow about once a day, even when it is closed.</string>
+    <string name="chart_notify_refused">Notifications are off for Dusktune. You can turn them on in the phone\'s settings. New songs are still marked New here.</string>
     <string name="chart_notify_open_settings">Open settings</string>
     <string name="chart_channel">New songs in your charts</string>
     <string name="chart_notification_text">Tap to see them in Charts.</string>
@@ -858,7 +858,7 @@
         <item quantity="one">%d song was left out for its length</item>
         <item quantity="other">%d songs were left out for their length</item>
     </plurals>
-    <string name="repair_notice">A song was being saved when AudioForge closed, and it may not play now.</string>
+    <string name="repair_notice">A song was being saved when Dusktune closed, and it may not play now.</string>
     <string name="repair_action">Repair</string>
     <string name="repair_failed">Couldn\'t repair the song. Try again later.</string>
     <!-- Sync: the notification while it runs -->
@@ -875,7 +875,7 @@
     <string name="sync_other_device">the other device</string>
     <string name="sync_intro">Sync copies the songs that are missing on this phone or on your PC, both ways, over your own Wi-Fi. Nothing is deleted or replaced.</string>
     <string name="sync_intro_first">First, pair this phone with your PC</string>
-    <string name="sync_intro_steps">You do this once. Open AudioForge on your PC and go to Settings, then Sync. Then choose one of these:</string>
+    <string name="sync_intro_steps">You do this once. Open Dusktune on your PC and go to Settings, then Sync. Then choose one of these:</string>
     <string name="sync_replaces">Only one device can be paired at a time. A new one takes the place of %s.</string>
     <string name="sync_show_code">Show a code</string>
     <string name="sync_scan">Scan the code on your PC</string>
@@ -889,9 +889,9 @@
         <item quantity="other">%d seconds left</item>
     </plurals>
     <string name="sync_scan_hint">Point the camera at the QR code on your PC.</string>
-    <string name="sync_camera_why">AudioForge uses the camera only to read the code on your PC. No pictures are kept.</string>
+    <string name="sync_camera_why">Dusktune uses the camera only to read the code on your PC. No pictures are kept.</string>
     <string name="sync_camera_allow">Allow the camera</string>
-    <string name="sync_camera_blocked">AudioForge isn\'t allowed to use the camera. Allow it in the app\'s settings, under Permissions, or type the code instead.</string>
+    <string name="sync_camera_blocked">Dusktune isn\'t allowed to use the camera. Allow it in the app\'s settings, under Permissions, or type the code instead.</string>
     <string name="sync_camera_settings">Open app settings</string>
     <string name="sync_camera_failed">The camera can\'t be used right now. Another app may be using it. You can type the code instead.</string>
     <string name="sync_type_note">Your PC shows a code of 8 letters and numbers next to the QR code.</string>
@@ -910,27 +910,27 @@
     <string name="sync_problem_wifi">No Wi-Fi</string>
     <string name="sync_problem_wifi_text">Connect this phone to the same Wi-Fi as your PC, then try again.</string>
     <string name="sync_problem_not_found">Your PC wasn\'t found</string>
-    <string name="sync_problem_not_found_text">Open AudioForge on your PC and check these:</string>
-    <string name="sync_check_open">The PC is awake, and Sync is turned on in its AudioForge.</string>
+    <string name="sync_problem_not_found_text">Open Dusktune on your PC and check these:</string>
+    <string name="sync_check_open">The PC is awake, and Sync is turned on in its Dusktune.</string>
     <string name="sync_check_code">The Sync page on your PC shows a code.</string>
     <string name="sync_check_wifi">Both use the same Wi-Fi or router, and not a guest network.</string>
     <string name="sync_check_vpn">VPN is off on both.</string>
-    <string name="sync_check_firewall">Windows Firewall lets AudioForge through on the network you use now (Windows may call it public).</string>
+    <string name="sync_check_firewall">Windows Firewall lets Dusktune through on the network you use now (Windows may call it public).</string>
     <string name="sync_check_router">The router doesn\'t keep devices apart. This setting is often called client or AP isolation.</string>
     <string name="sync_problem_wrong_code">That code isn\'t right</string>
     <string name="sync_problem_wrong_code_text">Look at the code on your PC and type it again. It may have changed.</string>
     <string name="sync_problem_expired">That code has expired</string>
     <string name="sync_problem_expired_text">A code works for 1 minute. Use the new one.</string>
-    <string name="sync_problem_other_code">This is not an AudioForge code</string>
-    <string name="sync_problem_other_code_text">Scan the QR code on the Sync page of AudioForge on your PC.</string>
-    <string name="sync_problem_update_here">AudioForge on this phone is too old</string>
-    <string name="sync_problem_update_here_text">Update AudioForge on this phone, then try again.</string>
-    <string name="sync_problem_update_there">AudioForge on your PC is too old</string>
-    <string name="sync_problem_update_there_text">Update AudioForge on your PC, then try again.</string>
+    <string name="sync_problem_other_code">This is not a Dusktune code</string>
+    <string name="sync_problem_other_code_text">Scan the QR code on the Sync page of Dusktune on your PC.</string>
+    <string name="sync_problem_update_here">Dusktune on this phone is too old</string>
+    <string name="sync_problem_update_here_text">Update Dusktune on this phone, then try again.</string>
+    <string name="sync_problem_update_there">Dusktune on your PC is too old</string>
+    <string name="sync_problem_update_there_text">Update Dusktune on your PC, then try again.</string>
     <string name="sync_problem_not_paired">Not paired any more</string>
     <string name="sync_problem_not_paired_text">Your PC has forgotten this phone. Pair them again to go on. Songs that were copied stay.</string>
     <string name="sync_problem_lost">The connection was lost</string>
-    <string name="sync_problem_lost_text">Keep AudioForge open on both devices and stay in reach of the Wi-Fi, then try again.</string>
+    <string name="sync_problem_lost_text">Keep Dusktune open on both devices and stay in reach of the Wi-Fi, then try again.</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_now_note">First you see what is missing. Nothing is copied until you agree.</string>
     <string name="sync_lists">Also sync playlists and loved songs</string>
@@ -1002,7 +1002,7 @@
         <item quantity="other">%d songs couldn\'t be copied</item>
     </plurals>
     <string name="sync_waiting">Waiting for the connection</string>
-    <string name="sync_waiting_text">Copying goes on by itself once both devices are on the same Wi-Fi with AudioForge open.</string>
+    <string name="sync_waiting_text">Copying goes on by itself once both devices are on the same Wi-Fi with Dusktune open.</string>
     <string name="sync_lists_running">Syncing playlists and loved songs…</string>
     <string name="sync_done">Sync finished</string>
     <string name="sync_stopped">Sync stopped</string>
@@ -1021,10 +1021,10 @@
         <item quantity="other">%1$d songs of the playlist %2$s aren\'t on this phone.</item>
     </plurals>
     <string name="sync_fail">Sync didn\'t work</string>
-    <string name="sync_fail_not_connected">There is no connection to %s. Open AudioForge there and use the same Wi-Fi on both.</string>
+    <string name="sync_fail_not_connected">There is no connection to %s. Open Dusktune there and use the same Wi-Fi on both.</string>
     <string name="sync_fail_busy">The other device is already syncing. Wait until it has finished.</string>
-    <string name="sync_fail_open_app">Open AudioForge on your phone, then tap Sync again.</string>
-    <string name="sync_fail_folder">AudioForge can\'t read one of the folders you added, so it can\'t tell which songs are missing. Put the memory card back, or remove that folder from the library, then try again.</string>
+    <string name="sync_fail_open_app">Open Dusktune on your phone, then tap Sync again.</string>
+    <string name="sync_fail_folder">Dusktune can\'t read one of the folders you added, so it can\'t tell which songs are missing. Put the memory card back, or remove that folder from the library, then try again.</string>
     <string name="sync_fail_space_here">There isn\'t enough space on this phone. Free up some space, then sync again. Songs that have arrived stay.</string>
     <string name="sync_fail_space_there">There isn\'t enough space on %s. Free up some space there, then sync again. Songs that have arrived stay.</string>
     <string name="sync_fail_other">Something went wrong. Songs that have arrived stay. Try again.</string>
@@ -1036,10 +1036,10 @@
     <string name="sync_play_there_note">The music plays on %s. This phone goes quiet and works as a remote control.</string>
     <string name="sync_play_both_note">Both play the same song. The sound may be slightly apart.</string>
     <string name="sync_play_music_only">Podcasts, audiobooks and radio play only on this phone.</string>
-    <string name="sync_play_needs_update">AudioForge on %s needs an update for this.</string>
+    <string name="sync_play_needs_update">Dusktune on %s needs an update for this.</string>
     <string name="sync_play_here">Play on this phone</string>
     <string name="sync_playing_on">On %s</string>
-    <string name="sync_remote_lost">%s can\'t be reached. The music there may go on. Open AudioForge there and use the same Wi-Fi on both.</string>
+    <string name="sync_remote_lost">%s can\'t be reached. The music there may go on. Open Dusktune there and use the same Wi-Fi on both.</string>
     <string name="sync_nothing_playing">Nothing is playing</string>
     <string name="sync_position">Position in the song</string>
     <string name="sync_volume_of">Volume on %s</string>
@@ -1066,7 +1066,7 @@
     <string name="ringtone_use_notifications">Notifications</string>
     <string name="ringtone_use_alarms">Alarms</string>
     <string name="ringtone_allow_title">Allow this once</string>
-    <string name="ringtone_allow_text">To set a ringtone, Android wants you to allow AudioForge to modify system settings. AudioForge changes only the sound you choose.</string>
+    <string name="ringtone_allow_text">To set a ringtone, Android wants you to allow Dusktune to modify system settings. Dusktune changes only the sound you choose.</string>
     <string name="ringtone_allow_open">Open settings</string>
     <string name="ringtone_done">It\'s set. A copy is in your phone\'s %1$s folder.</string>
     <string name="ringtone_failed">Couldn\'t set it. Your phone\'s sounds weren\'t changed.</string>

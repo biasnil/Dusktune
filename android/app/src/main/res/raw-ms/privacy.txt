@@ -1,6 +1,6 @@
 # Privasi
 
-AudioForge ialah pemain muzik yang berfungsi pada telefon anda. Ia tiada akaun, tiada iklan, tiada analitik dan tiada penjejakan.
+Dusktune ialah pemain muzik yang berfungsi pada telefon anda. Ia tiada akaun, tiada iklan, tiada analitik dan tiada penjejakan.
 
 # Apa yang dibaca oleh aplikasi
 
@@ -20,11 +20,11 @@ LRCLIB (lrclib.net): untuk mencari lirik, tajuk dan artis lagu, atau carian yang
 
 Musixmatch: tajuk dan artis lagu, serta kunci API anda. Hanya jika anda menambah kunci.
 
-GitHub (api.github.com): satu permintaan untuk nombor keluaran AudioForge yang terkini, untuk memberitahu anda tentang kemas kini. Anda boleh mematikannya dalam Tetapan, di bawah Perihal.
+GitHub (api.github.com): satu permintaan untuk nombor keluaran Dusktune yang terkini, untuk memberitahu anda tentang kemas kini. Anda boleh mematikannya dalam Tetapan, di bawah Perihal.
 
 Apple (itunes.apple.com): perkataan yang anda taip semasa mencari podcast. Gambar rancangan dalam hasil carian dimuatkan daripada pelayan Apple.
 
-Apple (rss.marketingtools.apple.com dan itunes.apple.com), untuk Podcast teratas dan Carta: apabila anda membukanya, negara yang dipilih dan carta yang mana; paling banyak sekali sehari bagi setiap carta. Melanggan rancangan daripada Podcast teratas meminta alamat suapannya daripada Apple. Cari di YouTube membuka YouTube dengan artis dan tajuk lagu; tiada apa-apa dimuat turun. Mengikuti carta tidak mengubah apa-apa dengan sendirinya. Jika anda menghidupkan Maklumkan saya tentang lagu baharu, AudioForge meminta carta yang anda ikuti daripada Apple kira-kira sekali sehari, juga semasa aplikasi ditutup.
+Apple (rss.marketingtools.apple.com dan itunes.apple.com), untuk Podcast teratas dan Carta: apabila anda membukanya, negara yang dipilih dan carta yang mana; paling banyak sekali sehari bagi setiap carta. Melanggan rancangan daripada Podcast teratas meminta alamat suapannya daripada Apple. Cari di YouTube membuka YouTube dengan artis dan tajuk lagu; tiada apa-apa dimuat turun. Mengikuti carta tidak mengubah apa-apa dengan sendirinya. Jika anda menghidupkan Maklumkan saya tentang lagu baharu, Dusktune meminta carta yang anda ikuti daripada Apple kira-kira sekali sehari, juga semasa aplikasi ditutup.
 
 Apple (itunes.apple.com), untuk tag dan kulit album yang tiada: apabila anda mengetik Cari maklumat yang tiada dalam penyunting tag, tajuk dan artis lagu; apabila anda menggunakan Cari kulit album yang tiada dalam Tetapan, nama dan artis setiap album, atau bagi lagu tanpa album, tajuk dan artisnya. Kulit album dimuat turun daripada pelayan Apple.
 
@@ -42,13 +42,13 @@ Stesen radio: apabila anda memainkan stesen, strimnya datang daripada pelayan st
 
 Perkhidmatan ini nampak alamat IP telefon anda, sama seperti mana-mana laman web yang anda lawati. Dasar privasi mereka sendiri terpakai.
 
-Segerak dengan PC anda (hanya selepas anda memasangkan kedua-duanya): nama, artis, album, tempoh dan saiz lagu anda, sama ada anda menyukainya, senarai main anda, lagu yang anda salin, dan apa yang sedang dimainkan bersama kulitnya dihantar terus ke AudioForge pada PC anda melalui rangkaian setempat anda sendiri, secara disulitkan, dan maklumat yang sama dihantar balik. Tiada apa-apa melalui internet, dan tiada pelayan terlibat. Semasa telefon mencari PC anda atau menunjukkan kod, peranti lain pada rangkaian yang sama boleh nampak bahawa AudioForge sedang bertanya, dan nama telefon anda.
+Segerak dengan PC anda (hanya selepas anda memasangkan kedua-duanya): nama, artis, album, tempoh dan saiz lagu anda, sama ada anda menyukainya, senarai main anda, lagu yang anda salin, dan apa yang sedang dimainkan bersama kulitnya dihantar terus ke Dusktune pada PC anda melalui rangkaian setempat anda sendiri, secara disulitkan, dan maklumat yang sama dihantar balik. Tiada apa-apa melalui internet, dan tiada pelayan terlibat. Semasa telefon mencari PC anda atau menunjukkan kod, peranti lain pada rangkaian yang sama boleh nampak bahawa Dusktune sedang bertanya, dan nama telefon anda.
 
 Pengesanan genre berjalan sepenuhnya pada telefon anda. Tiada apa-apa dimuat naik.
 
 # Fail anda
 
-Aplikasi hanya mengubah tag atau kulit lagu apabila anda mengetik Simpan, dan hanya memadam lagu selepas anda mengesahkannya. Segerak menambah lagu ke folder Music/AudioForge; ia tidak pernah memadam atau menggantikan lagu. Pada senarai main dan lagu disukai, ia hanya menambah.
+Aplikasi hanya mengubah tag atau kulit lagu apabila anda mengetik Simpan, dan hanya memadam lagu selepas anda mengesahkannya. Tetapkan sebagai nada dering menyimpan salinan bahagian yang anda pilih dalam folder Ringtones, Notifications atau Alarms telefon anda, dan hanya menukar tetapan bunyi itu. Segerak menambah lagu ke folder Music/AudioForge; ia tidak pernah memadam atau menggantikan lagu. Pada senarai main dan lagu disukai, ia hanya menambah.
 
 # Hubungi
 

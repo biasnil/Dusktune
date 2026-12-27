@@ -1,6 +1,6 @@
 <resources>
     <!-- Simplified Chinese (mainland terms). Machine-drafted, needs native review before release. -->
-    <string name="app_name">AudioForge</string>
+    <string name="app_name">Dusktune</string>
 
     <string name="tab_albums">专辑</string>
     <string name="tab_artists">艺人</string>
@@ -18,7 +18,7 @@
 
     <!-- Library -->
     <string name="library_scanning">正在扫描你的音乐…</string>
-    <string name="library_needs_permission">AudioForge 需要访问这部手机上的音乐，才能显示音乐库。只会读取音频文件。</string>
+    <string name="library_needs_permission">Dusktune 需要访问这部手机上的音乐，才能显示音乐库。只会读取音频文件。</string>
     <string name="library_empty">未找到音乐。请在“文件夹”标签页中添加文件夹，或确认音乐已存放在这部手机上。</string>
     <string name="allow_access">允许访问</string>
     <string name="refresh_library">刷新音乐库</string>
@@ -114,12 +114,12 @@
     <string name="tags_remove_field">移除字段</string>
     <string name="tags_hint">提示：在任意列表中长按歌曲即可编辑它的标签。</string>
     <string name="tags_folder_access_title">允许在此文件夹中编辑</string>
-    <string name="tags_folder_access_text">这个文件夹是在 AudioForge 支持编辑标签之前添加的，因此只有读取权限。在下一个界面中，请再次选择同一个文件夹，然后点按“使用此文件夹”，以允许将标签保存到其中的文件。每个文件夹只需操作一次。</string>
+    <string name="tags_folder_access_text">这个文件夹是在 Dusktune 支持编辑标签之前添加的，因此只有读取权限。在下一个界面中，请再次选择同一个文件夹，然后点按“使用此文件夹”，以允许将标签保存到其中的文件。每个文件夹只需操作一次。</string>
     <string name="tags_folder_access_continue">继续</string>
     <string name="tags_error_wrong_folder">选择的不是同一个文件夹。请选择歌曲所在的文件夹以允许编辑。</string>
     <string name="tags_error_unsupported">无法编辑此类文件（暂不支持 Opus 文件）。</string>
     <string name="tags_error_not_a_number">%1$s 必须是整数。</string>
-    <string name="tags_error_permission">AudioForge 未获准修改此文件。</string>
+    <string name="tags_error_permission">Dusktune 未获准修改此文件。</string>
     <string name="tags_error_io">无法读取或写入文件。文件可能已被移动或删除。</string>
     <string name="tags_error_write">无法保存标签。</string>
     <!-- Cover art -->
@@ -428,7 +428,7 @@
     <string name="widgets_background_translucent">半透明</string>
     <string name="widgets_background_hint">用于从这里添加的小组件。要更改主屏幕上已有的小组件，请长按它并打开其设置。</string>
     <string name="widgets_add">添加</string>
-    <string name="widgets_pin_unsupported">你的主屏幕不允许应用添加小组件。请长按主屏幕空白处，选择“小组件”，然后找到 AudioForge。</string>
+    <string name="widgets_pin_unsupported">你的主屏幕不允许应用添加小组件。请长按主屏幕空白处，选择“小组件”，然后找到 Dusktune。</string>
     <string name="widgets_size">%1$d × %2$d</string>
     <string name="widgets_preview_of">%1$s 小组件预览</string>
     <string name="widget_style_mini">迷你</string>
@@ -466,8 +466,8 @@
     <string name="stats_top_albums">最常听的专辑</string>
     <string name="stats_top_genres">最常听的流派</string>
     <string name="stats_genres_hint">流派来自设置中的“检测流派”，或每首歌的流派标签。</string>
-    <string name="stats_since">从 AudioForge 1.4.1 开始记录收听，之前的播放不计入。一首歌播放 30 秒后计入；较短的歌曲播放一半即计入。所有数据都保存在你的手机上。</string>
-    <string name="year_in_review">AudioForge 年度回顾</string>
+    <string name="stats_since">从 Dusktune 1.4.1 开始记录收听，之前的播放不计入。一首歌播放 30 秒后计入；较短的歌曲播放一半即计入。所有数据都保存在你的手机上。</string>
+    <string name="year_in_review">Dusktune 年度回顾</string>
     <string name="year_in_review_share">分享年度回顾</string>
     <string name="year_in_review_top_genre">最常听的流派：%1$s</string>
     <plurals name="stats_plays">
@@ -612,7 +612,7 @@
     <string name="theme_pure_black">纯黑</string>
     <string name="theme_pure_black_explanation">深色模式使用纯黑，在 OLED 屏幕上更省电。关闭时使用较柔和的深灰色。</string>
     <string name="theme_colours">颜色</string>
-    <string name="theme_colours_app">AudioForge 蓝</string>
+    <string name="theme_colours_app">Dusktune 蓝</string>
     <string name="theme_colours_material_you">Material You</string>
     <string name="theme_colours_material_you_explanation">取自你的壁纸的颜色</string>
     <string name="theme_colours_custom">自选颜色（在下方选择）</string>
@@ -692,15 +692,15 @@
     <string name="editor_no_lyrics">没有找到这首歌的歌词。</string>
     <string name="editor_back_5">后退 5 秒</string>
     <string name="editor_shift_all">全部：</string>
-    <string name="editor_lyric_explanation">播放歌曲并点一行，在它开始时点“设为现在”；会自动选中下一行。−0.05 / +0.05 微调一行，“全部”移动所有行。“保存”会在 AudioForge 中保留新时间；“导出 .lrc”会保存其他播放器也能读取的文件。</string>
+    <string name="editor_lyric_explanation">播放歌曲并点一行，在它开始时点“设为现在”；会自动选中下一行。−0.05 / +0.05 微调一行，“全部”移动所有行。“保存”会在 Dusktune 中保留新时间；“导出 .lrc”会保存其他播放器也能读取的文件。</string>
     <string name="editor_set_now">设为现在</string>
     <string name="editor_lyrics_save">保存</string>
-    <string name="editor_lyrics_saved">已保存。AudioForge 会为这首歌使用新的时间。</string>
+    <string name="editor_lyrics_saved">已保存。Dusktune 会为这首歌使用新的时间。</string>
     <string name="editor_lrc_export">导出 .lrc</string>
     <string name="editor_lrc_exported">.lrc 文件已保存。</string>
     <string name="tags_file_name">文件名</string>
     <string name="lrc_access_title">也更新歌词文件吗？</string>
-    <string name="lrc_access_text">如果这首歌旁边有 .lrc 歌词文件，AudioForge 可以把它重命名并更新标题和艺人。Android 需要你选择一次这首歌所在的文件夹。</string>
+    <string name="lrc_access_text">如果这首歌旁边有 .lrc 歌词文件，Dusktune 可以把它重命名并更新标题和艺人。Android 需要你选择一次这首歌所在的文件夹。</string>
     <string name="lrc_access_choose">选择文件夹</string>
     <string name="lrc_access_skip">暂不</string>
     <string name="lrc_access_never">不再询问</string>
@@ -821,8 +821,8 @@
         <item quantity="other">全部添加（%d）</item>
     </plurals>
     <string name="chart_notify">有新歌时通知我</string>
-    <string name="chart_notify_note">AudioForge 大约每天检查一次你关注的排行榜，应用关闭时也会检查。</string>
-    <string name="chart_notify_refused">AudioForge 的通知已关闭。你可以在手机设置中开启。新歌仍会在这里标为“新”。</string>
+    <string name="chart_notify_note">Dusktune 大约每天检查一次你关注的排行榜，应用关闭时也会检查。</string>
+    <string name="chart_notify_refused">Dusktune 的通知已关闭。你可以在手机设置中开启。新歌仍会在这里标为“新”。</string>
     <string name="chart_notify_open_settings">打开设置</string>
     <string name="chart_channel">排行榜新歌</string>
     <string name="chart_notification_text">点按即可在排行榜中查看。</string>
@@ -835,7 +835,7 @@
     <plurals name="length_notice">
         <item quantity="other">%d 首歌曲因长度未收录</item>
     </plurals>
-    <string name="repair_notice">AudioForge 关闭时正在保存一首歌曲，它现在可能无法播放。</string>
+    <string name="repair_notice">Dusktune 关闭时正在保存一首歌曲，它现在可能无法播放。</string>
     <string name="repair_action">修复</string>
     <string name="repair_failed">无法修复这首歌曲。请稍后再试。</string>
     <!-- Sync: the notification while it runs -->
@@ -852,7 +852,7 @@
     <string name="sync_other_device">另一台设备</string>
     <string name="sync_intro">同步会通过你自己的 Wi-Fi，把手机和电脑各自缺少的歌曲互相复制过去。不会删除或替换任何内容。</string>
     <string name="sync_intro_first">先将这部手机与电脑配对</string>
-    <string name="sync_intro_steps">只需配对一次。在电脑上打开 AudioForge，进入“设置”中的“同步”，然后选择一种方式：</string>
+    <string name="sync_intro_steps">只需配对一次。在电脑上打开 Dusktune，进入“设置”中的“同步”，然后选择一种方式：</string>
     <string name="sync_replaces">一次只能配对一台设备。新设备会取代 %s。</string>
     <string name="sync_show_code">显示配对码</string>
     <string name="sync_scan">扫描电脑上的二维码</string>
@@ -865,9 +865,9 @@
         <item quantity="other">还剩 %d 秒</item>
     </plurals>
     <string name="sync_scan_hint">将摄像头对准电脑上的二维码。</string>
-    <string name="sync_camera_why">AudioForge 只用摄像头读取电脑上的二维码，不会保留任何画面。</string>
+    <string name="sync_camera_why">Dusktune 只用摄像头读取电脑上的二维码，不会保留任何画面。</string>
     <string name="sync_camera_allow">允许使用摄像头</string>
-    <string name="sync_camera_blocked">AudioForge 没有摄像头权限。请在应用设置的“权限”中允许，或改为输入配对码。</string>
+    <string name="sync_camera_blocked">Dusktune 没有摄像头权限。请在应用设置的“权限”中允许，或改为输入配对码。</string>
     <string name="sync_camera_settings">打开应用设置</string>
     <string name="sync_camera_failed">暂时无法使用摄像头，可能有其他应用正在使用。你可以改为输入配对码。</string>
     <string name="sync_type_note">电脑上的二维码旁边有一个由 8 位字母和数字组成的配对码。</string>
@@ -886,27 +886,27 @@
     <string name="sync_problem_wifi">没有连接 Wi-Fi</string>
     <string name="sync_problem_wifi_text">请让这部手机和电脑连接同一个 Wi-Fi，然后重试。</string>
     <string name="sync_problem_not_found">找不到你的电脑</string>
-    <string name="sync_problem_not_found_text">请在电脑上打开 AudioForge，并检查以下几点：</string>
-    <string name="sync_check_open">电脑没有睡眠，并且电脑上的 AudioForge 已开启同步。</string>
+    <string name="sync_problem_not_found_text">请在电脑上打开 Dusktune，并检查以下几点：</string>
+    <string name="sync_check_open">电脑没有睡眠，并且电脑上的 Dusktune 已开启同步。</string>
     <string name="sync_check_code">电脑上的“同步”页面正在显示配对码。</string>
     <string name="sync_check_wifi">两台设备使用同一个 Wi-Fi 或路由器，而且不是访客网络。</string>
     <string name="sync_check_vpn">两台设备都已关闭 VPN。</string>
-    <string name="sync_check_firewall">Windows 防火墙允许 AudioForge 使用当前网络（Windows 可能称之为公用网络）。</string>
+    <string name="sync_check_firewall">Windows 防火墙允许 Dusktune 使用当前网络（Windows 可能称之为公用网络）。</string>
     <string name="sync_check_router">路由器没有隔离设备。这项设置常叫“AP 隔离”或“客户端隔离”。</string>
     <string name="sync_problem_wrong_code">配对码不正确</string>
     <string name="sync_problem_wrong_code_text">请查看电脑上的配对码并重新输入，它可能已经更换。</string>
     <string name="sync_problem_expired">配对码已过期</string>
     <string name="sync_problem_expired_text">配对码的有效期为 1 分钟，请使用新的配对码。</string>
-    <string name="sync_problem_other_code">这不是 AudioForge 的二维码</string>
-    <string name="sync_problem_other_code_text">请扫描电脑上 AudioForge“同步”页面中的二维码。</string>
-    <string name="sync_problem_update_here">手机上的 AudioForge 版本太旧</string>
-    <string name="sync_problem_update_here_text">请更新手机上的 AudioForge，然后重试。</string>
-    <string name="sync_problem_update_there">电脑上的 AudioForge 版本太旧</string>
-    <string name="sync_problem_update_there_text">请更新电脑上的 AudioForge，然后重试。</string>
+    <string name="sync_problem_other_code">这不是 Dusktune 的二维码</string>
+    <string name="sync_problem_other_code_text">请扫描电脑上 Dusktune“同步”页面中的二维码。</string>
+    <string name="sync_problem_update_here">手机上的 Dusktune 版本太旧</string>
+    <string name="sync_problem_update_here_text">请更新手机上的 Dusktune，然后重试。</string>
+    <string name="sync_problem_update_there">电脑上的 Dusktune 版本太旧</string>
+    <string name="sync_problem_update_there_text">请更新电脑上的 Dusktune，然后重试。</string>
     <string name="sync_problem_not_paired">配对已失效</string>
     <string name="sync_problem_not_paired_text">电脑已忘记这部手机。重新配对后即可继续，已复制的歌曲会保留。</string>
     <string name="sync_problem_lost">连接已断开</string>
-    <string name="sync_problem_lost_text">请在两台设备上保持 AudioForge 打开，并留在 Wi-Fi 覆盖范围内，然后重试。</string>
+    <string name="sync_problem_lost_text">请在两台设备上保持 Dusktune 打开，并留在 Wi-Fi 覆盖范围内，然后重试。</string>
     <string name="sync_now">立即同步</string>
     <string name="sync_now_note">会先列出缺少的歌曲，经你确认后才开始复制。</string>
     <string name="sync_lists">同时同步播放列表和喜欢的歌曲</string>
@@ -969,7 +969,7 @@
         <item quantity="other">有 %d 首歌曲未能复制</item>
     </plurals>
     <string name="sync_waiting">正在等待连接</string>
-    <string name="sync_waiting_text">当两台设备连接同一个 Wi-Fi 并打开 AudioForge 后，会自动继续复制。</string>
+    <string name="sync_waiting_text">当两台设备连接同一个 Wi-Fi 并打开 Dusktune 后，会自动继续复制。</string>
     <string name="sync_lists_running">正在同步播放列表和喜欢的歌曲…</string>
     <string name="sync_done">同步完成</string>
     <string name="sync_stopped">同步已停止</string>
@@ -985,10 +985,10 @@
         <item quantity="other">播放列表“%2$s”中有 %1$d 首歌曲不在这部手机上。</item>
     </plurals>
     <string name="sync_fail">同步未成功</string>
-    <string name="sync_fail_not_connected">没有连接到 %s。请在那台设备上打开 AudioForge，并让两台设备使用同一个 Wi-Fi。</string>
+    <string name="sync_fail_not_connected">没有连接到 %s。请在那台设备上打开 Dusktune，并让两台设备使用同一个 Wi-Fi。</string>
     <string name="sync_fail_busy">另一台设备正在同步，请等它完成。</string>
-    <string name="sync_fail_open_app">请在手机上打开 AudioForge，然后再次点按“同步”。</string>
-    <string name="sync_fail_folder">AudioForge 无法读取你添加的某个文件夹，因此无法判断缺少哪些歌曲。请重新插入存储卡，或从音乐库中移除该文件夹，然后重试。</string>
+    <string name="sync_fail_open_app">请在手机上打开 Dusktune，然后再次点按“同步”。</string>
+    <string name="sync_fail_folder">Dusktune 无法读取你添加的某个文件夹，因此无法判断缺少哪些歌曲。请重新插入存储卡，或从音乐库中移除该文件夹，然后重试。</string>
     <string name="sync_fail_space_here">这部手机空间不足。请清理空间后再同步，已复制的歌曲会保留。</string>
     <string name="sync_fail_space_there">%s 空间不足。请在那台设备上清理空间后再同步，已复制的歌曲会保留。</string>
     <string name="sync_fail_other">出了点问题，已复制的歌曲会保留。请重试。</string>
@@ -1000,10 +1000,10 @@
     <string name="sync_play_there_note">音乐在 %s 上播放。这部手机不出声，作为遥控器使用。</string>
     <string name="sync_play_both_note">两台设备播放同一首歌。声音可能略有先后。</string>
     <string name="sync_play_music_only">播客、有声书和电台只能在这部手机上播放。</string>
-    <string name="sync_play_needs_update">需要更新 %s 上的 AudioForge 才能使用。</string>
+    <string name="sync_play_needs_update">需要更新 %s 上的 Dusktune 才能使用。</string>
     <string name="sync_play_here">在这部手机上播放</string>
     <string name="sync_playing_on">在 %s 上</string>
-    <string name="sync_remote_lost">无法连接到 %s，那里的音乐可能仍在播放。请在那台设备上打开 AudioForge，并让两台设备使用同一个 Wi-Fi。</string>
+    <string name="sync_remote_lost">无法连接到 %s，那里的音乐可能仍在播放。请在那台设备上打开 Dusktune，并让两台设备使用同一个 Wi-Fi。</string>
     <string name="sync_nothing_playing">没有正在播放的内容</string>
     <string name="sync_position">播放进度</string>
     <string name="sync_volume_of">%s 的音量</string>
@@ -1030,7 +1030,7 @@
     <string name="ringtone_use_notifications">通知</string>
     <string name="ringtone_use_alarms">闹钟</string>
     <string name="ringtone_allow_title">需要允许一次</string>
-    <string name="ringtone_allow_text">要设置铃声，Android 需要你允许 AudioForge 修改系统设置。AudioForge 只会更改你选择的声音。</string>
+    <string name="ringtone_allow_text">要设置铃声，Android 需要你允许 Dusktune 修改系统设置。Dusktune 只会更改你选择的声音。</string>
     <string name="ringtone_allow_open">打开设置</string>
     <string name="ringtone_done">已设置。手机的 %1$s 文件夹里有一份副本。</string>
     <string name="ringtone_failed">无法设置。手机的声音没有改变。</string>

@@ -30,7 +30,7 @@ import java.net.InetAddress
  *   docs ask), else the desktop's list of known mirrors.
  * - A request that fails on one mirror is retried on another, so one stalled
  *   server doesn't sink a long paged load.
- * - Every request says User-Agent: AudioForge/<version> (their request), and
+ * - Every request says User-Agent: Dusktune/<version> (their request), and
  *   station lists hide broken stations.
  * - Playing a station tells /json/url/<uuid> (their click count).
  *
@@ -168,7 +168,7 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
         const val TAG = "RadioRepository"
         const val FILE_NAME = "radio.json"
         /** Radio Browser asks apps to name themselves: "appname/appversion". */
-        const val USER_AGENT = "AudioForge/${BuildConfig.VERSION_NAME}"
+        const val USER_AGENT = "Dusktune/${BuildConfig.VERSION_NAME}"
         const val TIMEOUT_MS = 8_000
         /** Big pages take longer (the desktop's page_timeout). */
         const val PAGE_TIMEOUT_MS = 20_000

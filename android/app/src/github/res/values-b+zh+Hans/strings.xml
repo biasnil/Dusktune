@@ -2,7 +2,7 @@
 <!-- GitHub version only: Download from link. -->
 <resources>
     <string name="link_title">从链接下载</string>
-    <string name="link_share_label">用 AudioForge 下载</string>
+    <string name="link_share_label">用 Dusktune 下载</string>
     <string name="link_hint">搜索 YouTube 或粘贴链接</string>
     <string name="link_paste">粘贴</string>
     <string name="link_as_songs">歌曲</string>

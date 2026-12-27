@@ -1,10 +1,13 @@
-# AudioForge for Android: changelog
+# Dusktune for Android: changelog
 
 ## 1.4.4
 
 ### New
 
-- **Sync with AudioForge on your PC (Settings → Sync).** Pair the two once
+- **The app is now called Dusktune.** It was AudioForge before. This is the
+  same app: it updates over the old one and keeps your music, playlists and
+  settings. Imported songs still go to the Music/AudioForge folder.
+- **Sync with Dusktune on your PC (Settings → Sync).** Pair the two once
   over your own Wi-Fi: scan a QR code (the phone scans the PC, or the PC
   scans the phone) or type a code; each code works for 1 minute.
   **Sync now** then compares both libraries and shows what is missing on
@@ -51,7 +54,7 @@
   once to allow it. Also in the song editor under More.
 - **FM radio button (Radio tab).** Phones with an FM receiver get a button that
   opens the phone's own FM app. Android doesn't let other apps use the
-  receiver, so AudioForge can't play FM itself.
+  receiver, so Dusktune can't play FM itself.
 - **Download from link (GitHub version): search YouTube, big playlists and
   smarter names.**
   - The link box also searches: type a song or artist, tap Search, and tick
@@ -88,6 +91,10 @@
 - **Starts faster.** Saved podcasts, genres, song analysis and play counts
   are read next to the first screen instead of before it, and the second
   player is only made for a crossfade.
+- **Less battery and fewer pauses.** Long songs, podcasts and audiobooks save
+  their place once a minute instead of every 5 seconds. Finding missing covers,
+  Refresh library, big smart playlists, "Select all" for a wallpaper and
+  Harmonic shuffle no longer hold up the screen in big libraries.
 - The queue: clearing Up next after Previous in Smart shuffle no longer
   removes the song that's playing (and could close the app); songs added
   with Play next stay at the front after Previous; a restored queue doesn't

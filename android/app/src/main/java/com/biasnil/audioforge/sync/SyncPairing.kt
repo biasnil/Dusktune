@@ -125,7 +125,7 @@ data class SyncQr(val name: String, val kind: String, val addresses: List<SyncAd
 }
 
 /** A device's name as it may be shown: no control characters, at most 40 long. */
-fun cleanName(name: String): String = name.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.trim().take(40).ifEmpty { "AudioForge" }
+fun cleanName(name: String): String = name.filterNot { it.isISOControl() || it.category == CharCategory.FORMAT }.trim().take(40).ifEmpty { "Dusktune" }
 
 /** An IPv4 address of a home network, written out; Sync talks to nothing else. "::ffff:" in front is fine. */
 fun isPrivateAddress(host: String): Boolean {
