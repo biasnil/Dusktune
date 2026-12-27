@@ -142,7 +142,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         changed()
     }
 
-    // --- Moving through the queue -------------------------------------------
+    // Moving through the queue
 
     /**
      * Resolves (and caches) which entry plays next, without moving there.
@@ -300,7 +300,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         return true
     }
 
-    // --- Editing what's upcoming -----------------------------------------------
+    // Editing what's upcoming
 
     /** Straight after the current song (before anything added earlier). */
     fun playNext(items: List<T>) {
@@ -436,7 +436,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         changed()
     }
 
-    // --- Saving between launches -------------------------------------------------
+    // Saving between launches
 
     fun save(): SavedQueue<T>? {
         val playing = current ?: return null
@@ -480,7 +480,7 @@ class PlaybackQueue<T>(private val random: Random = Random.Default) {
         changed()
     }
 
-    // --- Internals -------------------------------------------------------------
+    // Internals
 
     private fun upcomingIds(): List<Long> {
         if (current == null) return emptyList()

@@ -64,7 +64,6 @@ fun VideoWallpaper(videoUri: String, opacity: Float, onFailed: () -> Unit, modif
         player.play()
     }
 
-    // Pause in the background, resume when the app comes back.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, player) {
         val observer = LifecycleEventObserver { _, event ->

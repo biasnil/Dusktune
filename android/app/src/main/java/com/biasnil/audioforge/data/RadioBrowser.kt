@@ -136,7 +136,7 @@ fun stationDetails(station: RadioStation, country: String?): String {
     return listOf(country.orEmpty(), tags, format).filter { it.isNotEmpty() }.joinToString("  •  ")
 }
 
-// --- Saving favorites and recent ----------------------------------------------
+// Saving favorites and recent
 
 fun RadioStation.toJson(): JSONObject = JSONObject().apply {
     put("uuid", uuid)

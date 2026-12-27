@@ -19,7 +19,6 @@ import kotlinx.coroutines.withContext
 
 // What the Sync page and Play on show, worked out without Android so it can be tested.
 
-/** How the user chose to pair. */
 enum class PairMethod { None, Show, Scan, Type }
 
 /** The one thing the Sync page shows. */
@@ -102,7 +101,7 @@ fun plainText(text: String): String = buildString {
     }
 }.trim()
 
-// --- The plan --------------------------------------------------------------
+// The plan
 
 /** A song of the plan and where it would go; [check]: it may be there already. */
 data class PlanRow(val song: PlanSong, val toHere: Boolean, val check: Boolean) {
@@ -256,7 +255,7 @@ fun copyFraction(progress: CopyProgress): Float = when {
     else -> 0f
 }.coerceIn(0f, 1f)
 
-// --- Play on ---------------------------------------------------------------
+// Play on
 
 /** Where the other device's player is at [now], counted on from its last message. */
 fun remotePositionMs(player: RemotePlayer, now: Long): Long {

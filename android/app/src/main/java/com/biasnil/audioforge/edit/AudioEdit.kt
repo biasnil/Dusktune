@@ -100,7 +100,6 @@ data class AudioEdit(val spans: List<Span>, val gainDb: Float = 0f) {
     companion object {
         const val MAX_GAIN_DB = 12f
 
-        /** The whole song, unchanged. */
         fun whole(frames: Long) = AudioEdit(listOf(Span(0, frames)))
     }
 }

@@ -73,7 +73,6 @@ import kotlin.math.ceil
 sealed interface SleepTimer {
     data object Off : SleepTimer
     data class Minutes(val minutes: Int) : SleepTimer
-    /** Stop when the current song ends. */
     data object EndOfTrack : SleepTimer
 }
 
@@ -323,7 +322,7 @@ class PlaybackManager(
         slots.any { it.player.isPlaying || it.player.playWhenReady && it.player.playbackState == Player.STATE_BUFFERING } ||
             crossfading || active.rateFactor != 1f || beatStartJob?.isActive == true || sleepVolume != 1f
 
-    // --- Transport ---------------------------------------------------------
+    // Transport
 
     /**
      * Replaces the queue and starts [startIndex] -- the desktop's
@@ -544,7 +543,7 @@ class PlaybackManager(
 
     fun setRepeatMode(mode: RepeatMode) = editQueue { queue.setRepeatMode(mode) }
 
-    // --- Queue editing (Play next / Add to queue / Up next) -----------------
+    // Queue editing (Play next / Add to queue / Up next)
 
     /** Returns false if nothing was playing, in which case [tracks] start playing instead. */
     fun playNext(tracks: List<Track>): Boolean {
@@ -617,7 +616,7 @@ class PlaybackManager(
         load(track, startMs = startMs, play = false)
     }
 
-    // --- Sync: "Play on" ---------------------------------------------------
+    // Sync: "Play on"
 
     /** The song on both, which only the other device's player chooses. */
     private class Following(var ownPositionMs: Long, val ownCountedUri: String?) {
@@ -802,7 +801,7 @@ class PlaybackManager(
         store.update { it.copy(volumePercent = percent) }
     }
 
-    // --- Tag edits ------------------------------------------------------------
+    // Tag edits
 
     /** The song whose file was taken away for a tag edit, and where to go on in it. */
     class FileEditHold internal constructor(internal val uri: String, internal var positionMs: Long) {
@@ -852,7 +851,7 @@ class PlaybackManager(
         onChange?.invoke(true)
     }
 
-    // --- Internals ---------------------------------------------------------
+    // Internals
 
     private fun advance(fromAutoAdvance: Boolean) {
         following?.let { follow ->
@@ -948,7 +947,6 @@ class PlaybackManager(
 
     private fun effectiveRate(slot: Slot): Float = playRate * slot.rateFactor
 
-    /** Bookkeeping when a new song becomes the current one. */
     private fun songStarted() {
         countedUri = null
         abRepeat = AbRepeat.Off

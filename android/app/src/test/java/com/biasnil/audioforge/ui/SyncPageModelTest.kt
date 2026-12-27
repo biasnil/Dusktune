@@ -36,7 +36,6 @@ class SyncPageModelTest {
         method: PairMethod = PairMethod.None, another: Boolean = false,
     ) = syncStep(pair, name, copy, method, another)
 
-    // --- Which step ---
 
     @Test
     fun notPairedGoesFromTheChoiceToTheChosenWay() {
@@ -85,7 +84,6 @@ class SyncPageModelTest {
         assertEquals(CopyProblem.entries.size, CopyProblem.entries.map(::copyProblemText).toSet().size)
     }
 
-    // --- Small things ---
 
     @Test
     fun secondsCountDownToZeroAndNeverBeyond() {
@@ -113,7 +111,6 @@ class SyncPageModelTest {
         assertTrue(plainText("x".repeat(100_000)).length <= 300)
     }
 
-    // --- The plan ---
 
     @Test
     fun missingIsTickedAndToCheckIsNot() {
@@ -224,7 +221,6 @@ class SyncPageModelTest {
         assertEquals(0f, copyFraction(CopyProgress(bytes = -4, totalBytes = 10)))
     }
 
-    // --- Play on ---
 
     @Test
     fun positionIsCountedOnWhilePlaying() {

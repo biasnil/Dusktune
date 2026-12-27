@@ -243,7 +243,6 @@ class FileReceiver(
         return Incoming(song, part, info, at, version, digest, received)
     }
 
-    /** The file that is coming now. */
     private inner class Incoming(
         private val song: SyncSong,
         private val part: File,

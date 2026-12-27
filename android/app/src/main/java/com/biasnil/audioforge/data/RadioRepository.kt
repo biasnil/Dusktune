@@ -57,13 +57,12 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
     /** Most recent first, at most [MAX_RECENT_STATIONS]. */
     val recent: StateFlow<List<RadioStation>> by lazy { _recent.asStateFlow() }
 
-    // --- Directory -----------------------------------------------------------
+    // Directory
 
     /** A page of stations by name / country / tag; see [stationSearchPath]. */
     suspend fun search(name: String, countryCode: String, tag: String, offset: Int, limit: Int): List<RadioStation> =
         api(stationSearchPath(name, countryCode, tag, offset, limit), PAGE_TIMEOUT_MS, ::parseStations)
 
-    /** The most played stations right now. */
     suspend fun topStations(): List<RadioStation> = api(topStationsPath(), TIMEOUT_MS, ::parseStations)
 
     /** Countries with stations, for the country filter. */
@@ -73,7 +72,7 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
     suspend fun vote(station: RadioStation): Boolean =
         runCatching { api(votePath(station.uuid), TIMEOUT_MS) { JSONObject(it).optBoolean("ok") } }.getOrDefault(false)
 
-    // --- Favorites and recent ------------------------------------------------
+    // Favorites and recent
 
     fun toggleFavorite(station: RadioStation) {
         _favorites.update { list ->
@@ -97,7 +96,7 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
         }
     }
 
-    // --- Network -------------------------------------------------------------
+    // Network
 
     /** GET [path] from a mirror; on failure, from the next mirror (up to [MAX_ATTEMPTS] in all). */
     private suspend fun <T> api(path: String, timeoutMs: Int, parse: (String) -> T): T = withContext(Dispatchers.IO) {
@@ -142,7 +141,7 @@ class RadioRepository(context: Context, private val scope: CoroutineScope) {
         return found.ifEmpty { RADIO_BROWSER_MIRRORS }.shuffled()
     }
 
-    // --- File ----------------------------------------------------------------
+    // File
 
     private fun save() {
         val favorites = _favorites.value

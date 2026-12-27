@@ -53,7 +53,6 @@ internal class SyncSocket private constructor(
     private val tls: SSLSocket,
     /** Of the certificate that was really used on this connection. */
     val fingerprint: ByteArray,
-    /** Where it leads. */
     val address: SyncAddress,
 ) {
     private val input: InputStream = BufferedInputStream(tls.inputStream, 64 * 1024)

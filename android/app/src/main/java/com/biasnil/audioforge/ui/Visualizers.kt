@@ -128,7 +128,7 @@ fun VisualizerView(style: VisualizerStyle, frame: VisualizerFrame, color: Color,
     }
 }
 
-// --- Colour helpers ------------------------------------------------------------
+// Colour helpers
 
 /** [this] with its hue turned by [degrees] (for two-colour styles from one cover colour). */
 private fun Color.shiftHue(degrees: Float): Color {
@@ -152,7 +152,7 @@ private fun FloatArray.at(x: Float): Float {
 private fun FloatArray.bass(): Float = (0 until 5).map { this[it] }.average().toFloat()
 private fun FloatArray.energy(): Float = average().toFloat()
 
-// --- Bars --------------------------------------------------------------------------
+// Bars
 
 private fun DrawScope.classicBars(levels: FloatArray, color: Color) {
     val count = 18
@@ -206,7 +206,7 @@ private fun DrawScope.neonBars(levels: FloatArray, color: Color) {
     }
 }
 
-// --- Waves -----------------------------------------------------------------------------
+// Waves
 
 private fun DrawScope.wavePath(points: Int, y: (Float) -> Float): Path = Path().apply {
     for (i in 0..points) {
@@ -258,7 +258,7 @@ private fun DrawScope.flowingWave(levels: FloatArray, timeMs: Long, color: Color
     }
 }
 
-// --- Circular, particles, geometric ------------------------------------------------
+// Circular, particles, geometric
 
 /** Concentric rings that breathe, ringed by a dial of ticks following the spectrum. */
 private fun DrawScope.radial(levels: FloatArray, timeMs: Long, color: Color) {
@@ -359,7 +359,7 @@ private fun DrawScope.geometric(levels: FloatArray, timeMs: Long, color: Color) 
     }
 }
 
-// --- Record ----------------------------------------------------------------------------
+// Record
 
 /** A record turning while music plays, the song's cover on its label. */
 private fun DrawScope.disc(levels: FloatArray, spinDegrees: Float, color: Color, cover: ImageBitmap?) {
@@ -389,7 +389,7 @@ private fun DrawScope.disc(levels: FloatArray, spinDegrees: Float, color: Color,
     drawCircle(Color.Black.copy(alpha = 0.6f), r * 0.03f, c)
 }
 
-// --- Custom GIF / video --------------------------------------------------------------
+// Custom GIF / video
 
 /**
  * A user's GIF or looping video: cropped to a circle if [entry] is round,

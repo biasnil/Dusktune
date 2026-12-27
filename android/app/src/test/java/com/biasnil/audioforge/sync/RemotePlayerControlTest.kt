@@ -109,7 +109,7 @@ class RemotePlayerControlTest {
         until("both play") { follower.playing && follower.playOn == PlayOn.Both && leader.playOn == PlayOn.Both }
     }
 
-    // --- State -----------------------------------------------------------------
+    // State
 
     @Test
     fun statesCountPerConnection() = together {
@@ -159,7 +159,7 @@ class RemotePlayerControlTest {
         assertEquals(PlayOn.Here, phone.playOn)
     }
 
-    // --- Commands ----------------------------------------------------------------
+    // Commands
 
     @Test
     fun tenQuickCommandsArriveInOrder() = together {
@@ -282,7 +282,7 @@ class RemotePlayerControlTest {
         assertEquals(jpeg.size, Base64.getDecoder().decode(phone.sent("art").last().getString("jpeg")).size)
     }
 
-    // --- The other device, and back ------------------------------------------------
+    // The other device, and back
 
     @Test
     fun overThereAndBack() = together(pcHas = listOf("b", "c", "d")) {
@@ -440,7 +440,7 @@ class RemotePlayerControlTest {
         assertTrue(phone.playing)
     }
 
-    // --- Both ------------------------------------------------------------------------
+    // Both
 
     @Test
     fun bothPlayTheSameSongThoughTheClocksDiffer() = together(clockOffset = 100_000) {

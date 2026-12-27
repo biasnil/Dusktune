@@ -8,7 +8,6 @@ import java.time.ZoneId
 // month, per year or for all time. Plain Kotlin, tested on the JVM
 // (ListeningStatsTest).
 
-/** The stretch of time the stats cover. */
 sealed interface StatsPeriod {
     data class Month(val year: Int, val month: Int) : StatsPeriod
     data class Year(val year: Int) : StatsPeriod
@@ -33,7 +32,6 @@ fun StatsPeriod.shifted(by: Int): StatsPeriod = when (this) {
     StatsPeriod.AllTime -> this
 }
 
-/** The month / year containing [timeMs]. */
 fun monthOf(timeMs: Long, zone: ZoneId): StatsPeriod.Month =
     Instant.ofEpochMilli(timeMs).atZone(zone).let { StatsPeriod.Month(it.year, it.monthValue) }
 

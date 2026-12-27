@@ -3,8 +3,6 @@ package com.biasnil.audioforge.ui
 import android.graphics.Bitmap
 import com.biasnil.audioforge.data.Track
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,10 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -67,8 +61,6 @@ import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.AppSettings
 import com.biasnil.audioforge.data.formatTime
 import com.biasnil.audioforge.lyrics.LyricsState
-import com.biasnil.audioforge.lyrics.SyncedLyricLine
-import com.biasnil.audioforge.lyrics.currentLyricIndex
 import com.biasnil.audioforge.playback.AbRepeat
 import com.biasnil.audioforge.playback.PlaybackState
 import com.biasnil.audioforge.playback.RepeatMode
@@ -78,7 +70,6 @@ import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
@@ -501,7 +492,6 @@ private fun Extras(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Speed
         var speedMenu by remember { mutableStateOf(false) }
         if (!live) Box {
             Text(
@@ -527,7 +517,6 @@ private fun Extras(
             }
         }
 
-        // Lyrics
         IconButton(onClick = onToggleLyrics, enabled = lyricsAvailable) {
             Icon(
                 imageVector = AppIcons.Lyrics,
@@ -554,7 +543,6 @@ private fun Extras(
             )
         }
 
-        // A-B repeat
         val ab = state.abRepeat
         if (!live) Text(
             text = if (ab is AbRepeat.ASet) "A–" else "A–B",
@@ -572,7 +560,6 @@ private fun Extras(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
         )
 
-        // Sleep timer
         var sleepMenu by remember { mutableStateOf(false) }
         Box {
             Row(

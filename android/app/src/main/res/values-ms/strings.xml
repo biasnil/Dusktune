@@ -3,7 +3,6 @@
     <string name="app_name">AudioForge</string>
 
     <string name="tab_albums">Album</string>
-    <string name="tab_tracks">Trek</string>
     <string name="tab_artists">Artis</string>
     <string name="tab_folders">Folder</string>
     <string name="tab_playlists">Senarai Main</string>
@@ -104,7 +103,6 @@
 
     <!-- Now Playing: lyrics -->
     <string name="show_lyrics">Lirik</string>
-    <string name="show_cover">Kulit</string>
     <string name="lyrics_loading">Memuatkan lirik…</string>
     <string name="lyrics_not_found">Tiada lirik ditemui.</string>
     <!-- Tag editor -->
@@ -169,14 +167,8 @@
         <item quantity="other">%d lagu ditambah ke baris gilir.</item>
     </plurals>
     <string name="up_next">Seterusnya</string>
-    <string name="queue_played">Telah dimainkan</string>
     <string name="queue_now_playing">Sedang Dimainkan</string>
-    <string name="queue_nothing_next">Tiada lagu lain dalam baris gilir. Main balik berhenti selepas lagu ini.</string>
-    <string name="queue_then_random">Kemudian lagu rawak daripada baris gilir.</string>
-    <string name="queue_then_repeat">Kemudian baris gilir bermula semula (Ulang Semua).</string>
     <string name="queue_clear">Kosongkan</string>
-    <string name="queue_clear_title">Kosongkan Seterusnya</string>
-    <string name="queue_clear_confirm">Alih keluar setiap lagu yang menunggu untuk dimainkan? Lagu semasa terus dimainkan.</string>
     <string name="queue_save_playlist">Simpan sebagai senarai main</string>
     <plurals name="queue_saved_playlist">
         <item quantity="other">%1$d lagu disimpan sebagai “%2$s”.</item>
@@ -689,7 +681,6 @@
     <string name="editor_volume_explanation">Menjadikan seluruh lagu lebih kuat atau perlahan. Normalkan membawa saat paling kuatnya hampir ke kelantangan penuh, jadi ia sekuat mungkin tanpa herot.</string>
     <string name="editor_normalize">Normalkan</string>
     <string name="editor_save">Simpan…</string>
-    <string name="editor_saving">Menyimpan…</string>
     <string name="editor_save_title">Simpan lagu yang disunting</string>
     <string name="editor_save_text">Simpan sebagai salinan baharu di sebelah yang asal, atau gantikan yang asal? Penggantian tidak boleh dibuat asal.</string>
     <string name="editor_save_text_copy_only">Ia disimpan sebagai salinan M4A baharu di sebelah yang asal. Android tidak dapat menulis format lagu ini, jadi yang asal tidak boleh digantikan.</string>

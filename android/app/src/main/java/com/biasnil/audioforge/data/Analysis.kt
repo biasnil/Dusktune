@@ -215,7 +215,7 @@ fun analysisDetail(analysis: SongAnalysis?, sort: TrackSort): String? {
     return parts.filterNotNull().joinToString("  ").ifEmpty { null }
 }
 
-// --- Harmonic shuffle ---------------------------------------------------------------
+// Harmonic shuffle
 
 /**
  * Greedy DJ-style order (the iOS app's harmonicOrder): from the current

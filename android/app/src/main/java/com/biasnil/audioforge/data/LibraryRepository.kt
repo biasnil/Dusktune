@@ -325,7 +325,7 @@ class LibraryRepository(
         }
     }
 
-    // --- Playlists -------------------------------------------------------
+    // Playlists
 
     /** Returns the new playlist's id. */
     fun createPlaylist(name: String): String {
@@ -360,11 +360,10 @@ class LibraryRepository(
         playlist.copy(trackUris = playlist.trackUris + uris.filter { have.add(it) })
     }
 
-    // --- Playlist covers ---------------------------------------------------
+    // Playlist covers
 
     fun coverFile(fileName: String): File = File(coverFolder(), fileName)
 
-    /** Uses a picked image as the playlist's cover. */
     suspend fun setPlaylistCover(id: String, bytes: ByteArray, mimeType: String) {
         val extension = if (mimeType == "image/png") "png" else "jpg"
         val name = "$id-${System.currentTimeMillis()}.$extension"
@@ -383,7 +382,7 @@ class LibraryRepository(
 
     private fun coverFolder(): File = File(context.filesDir, "PlaylistCovers").apply { mkdirs() }
 
-    // --- Smart playlists -----------------------------------------------------
+    // Smart playlists
 
     /** Adds a new smart playlist or replaces the one with the same id. */
     fun saveSmartPlaylist(playlist: SmartPlaylist) = store.update { settings ->
@@ -397,7 +396,7 @@ class LibraryRepository(
     fun deleteSmartPlaylist(id: String) =
         store.update { settings -> settings.copy(smartPlaylists = settings.smartPlaylists.filterNot { it.id == id }) }
 
-    // --- .m3u -------------------------------------------------------------------
+    // .m3u
 
     /**
      * Creates a playlist from an .m3u / .m3u8 file, matching its entries to
@@ -456,7 +455,7 @@ class LibraryRepository(
         }
     }
 
-    // --- Importing and deleting songs -----------------------------------------------
+    // Importing and deleting songs
 
     /**
      * Copies picked audio files into Music/AudioForge on the phone, where the

@@ -67,7 +67,6 @@ fun albumArtist(group: TrackGroup): String? {
     }
 }
 
-/** How many different albums an artist's tracks come from. */
 fun albumCount(tracks: List<Track>): Int = tracks.map { it.album.trim() }.toSet().size
 
 /** The A-Z index letter for a track under an alphabetical sort ("#" for digits, symbols, other scripts). */
@@ -201,17 +200,6 @@ fun mergeSources(phoneTracks: List<Track>, folderTracks: List<Track>): List<Trac
         }
         seen.add(key)
     }
-}
-
-/** e.g. "FLAC  •  900 kb/s  •  44.1 kHz"; empty if the bitrate isn't known. */
-fun formatAudioInfo(track: Track): String {
-    if (track.bitrateKbps <= 0) return ""
-    val format = track.fileName.substringAfterLast('.', "").uppercase(Locale.ROOT).ifEmpty { "Audio" }
-    val parts = mutableListOf(format, "${track.bitrateKbps} kb/s")
-    if (track.sampleRateHz > 0) {
-        parts += String.format(Locale.ROOT, "%.1f kHz", track.sampleRateHz / 1000.0)
-    }
-    return parts.joinToString("  •  ")
 }
 
 /** m:ss, or h:mm:ss for long tracks (like the iOS app). */

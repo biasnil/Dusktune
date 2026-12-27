@@ -34,7 +34,6 @@ sealed interface Page {
     data class LicenseText(val id: String) : Page
     /** Songs for a visualizer GIF / video: an existing item ([entryId]) or a new one ([newUri]). */
     data class MediaTracks(val entryId: String?, val newUri: String?) : Page
-    /** One podcast show's episodes. */
     data class PodcastShow(val name: String) : Page
     data object Widgets : Page
     data object ListeningStats : Page

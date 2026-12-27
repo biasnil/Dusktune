@@ -15,7 +15,7 @@ class SyncFeature(
     val remote: RemoteControl,
 )
 
-// --- Pairing ---------------------------------------------------------------
+// Pairing
 
 /** Why pairing or connecting didn't work; each has its own plain text and next step. */
 enum class LinkProblem {
@@ -62,13 +62,11 @@ interface PairingControl {
     /** Back to [PairState.Off]: the page closed, or the message was read. */
     fun stop()
     fun forget()
-    /** Tries to connect at once. */
     fun connectNow()
 }
 
-// --- Sync ------------------------------------------------------------------
+// Sync
 
-/** One song in the plan. */
 data class PlanSong(val e: String, val title: String, val artist: String, val sizeBytes: Long)
 
 /** What a Sync would do, shown before anything is copied. */
@@ -120,9 +118,8 @@ interface CopyControl {
     suspend fun copyThere(track: Track): String?
 }
 
-// --- Playing ---------------------------------------------------------------
+// Playing
 
-/** Where music plays. */
 enum class PlayOn { Here, There, Both }
 
 /** What the other device plays, for showing and controlling it. */

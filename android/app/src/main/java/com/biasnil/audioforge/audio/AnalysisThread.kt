@@ -13,10 +13,8 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 val ANALYSIS_THREADS: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-/** Key/BPM analysis' threads. */
 val AnalysisDispatcher: CoroutineDispatcher = backgroundThreads("AudioForge-analysis", ANALYSIS_THREADS)
 
-/** Genre detection's threads. */
 val GenreDispatcher: CoroutineDispatcher = backgroundThreads("AudioForge-genre", ANALYSIS_THREADS)
 
 /**

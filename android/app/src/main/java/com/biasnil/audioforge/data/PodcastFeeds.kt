@@ -18,7 +18,6 @@ import javax.xml.parsers.SAXParserFactory
 // never Spotify, YouTube or paid feeds. Plain Kotlin, tested on the JVM
 // (PodcastFeedsTest); PodcastRepository does the network and files.
 
-/** A show found by search. */
 data class PodcastSearchResult(
     val title: String,
     val author: String,
@@ -26,7 +25,6 @@ data class PodcastSearchResult(
     val artworkUrl: String?,
 )
 
-/** One episode from a show's feed. */
 data class PodcastEpisode(
     /** The feed's guid, else the audio URL: what tells episodes apart between checks. */
     val guid: String,
@@ -76,7 +74,7 @@ fun isSubscribed(entry: ChartEntry, feedUrl: String?, subscriptions: List<Podcas
 /** How many episodes of a show are kept (the newest). */
 const val MAX_SAVED_EPISODES = 300
 
-// --- Search ------------------------------------------------------------------
+// Search
 
 fun itunesSearchUrl(term: String): String =
     "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=30&term=" + URLEncoder.encode(term.trim(), "UTF-8")
@@ -96,7 +94,7 @@ fun parseItunesSearch(json: String): List<PodcastSearchResult> {
     }.distinctBy { it.feedUrl }
 }
 
-// --- Feeds -------------------------------------------------------------------
+// Feeds
 
 /**
  * Reads an RSS podcast feed, streaming (big shows have thousands of
@@ -232,7 +230,7 @@ fun parseItunesDuration(value: String): Long {
     return (seconds * 1000).toLong()
 }
 
-// --- Downloads ---------------------------------------------------------------
+// Downloads
 
 /**
  * Where an episode is saved, under the phone's Podcasts folder:
@@ -276,7 +274,7 @@ fun newEpisodeGuids(before: List<PodcastEpisode>, after: List<PodcastEpisode>): 
     return after.filter { it.guid !in known }.mapTo(LinkedHashSet()) { it.guid }
 }
 
-// --- Saving subscriptions ----------------------------------------------------
+// Saving subscriptions
 
 fun subscriptionsToJson(subscriptions: List<PodcastSubscription>): String = JSONArray().apply {
     for (sub in subscriptions) {

@@ -93,7 +93,7 @@ class AudioEffectsProcessor(
         effects.configure(inputAudioFormat.sampleRate, channels)
         limiter.configure(inputAudioFormat.sampleRate, channels)
         frameSamples = DoubleArray(channels)
-        return inputAudioFormat // same format out
+        return inputAudioFormat
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {

@@ -46,5 +46,4 @@ data class Track(
     val isRadio: Boolean get() = station != null
 }
 
-/** A station as something the player can play. */
 fun RadioStation.toTrack(): Track = Track(uri = streamUrl, title = name, fileName = name, station = this)

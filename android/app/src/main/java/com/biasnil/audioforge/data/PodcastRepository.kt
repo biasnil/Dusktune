@@ -69,17 +69,16 @@ class PodcastRepository(
         scope.launch { refreshDownloads() }
     }
 
-    // --- Directory and feeds -------------------------------------------------
+    // Directory and feeds
 
     /** Searches Apple's podcast directory (sends the search words to Apple). */
     suspend fun search(term: String): List<PodcastSearchResult> = withContext(Dispatchers.IO) {
         get(itunesSearchUrl(term)) { it.bufferedReader().readText() }.let(::parseItunesSearch)
     }
 
-    /** Downloads and reads a show's feed. */
     suspend fun fetchFeed(feedUrl: String): PodcastFeed = withContext(Dispatchers.IO) { get(feedUrl) { parseFeed(it) } }
 
-    // --- Subscriptions -------------------------------------------------------
+    // Subscriptions
 
     fun subscription(feedUrl: String): PodcastSubscription? = _subscriptions.value.firstOrNull { it.feedUrl == feedUrl }
 
@@ -138,7 +137,7 @@ class PodcastRepository(
         lastCheckedMs = System.currentTimeMillis(),
     )
 
-    // --- Downloads -----------------------------------------------------------
+    // Downloads
 
     /**
      * Starts downloading [episode] of [showTitle] into Podcasts/<Show>/. False
@@ -230,7 +229,7 @@ class PodcastRepository(
         return podcasts.firstOrNull { it.fileName in names && it.folderKey.endsWith(folder) }
     }
 
-    // --- Files and network ---------------------------------------------------
+    // Files and network
 
     private fun update(change: (List<PodcastSubscription>) -> List<PodcastSubscription>) {
         _subscriptions.update(change)

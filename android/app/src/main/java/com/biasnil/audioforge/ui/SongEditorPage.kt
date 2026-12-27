@@ -14,8 +14,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,9 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +36,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -72,12 +67,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.Track
-import com.biasnil.audioforge.data.formatTime
 import com.biasnil.audioforge.edit.AudioEdit
 import com.biasnil.audioforge.edit.EditPreview
-import com.biasnil.audioforge.edit.EditSaver
 import com.biasnil.audioforge.edit.PcmSource
-import com.biasnil.audioforge.edit.normalizeGainDb
 import com.biasnil.audioforge.lyrics.EditLine
 import com.biasnil.audioforge.lyrics.LyricsState
 import com.biasnil.audioforge.lyrics.editLinesFrom
@@ -90,7 +82,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
  * Edit this song: two tabs. Audio -- select part of the waveform, then cut
@@ -162,7 +153,7 @@ fun SongEditorPage(trackUri: String, ringtone: Boolean, onBack: () -> Unit) {
     }
 }
 
-// --- Lyric ------------------------------------------------------------------
+// Lyric
 
 @Composable
 private fun LyricTab(track: Track, source: PcmSource) {
@@ -335,7 +326,7 @@ private fun currentEditLine(lines: List<EditLine>, positionMs: Long): Int {
     return index
 }
 
-// --- Waveform ---------------------------------------------------------------
+// Waveform
 
 /**
  * The edit's waveform between [from] and [to] (edited timeline), with the

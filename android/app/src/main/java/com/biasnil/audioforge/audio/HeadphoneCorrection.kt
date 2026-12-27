@@ -59,7 +59,6 @@ class CorrectionDsp(private val settings: CorrectionSettings) {
         isActive = profile != null
     }
 
-    /** One sample of one channel through the preamp and every filter. */
     fun process(sample: Double, channel: Int): Double = chain.process(sample * preamp, channel)
 }
 

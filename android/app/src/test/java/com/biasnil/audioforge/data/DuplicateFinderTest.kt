@@ -25,7 +25,7 @@ class DuplicateFinderTest {
     private fun assertNoMatch(a: Track, b: Track) =
         assertTrue("${a.title} (${a.artist}) / ${b.title} (${b.artist}) shouldn't match", groupsOf(a, b).isEmpty())
 
-    // --- Should match ---------------------------------------------------------------
+    // Should match
 
     @Test fun remasterSuffix() = assertMatch(
         song("Don't Stop Me Now", "Queen", 209.0), song("Dont Stop Me Now - 2011 Remaster", "Queen", 210.5), similar = true,
@@ -60,7 +60,7 @@ class DuplicateFinderTest {
 
     @Test fun sameNameIsSameSong() = assertMatch(song("Yellow", "Coldplay"), song("yellow!", "COLDPLAY", 201.9), similar = false)
 
-    // --- Shouldn't match ------------------------------------------------------------
+    // Shouldn't match
 
     @Test fun live() = assertNoMatch(song("Song"), song("Song (Live)"))
 
@@ -85,7 +85,7 @@ class DuplicateFinderTest {
         assertNoMatch(song("01 - Yellow", "Coldplay", 0.0), song("Yellow", "Coldplay", 0.0))
     }
 
-    // --- Groups ---------------------------------------------------------------------
+    // Groups
 
     @Test fun groupsAreTransitiveAndExactComeFirst() {
         // a-b and b-c are similar; c is 2.5 s from a, so a-c alone wouldn't be Exact.
@@ -121,7 +121,7 @@ class DuplicateFinderTest {
         assertEquals(null, groupsOf(song("Same", kbps = 320), song("Same", kbps = 320))[0].best)
     }
 
-    // --- Dismissals -----------------------------------------------------------------
+    // Dismissals
 
     @Test fun dismissingAGroupHidesIt() {
         val a = song("Yellow", "Coldplay")
@@ -182,7 +182,7 @@ class DuplicateFinderTest {
 
     @Test fun pairKeyIsOrderless() = assertEquals(pairKey("x", "y"), pairKey("y", "x"))
 
-    // --- No regressions, speed -----------------------------------------------------
+    // No regressions, speed
 
     /** The finder as it was before (SmartPlaylists.kt duplicateGroups). */
     private fun oldGroups(tracks: List<Track>): List<Set<String>> {

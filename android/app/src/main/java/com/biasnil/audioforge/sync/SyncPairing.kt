@@ -76,7 +76,6 @@ fun String.hexToBytes(bytes: Int): ByteArray? {
     return ByteArray(bytes) { substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 }
 
-/** An address to connect to. */
 data class SyncAddress(val host: String, val port: Int)
 
 /** What a QR code says: `AFSYNC:1?n=..&k=..&a=..&f=..&s=..`. */

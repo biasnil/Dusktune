@@ -23,7 +23,6 @@ class ListeningStatsTest {
         kind: PlayKind = PlayKind.Music,
     ) = PlayEntry("content://t/$title", title, artist, album, time, listened, kind)
 
-    // --- Counting a play ---
 
     @Test fun countsAfterThirtySecondsOrHalfTheSong() {
         assertEquals(30_000L, playCountsAfterMs(240_000))
@@ -59,7 +58,6 @@ class ListeningStatsTest {
         assertEquals("Short", tracker.finish()?.title)
     }
 
-    // --- The log file ---
 
     @Test fun jsonLineRoundTrip() {
         val entry = play("Title \"quoted\"", album = "", kind = PlayKind.Podcast)
@@ -67,7 +65,6 @@ class ListeningStatsTest {
         assertNull(parsePlayEntry("{\"u\":\"x\",\"t\":"))
     }
 
-    // --- Periods ---
 
     @Test fun periods() {
         assertTrue(StatsPeriod.Month(2026, 10).contains(at(2026, 10, 31, 23), zone))
@@ -78,7 +75,6 @@ class ListeningStatsTest {
         assertEquals(StatsPeriod.Month(2026, 10), monthOf(at(2026, 10, 15), zone))
     }
 
-    // --- Adding up ---
 
     @Test fun totalsAndPodcastsSeparately() {
         val stats = listeningStats(

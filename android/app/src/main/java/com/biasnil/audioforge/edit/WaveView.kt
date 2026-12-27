@@ -41,7 +41,6 @@ data class WaveView(val start: Long, val frames: Long, val total: Long, val minF
     private fun at(newStart: Long): WaveView = copy(start = newStart.coerceIn(0, (total - frames).coerceAtLeast(0)))
 
     companion object {
-        /** The whole song on screen. */
         fun whole(total: Long, minFrames: Long) = WaveView(0, total.coerceAtLeast(1), total, minFrames)
     }
 }

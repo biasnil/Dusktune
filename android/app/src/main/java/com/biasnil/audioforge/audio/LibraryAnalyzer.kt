@@ -23,7 +23,6 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
 
-/** (done, total) of a running analysis. */
 data class AnalysisProgress(val done: Int, val total: Int)
 
 /**

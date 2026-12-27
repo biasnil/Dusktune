@@ -27,7 +27,6 @@ internal class SyncHandlers {
     var bytes: suspend (Int, ByteArray) -> Unit = { _, _ -> }
 }
 
-/** How a connection ended. */
 internal enum class SyncEnd { Closed, Broken, NotPaired }
 
 /**
@@ -38,7 +37,6 @@ internal enum class SyncEnd { Closed, Broken, NotPaired }
 internal class SyncSession(
     private val socket: SyncSocket,
     val transfer: Boolean,
-    /** Whose connection it is. */
     val device: PairedDevice,
     private val scope: CoroutineScope,
     private val handlers: SyncHandlers,
@@ -103,7 +101,7 @@ internal class SyncSession(
         close()
     }
 
-    // --- Sending -----------------------------------------------------------
+    // Sending
 
     suspend fun ask(type: String, fields: JSONObject, onAnswer: (JSONObject) -> Unit): JSONObject {
         val id = ids.incrementAndGet()
@@ -190,7 +188,7 @@ internal class SyncSession(
         }
     }
 
-    // --- Receiving ---------------------------------------------------------
+    // Receiving
 
     private suspend fun read(): SyncEnd {
         while (true) {

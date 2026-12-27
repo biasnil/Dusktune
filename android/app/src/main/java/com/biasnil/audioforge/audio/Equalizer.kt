@@ -117,7 +117,6 @@ class EqualizerDsp(private val settings: EqualizerSettings) {
         isActive = settings.enabled && anyActive
     }
 
-    /** One sample of one channel through every active band. */
     fun process(sample: Double, channel: Int): Double {
         var x = sample
         for (band in 0 until bands) {

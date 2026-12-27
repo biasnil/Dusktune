@@ -168,7 +168,6 @@ private fun CustomMediaSettings(onOpenPage: (Page) -> Unit) {
         InfoButton(stringResource(R.string.custom_media_explanation), title = stringResource(R.string.custom_media))
     }
 
-    // For every song.
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(stringResource(R.string.custom_media_global), style = MaterialTheme.typography.labelLarge)
         Text(

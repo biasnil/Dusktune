@@ -3,7 +3,6 @@
     <string name="app_name">AudioForge</string>
 
     <string name="tab_albums">专辑</string>
-    <string name="tab_tracks">曲目</string>
     <string name="tab_artists">艺人</string>
     <string name="tab_folders">文件夹</string>
     <string name="tab_playlists">播放列表</string>
@@ -104,7 +103,6 @@
 
     <!-- Now Playing: lyrics -->
     <string name="show_lyrics">歌词</string>
-    <string name="show_cover">封面</string>
     <string name="lyrics_loading">正在加载歌词…</string>
     <string name="lyrics_not_found">未找到歌词。</string>
     <!-- Tag editor -->
@@ -169,14 +167,8 @@
         <item quantity="other">已将 %d 首歌曲添加到队列。</item>
     </plurals>
     <string name="up_next">待播清单</string>
-    <string name="queue_played">已播放</string>
     <string name="queue_now_playing">正在播放</string>
-    <string name="queue_nothing_next">队列中没有其他歌曲。播完这首后停止播放。</string>
-    <string name="queue_then_random">然后随机播放队列中的歌曲。</string>
-    <string name="queue_then_repeat">然后从头播放队列（全部重复）。</string>
     <string name="queue_clear">清除</string>
-    <string name="queue_clear_title">清除待播清单</string>
-    <string name="queue_clear_confirm">移除所有等待播放的歌曲？当前歌曲会继续播放。</string>
     <string name="queue_save_playlist">存为播放列表</string>
     <plurals name="queue_saved_playlist">
         <item quantity="other">已将 %1$d 首歌曲存为“%2$s”。</item>
@@ -689,7 +681,6 @@
     <string name="editor_volume_explanation">让整首歌变大声或变小声。“标准化”会把最响的地方调到刚好低于最大音量，在不失真的情况下尽量大声。</string>
     <string name="editor_normalize">标准化</string>
     <string name="editor_save">保存…</string>
-    <string name="editor_saving">正在保存…</string>
     <string name="editor_save_title">保存编辑后的歌曲</string>
     <string name="editor_save_text">另存为原曲旁边的新副本，还是替换原曲？替换后无法撤销。</string>
     <string name="editor_save_text_copy_only">会以新的 M4A 副本保存在原曲旁边。Android 无法写入这首歌的格式，所以不能替换原曲。</string>

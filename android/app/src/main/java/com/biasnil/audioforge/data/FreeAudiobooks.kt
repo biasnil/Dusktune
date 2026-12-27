@@ -19,7 +19,6 @@ data class FreeBook(
 /** One file of a book (usually a chapter or a few), in reading order. */
 data class FreeBookPart(val fileName: String, val title: String, val durationMs: Long)
 
-/** A book's page: its parts, cover and description. */
 data class FreeBookDetails(
     val book: FreeBook,
     val parts: List<FreeBookPart>,

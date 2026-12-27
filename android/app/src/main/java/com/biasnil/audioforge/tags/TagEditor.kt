@@ -121,7 +121,6 @@ class TagEditor(private val context: Context) {
     private fun headOf(track: Track): ByteArray =
         resolver.openInputStream(Uri.parse(track.uri))?.use { it.readNBytesCompat(DEFAULT_BUFFER_SIZE) } ?: ByteArray(0)
 
-    /** Image bytes ready to embed. */
     class CoverImage(val bytes: ByteArray, val mimeType: String)
 
     /**

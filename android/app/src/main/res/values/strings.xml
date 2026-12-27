@@ -3,7 +3,6 @@
 
     <!-- Same tabs, same order as the desktop app -->
     <string name="tab_albums">Albums</string>
-    <string name="tab_tracks">Tracks</string>
     <string name="tab_artists">Artists</string>
     <string name="tab_folders">Folders</string>
     <string name="tab_playlists">Playlists</string>
@@ -105,7 +104,6 @@
 
     <!-- Now Playing: lyrics -->
     <string name="show_lyrics">Lyrics</string>
-    <string name="show_cover">Cover</string>
     <string name="lyrics_loading">Loading lyrics…</string>
     <string name="lyrics_not_found">No lyrics found.</string>
     <!-- Tag editor -->
@@ -172,14 +170,8 @@
         <item quantity="other">Added %d songs to the queue.</item>
     </plurals>
     <string name="up_next">Up Next</string>
-    <string name="queue_played">Played</string>
     <string name="queue_now_playing">Now Playing</string>
-    <string name="queue_nothing_next">Nothing else is queued. Playback stops after this song.</string>
-    <string name="queue_then_random">Then random songs from the queue.</string>
-    <string name="queue_then_repeat">Then the queue starts over (Repeat All).</string>
     <string name="queue_clear">Clear</string>
-    <string name="queue_clear_title">Clear Up next</string>
-    <string name="queue_clear_confirm">Remove every song waiting to play? The current song keeps playing.</string>
     <string name="queue_save_playlist">Save as playlist</string>
     <plurals name="queue_saved_playlist">
         <item quantity="one">Saved %1$d song as “%2$s”.</item>
@@ -703,7 +695,6 @@
     <string name="editor_volume_explanation">Makes the whole song louder or quieter. Normalize brings its loudest moment to just under full volume, so it\'s as loud as it can be without distorting.</string>
     <string name="editor_normalize">Normalize</string>
     <string name="editor_save">Save…</string>
-    <string name="editor_saving">Saving…</string>
     <string name="editor_save_title">Save the edited song</string>
     <string name="editor_save_text">Save it as a new copy next to the original, or replace the original? Replacing can\'t be undone.</string>
     <string name="editor_save_text_copy_only">It\'s saved as a new M4A copy next to the original. Android can\'t write this song\'s format, so the original can\'t be replaced.</string>

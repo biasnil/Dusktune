@@ -113,7 +113,7 @@ fun lyricsStateFor(text: String, maybeSynced: Boolean): LyricsState {
     return if (plain.isEmpty()) LyricsState.NotFound else LyricsState.Plain(plain)
 }
 
-// --- LRCLIB search planning ------------------------------------------------
+// LRCLIB search planning
 
 /** One LRCLIB search: by track/artist name, or LRCLIB's general [query] ("q") search. */
 data class LyricsQuery(val trackName: String? = null, val artistName: String? = null, val query: String? = null)

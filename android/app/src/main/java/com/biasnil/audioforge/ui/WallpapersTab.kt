@@ -40,9 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
-import com.biasnil.audioforge.data.TrackSort
 import com.biasnil.audioforge.data.searchTracks
-import com.biasnil.audioforge.data.sortTracks
 
 /**
  * The desktop's Wallpapers tab: a global video used for any song without

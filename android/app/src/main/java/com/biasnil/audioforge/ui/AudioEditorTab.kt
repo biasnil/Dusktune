@@ -354,7 +354,6 @@ internal fun AudioTab(track: Track, source: PcmSource, workDir: File, ringtone: 
             }
         }
 
-        // The common tools.
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {

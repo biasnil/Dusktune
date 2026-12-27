@@ -60,10 +60,7 @@ import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.splitTabBar
 import com.biasnil.audioforge.data.LinkTarget
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
-import com.biasnil.audioforge.data.TrackSort
-import com.biasnil.audioforge.data.artistGroups
 import com.biasnil.audioforge.data.audioPermission
-import com.biasnil.audioforge.data.genreGroups
 import com.biasnil.audioforge.data.parseChartKey
 import com.biasnil.audioforge.data.tracksByArtist
 import com.biasnil.audioforge.data.tracksInAlbum

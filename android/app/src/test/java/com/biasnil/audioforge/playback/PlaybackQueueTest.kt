@@ -38,7 +38,7 @@ class PlaybackQueueTest {
         return heard
     }
 
-    // --- A song from a search ---------------------------------------------------------
+    // A song from a search
 
     @Test
     fun playNowGoesBeforeTheRestOfTheQueue() {
@@ -78,7 +78,7 @@ class PlaybackQueueTest {
         assertTrue(empty.isEmpty)
     }
 
-    // --- Starting -------------------------------------------------------------------
+    // Starting
 
     @Test
     fun emptyQueueGoesNowhere() {
@@ -114,7 +114,7 @@ class PlaybackQueueTest {
         assertEquals(listOf("n"), q.playToEnd())
     }
 
-    // --- Pending next ---------------------------------------------------------------
+    // Pending next
 
     @Test
     fun peekingDoesNotMove() {
@@ -179,7 +179,7 @@ class PlaybackQueueTest {
         assertEquals("x", q.pendingNextItem)
     }
 
-    // --- Repeat ---------------------------------------------------------------------
+    // Repeat
 
     @Test
     fun repeatCyclesOffAllOne() {
@@ -234,7 +234,7 @@ class PlaybackQueueTest {
         assertFalse(q.peekNext())
     }
 
-    // --- Shuffle --------------------------------------------------------------------
+    // Shuffle
 
     @Test
     fun shuffleCyclesOffRandomSmartAndKeepsTheCurrentSong() {
@@ -347,7 +347,7 @@ class PlaybackQueueTest {
         assertEquals(2, q.queuedCount())
     }
 
-    // --- History --------------------------------------------------------------------
+    // History
 
     @Test
     fun previousRetracesShuffledSongs() {
@@ -513,7 +513,7 @@ class PlaybackQueueTest {
         assertFalse(q.movePrevious())
     }
 
-    // --- Edits ----------------------------------------------------------------------
+    // Edits
 
     @Test
     fun playNextGoesFirstAndAddToQueueAfterOtherAddedSongs() {
@@ -639,7 +639,7 @@ class PlaybackQueueTest {
         assertEquals(listOf("A", "B", "C", "D", "E"), q.items)
     }
 
-    // --- Saving ---------------------------------------------------------------------
+    // Saving
 
     private fun saved(
         current: Int,

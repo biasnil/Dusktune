@@ -260,7 +260,7 @@ class SyncPairingFlowTest {
         assertArrayEquals(second.identity.fingerprint, pc.store.paired.value!!.fingerprint)
     }
 
-    // --- One exchange by itself -----------------------------------------------------
+    // One exchange by itself
 
     /** The two ends of one TLS connection. */
     private suspend fun kotlinx.coroutines.CoroutineScope.sockets(join: SyncIdentity, show: SyncIdentity): Pair<SyncSocket, SyncSocket> {

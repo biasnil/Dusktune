@@ -34,7 +34,6 @@ const val TITLE_MIN_NO_ARTIST = 0.92
 /** The key for one pair of songs, the same whichever way round: the smaller URI first. */
 fun pairKey(a: String, b: String): String = if (a < b) "$a\u0000$b" else "$b\u0000$a"
 
-/** Every pair among [uris]. */
 fun pairsAmong(uris: Collection<String>): Set<String> {
     val list = uris.distinct()
     val pairs = HashSet<String>()

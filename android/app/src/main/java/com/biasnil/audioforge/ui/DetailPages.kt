@@ -55,9 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.Track
-import com.biasnil.audioforge.data.TrackSort
 import com.biasnil.audioforge.data.searchTracks
-import com.biasnil.audioforge.data.sortTracks
 
 /** Play next / Add to queue for a whole album, artist or playlist. */
 @Composable

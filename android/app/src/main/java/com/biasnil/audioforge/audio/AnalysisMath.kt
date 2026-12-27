@@ -47,7 +47,7 @@ object AnalysisMath {
         )
     }
 
-    // --- Spectra -----------------------------------------------------------------
+    // Spectra
 
     /** Radix-2 FFT of Hann-windowed frames; calls [body] with each frame's magnitude spectrum (size/2 bins). */
     private inline fun forEachSpectrum(samples: FloatArray, size: Int, hop: Int, body: (Int, FloatArray) -> Unit) {
@@ -117,7 +117,7 @@ object AnalysisMath {
         }
     }
 
-    // --- Tempo ---------------------------------------------------------------------
+    // Tempo
 
     private const val ONSET_FRAME = 1024
     private const val ONSET_HOP = 128
@@ -228,7 +228,7 @@ object AnalysisMath {
         return Tempo((bpm * 10).roundToInt() / 10.0, confidence, firstBeat)
     }
 
-    // --- Key -----------------------------------------------------------------------
+    // Key
 
     /** Krumhansl-Kessler key profiles (how much each scale degree is heard in a key). */
     private val MAJOR = doubleArrayOf(6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88)
@@ -295,7 +295,7 @@ object AnalysisMath {
         return if (denominator > 0) covariance / denominator else 0.0
     }
 
-    // --- Silence and outro -----------------------------------------------------------
+    // Silence and outro
 
     class Loudness(val start: Double, val end: Double, val outroStart: Double)
 

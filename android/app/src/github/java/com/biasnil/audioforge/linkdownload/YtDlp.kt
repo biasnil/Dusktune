@@ -38,7 +38,6 @@ data class SongTags(val artist: String?, val title: String)
 /** What's behind a link: one entry, or a playlist of several. For a [search], [url] is what was searched for and [entries] what was found. */
 data class LinkInfo(val url: String, val playlistTitle: String?, val entries: List<LinkEntry>, val search: Boolean = false)
 
-/** How many videos a search lists. */
 private const val SEARCH_RESULTS = 25
 
 /** One line per entry. The title last: it's the only field that could hold a tab. */

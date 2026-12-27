@@ -115,7 +115,7 @@ class SyncSongs(
         }
     }
 
-    // --- This device's list ----------------------------------------------------
+    // This device's list
 
     suspend fun mineNow(): Mine = mine ?: readMine()
 
@@ -159,7 +159,7 @@ class SyncSongs(
         message.answer("lib.page", fields)
     }
 
-    // --- The other's list --------------------------------------------------------
+    // The other's list
 
     /** The other device's list, read again unless it's still the same. */
     suspend fun readTheirs(): Theirs = readLock.withLock {
@@ -201,7 +201,7 @@ class SyncSongs(
         }
     }
 
-    // --- Which is which ------------------------------------------------------------
+    // Which is which
 
     /** Compares the lists as they were read last, and updates the pairs. */
     suspend fun compare(): Compared = mapsLock.withLock {

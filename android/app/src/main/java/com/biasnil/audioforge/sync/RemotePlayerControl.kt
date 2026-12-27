@@ -193,7 +193,7 @@ class RemotePlayerControl(
 
     private fun report(e: SyncException) = notice(if (e.code == "denied") RemoteNotice.NotAllowed else RemoteNotice.DidNotWork)
 
-    // --- The connection and the local player ---------------------------------
+    // The connection and the local player
 
     private fun peerChanged(peer: SyncPeer?) {
         val now = peer?.connection
@@ -230,7 +230,7 @@ class RemotePlayerControl(
         }
     }
 
-    // --- State ---------------------------------------------------------------
+    // State
 
     private suspend fun sendStates() {
         var sentOn: Int? = null
@@ -313,7 +313,7 @@ class RemotePlayerControl(
         return if (durMs > 0) moved.coerceAtMost(durMs) else moved
     }
 
-    // --- Covers --------------------------------------------------------------
+    // Covers
 
     private suspend fun sendCover(message: SyncIncoming) {
         val track = (message.json.opt("e") as? String)?.let(trackOf) ?: throw SyncException("not_found")
@@ -347,7 +347,7 @@ class RemotePlayerControl(
         return jpeg.takeIf { width in 1..MAX_ART_SHOWN && height in 1..MAX_ART_SHOWN }
     }
 
-    // --- What the other device asks for ----------------------------------------
+    // What the other device asks for
 
     private suspend fun doCommand(json: JSONObject) {
         if (!allowControl()) throw SyncException("denied")
@@ -385,7 +385,7 @@ class RemotePlayerControl(
 
     private fun within(durationMs: Long, positionMs: Long): Long = if (durationMs > 0) positionMs.coerceAtMost(durationMs) else positionMs
 
-    // --- Controlling the other device --------------------------------------------
+    // Controlling the other device
 
     override fun play() = if (role == Role.Leader) local.play() else command("play")
     override fun pause() = if (role == Role.Leader) local.pause() else command("pause")
@@ -443,7 +443,7 @@ class RemotePlayerControl(
         }
     }
 
-    // --- Play on -------------------------------------------------------------------
+    // Play on
 
     override fun setPlayOn(target: PlayOn) {
         choices++
@@ -571,7 +571,7 @@ class RemotePlayerControl(
         }
     }
 
-    // --- Both, as either ---------------------------------------------------------
+    // Both, as either
 
     /** Ends "Both" here. The leader plays on; the follower gives the user's queue back. */
     private fun endGroup(finishSong: Boolean = false) {
@@ -619,7 +619,7 @@ class RemotePlayerControl(
         }
     }
 
-    // --- Both, as the leader -------------------------------------------------------
+    // Both, as the leader
 
     /** False if it didn't start. */
     private suspend fun startGroup(): Boolean {
@@ -693,7 +693,7 @@ class RemotePlayerControl(
         }
     }
 
-    // --- Both, as the follower -------------------------------------------------------
+    // Both, as the follower
 
     private fun groupStarted() {
         if (!allowControl()) throw SyncException("denied")

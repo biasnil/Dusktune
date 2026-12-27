@@ -222,7 +222,7 @@ class SyncEngine(
 
     private fun JSONObject.count(name: String) = optInt(name).coerceIn(0, MAX_WANT)
 
-    // --- What the screen calls ------------------------------------------------------
+    // What the screen calls
 
     override fun start() {
         scope.launch {
@@ -316,7 +316,7 @@ class SyncEngine(
         }
     }
 
-    // --- Driver -----------------------------------------------------------------------
+    // Driver
 
     private suspend fun drive(s: Session) {
         val end = try {
@@ -477,7 +477,7 @@ class SyncEngine(
         }
     }
 
-    // --- The other side ------------------------------------------------------------------
+    // The other side
 
     private suspend fun onStart(message: SyncIncoming) {
         val connection = link.peer.value?.connection ?: throw SyncException(SyncException.LOST)
@@ -598,7 +598,7 @@ class SyncEngine(
         songs.addPairs(real)
     }
 
-    // --- Both sides ---------------------------------------------------------------------------
+    // Both sides
 
     /** This device's part: fetches what it wants, then says what became of it. Again from the start after a lost connection. */
     private suspend fun doPart(s: Session) = coroutineScope {

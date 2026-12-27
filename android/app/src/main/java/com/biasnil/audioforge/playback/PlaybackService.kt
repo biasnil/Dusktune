@@ -117,7 +117,7 @@ class PlaybackService : MediaLibraryService() {
         super.onDestroy()
     }
 
-    // --- Browse tree ---------------------------------------------------------------
+    // Browse tree
 
     private inner class LibraryCallback : MediaLibrarySession.Callback {
 

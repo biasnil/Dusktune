@@ -102,7 +102,7 @@ class LyricsRepository(
         return LyricsState.NotFound
     }
 
-    // --- LRCLIB (no key needed) ------------------------------------------
+    // LRCLIB (no key needed)
 
     /**
      * (text, isSynced), or null if nothing usable came back. Tries several
@@ -171,7 +171,7 @@ class LyricsRepository(
         }
     }
 
-    // --- Cache: cacheDir/lyrics/<md5 of track URI>.lrc|.txt ---------------
+    // Cache: cacheDir/lyrics/<md5 of track URI>.lrc|.txt
 
     private fun cacheFile(track: Track, synced: Boolean): File {
         val digest = MessageDigest.getInstance("MD5").digest(track.uri.toByteArray(Charsets.UTF_8))
@@ -200,7 +200,7 @@ class LyricsRepository(
         }
     }
 
-    // --- Helpers ------------------------------------------------------------
+    // Helpers
 
     private fun httpGet(url: String): String? {
         val connection = try {

@@ -217,7 +217,6 @@ private fun reportProblem(context: Context, describeLine: String, copiedMessage:
     }
 }
 
-/** Opens [url] in the browser. */
 internal fun openLink(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -226,7 +225,7 @@ internal fun openLink(context: Context, url: String) {
     }
 }
 
-// --- Pages ----------------------------------------------------------------------
+// Pages
 
 /** Terms & Conditions. The English text applies; other languages get a note saying so. */
 @Composable

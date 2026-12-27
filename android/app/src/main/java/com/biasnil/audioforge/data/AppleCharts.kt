@@ -78,7 +78,6 @@ fun ChartFollow.withEntries(ids: List<String>): ChartFollow {
     )
 }
 
-/** How opening a chart went. */
 enum class ChartLoad { Fresh, Updated, Failed, Unsupported }
 
 fun appleChartUrl(kind: ChartKind, country: String): String =

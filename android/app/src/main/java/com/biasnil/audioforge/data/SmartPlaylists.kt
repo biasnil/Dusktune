@@ -152,7 +152,7 @@ data class SmartPlaylist(
     }
 }
 
-// --- .m3u ---------------------------------------------------------------------
+// .m3u
 
 /** One entry read from an .m3u file: the path line and the #EXTINF "Artist - Title" label, if any. */
 data class M3uEntry(val path: String, val label: String?)

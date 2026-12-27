@@ -67,40 +67,32 @@ private class SettingEntry(
  */
 private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("language", null, R.string.settings_language, aliases = listOf("language", "translate", "english", "langue", "bahasa", "语言", "語言")),
-    // Appearance
     SettingEntry("appearance.mode", SettingsSection.Appearance, R.string.settings_dark_theme, R.string.settings_appearance_summary, listOf("dark mode", "light mode", "night", "theme")),
     SettingEntry("appearance.pure_black", SettingsSection.Appearance, R.string.theme_pure_black, aliases = listOf("oled", "amoled", "black", "dark")),
     SettingEntry("appearance.colours", SettingsSection.Appearance, R.string.theme_colours, aliases = listOf("color", "colour", "accent", "material you", "wallpaper colours")),
     SettingEntry("appearance.widgets", SettingsSection.Appearance, R.string.widgets_settings_row, aliases = listOf("widget", "home screen")),
-    // Playback
     SettingEntry("playback.replaygain", SettingsSection.Playback, R.string.settings_replaygain, R.string.settings_replaygain_explanation, listOf("volume", "loudness", "normalize", "level")),
     SettingEntry("playback.crossfade", SettingsSection.Playback, R.string.settings_crossfade, aliases = listOf("fade", "transition", "gap", "mix")),
     SettingEntry("playback.sleep_fade", SettingsSection.Playback, R.string.settings_sleep_fade, aliases = listOf("sleep timer", "timer")),
     SettingEntry("playback.resume_long", SettingsSection.Playback, R.string.settings_resume_long, R.string.settings_resume_long_explanation, listOf("resume", "continue", "position", "remember")),
     SettingEntry("playback.search_queue", SettingsSection.Playback, R.string.settings_search_queue, R.string.settings_search_queue_explanation, listOf("search", "queue", "play next", "up next", "tap")),
-    // Smart
     SettingEntry("smart.analysis", SettingsSection.Smart, R.string.analysis_start, aliases = listOf("key", "bpm", "tempo", "analyze", "analyse")),
     SettingEntry("smart.genres", SettingsSection.Smart, R.string.genre_start, aliases = listOf("genre", "detect")),
     SettingEntry("smart.transitions", SettingsSection.Smart, R.string.smart_transitions, aliases = listOf("gapless", "silence")),
     SettingEntry("smart.beat_match", SettingsSection.Smart, R.string.smart_beat_matched, aliases = listOf("beat", "dj", "tempo")),
     SettingEntry("smart.harmonic", SettingsSection.Smart, R.string.smart_harmonic, aliases = listOf("shuffle", "key")),
-    // Visualizer
     SettingEntry("visualizer.style", SettingsSection.Visualizer, R.string.settings_visualizer, R.string.settings_visualizer_summary, listOf("animation", "bars", "spectrum", "visualiser")),
     SettingEntry("visualizer.custom_media", SettingsSection.Visualizer, R.string.custom_media, aliases = listOf("gif", "video", "animation")),
-    // Wallpaper
     SettingEntry("wallpaper.enabled", SettingsSection.Wallpaper, R.string.settings_wallpaper_enabled, R.string.settings_wallpaper_summary, listOf("background", "video")),
     SettingEntry("wallpaper.opacity", SettingsSection.Wallpaper, R.string.settings_wallpaper_opacity_title, aliases = listOf("dim", "transparency", "brightness")),
-    // Lyrics
     SettingEntry("lyrics.lock_screen", SettingsSection.Lyrics, R.string.settings_lyrics_lock_screen, aliases = listOf("lyrics", "android auto", "car", "notification")),
     SettingEntry("lyrics.musixmatch", SettingsSection.Lyrics, R.string.settings_musixmatch_key_hint, aliases = listOf("lyrics", "api key", "musixmatch")),
-    // Library
     SettingEntry("library.refresh", SettingsSection.Library, R.string.refresh_library, aliases = listOf("rescan", "scan", "reload", "missing songs")),
     SettingEntry("library.duplicates", SettingsSection.Library, R.string.duplicates_find, aliases = listOf("duplicate", "same song", "copies")),
     SettingEntry("library.stats", SettingsSection.Library, R.string.listening_stats, aliases = listOf("statistics", "history", "most played", "time")),
     SettingEntry("library.length", SettingsSection.Library, R.string.length_skip, aliases = listOf("short", "long", "ringtone", "sounds", "missing songs", "length", "seconds", "minutes")),
     SettingEntry("library.cleanup", SettingsSection.Library, R.string.cleanup_title, aliases = listOf("clean", "rename", "fix names", "tidy", "official video", "lyrics", "titles")),
     SettingEntry("library.covers", SettingsSection.Library, R.string.covers_find, aliases = listOf("covers", "artwork", "album art", "pictures")),
-    // Sync
     SettingEntry("sync.page", SettingsSection.Sync, R.string.settings_sync, R.string.settings_sync_summary, listOf("sync", "pc", "computer", "windows", "wifi", "wi-fi", "transfer songs", "copy songs", "pair", "qr code", "missing songs", "remote control")),
     SettingEntry("sync.lists", SettingsSection.Sync, R.string.sync_lists, aliases = listOf("sync", "playlists", "loved", "favorites", "favourites")),
     SettingEntry("sync.control", SettingsSection.Sync, R.string.sync_allow_control, aliases = listOf("sync", "remote control", "pc", "computer")),
@@ -108,9 +100,7 @@ private val SETTINGS_CATALOG: List<SettingEntry> = listOf(
     SettingEntry("downloads.smart_titles", SettingsSection.Downloads, R.string.downloads_smart_titles, R.string.downloads_smart_titles_summary, listOf("title", "artist", "rename", "clean", "download", "official video"), LinkDownloadFeature.AVAILABLE),
     SettingEntry("downloads.order", SettingsSection.Downloads, R.string.downloads_title_order, aliases = listOf("artist first", "title first", "swap"), available = LinkDownloadFeature.AVAILABLE),
     SettingEntry("downloads.phrases", SettingsSection.Downloads, R.string.downloads_phrases, aliases = listOf("brackets", "remove", "official video", "lyrics"), available = LinkDownloadFeature.AVAILABLE),
-    // Tabs
     SettingEntry("tabs.bar", SettingsSection.Tabs, R.string.tabbar_section, R.string.settings_tabs_summary, listOf("tabs", "tab bar", "more", "hide", "reorder", "menu")),
-    // About
     SettingEntry("about.version", SettingsSection.About, R.string.about_version, aliases = listOf("version", "update")),
     SettingEntry("about.auto_update", SettingsSection.About, R.string.update_auto, aliases = listOf("update", "new version"), available = BuildConfig.UPDATE_CHECK_ENABLED),
     SettingEntry("about.report", SettingsSection.About, R.string.about_report, aliases = listOf("bug", "feedback", "problem", "contact", "email")),

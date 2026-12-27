@@ -85,7 +85,6 @@ data class AppSettings(
     val karaokeVocalRemovalPercent: Int = 0,
     /** Karaoke: the key change in semitones, without changing the speed. */
     val karaokeKeySemitones: Int = 0,
-    /** Both ears get the same mix. */
     val monoAudio: Boolean = false,
     /** -100 (left only) .. 0 .. 100 (right only). */
     val balancePercent: Int = 0,

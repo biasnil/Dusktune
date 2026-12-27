@@ -152,7 +152,7 @@ class SyncConnection(
     /** The entry id of the song at [uri]. Reads a file the first time. */
     fun entryId(uri: String): String = store.entryId(uri)
 
-    // --- SyncLink ----------------------------------------------------------
+    // SyncLink
 
     override suspend fun ask(type: String, fields: JSONObject, onAnswer: (JSONObject) -> Unit): JSONObject {
         val session = if (type.startsWith(FILE)) openTransfer() else control ?: throw SyncException(SyncException.LOST)
@@ -185,7 +185,7 @@ class SyncConnection(
     private suspend fun fileSession(): SyncSession? =
         currentCoroutineContext()[SyncSession.OnSession]?.session?.takeIf { it.transfer } ?: transfer.value
 
-    // --- Connecting ----------------------------------------------------------
+    // Connecting
 
     /** With [renew] (the user is pairing), a key that can't be read any more is replaced: nothing else would ever help. */
     private suspend fun me(renew: Boolean = false): SyncIdentity = identityLock.withLock {
@@ -409,7 +409,7 @@ class SyncConnection(
 
     private suspend fun hasNetwork(): Boolean = withTimeoutOrNull(times.network) { network.current.first { it != null } } != null
 
-    // --- The transfer connection -----------------------------------------------
+    // The transfer connection
 
     private fun openSoon() {
         if (listens) return
@@ -473,7 +473,7 @@ class SyncConnection(
         if (!done && control === main && session.idleMs() < times.silence + 5_000) main.close()
     }
 
-    // --- Listening -------------------------------------------------------------
+    // Listening
 
     /** Lets others connect, and answers who asks for this device, until cancelled. */
     private suspend fun listen(): Unit = coroutineScope {
@@ -596,7 +596,7 @@ class SyncConnection(
         }
     }
 
-    // --- Pairing -----------------------------------------------------------------
+    // Pairing
 
     /** One go at pairing. What it says counts only as long as no other has begun. */
     private inner class PairRun(val showing: Boolean) {

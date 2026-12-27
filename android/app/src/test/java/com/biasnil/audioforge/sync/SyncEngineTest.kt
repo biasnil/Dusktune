@@ -106,7 +106,7 @@ class SyncEngineTest {
     @After
     fun end() = scope.cancel()
 
-    // --- The whole way ------------------------------------------------------------
+    // The whole way
 
     @Test
     fun bothWaysThenNothing() = both {
@@ -290,7 +290,7 @@ class SyncEngineTest {
         assertNull(phone.engine.copyThere(phoneFiles.files.keys.last()))
     }
 
-    // --- Lost connections -------------------------------------------------------------
+    // Lost connections
 
     /** Hands out a file slowly, and calls [at] once when [after] bytes are out. */
     private fun slowly(bytes: ByteArray, after: Int, at: () -> Unit): InputStream = object : ByteArrayInputStream(bytes) {
@@ -410,7 +410,7 @@ class SyncEngineTest {
         assertEquals(4, phoneFiles.files.size)
     }
 
-    // --- Stopping, starting ---------------------------------------------------------------
+    // Stopping, starting
 
     @Test
     fun stopFromEitherSide() = both {
@@ -538,7 +538,7 @@ class SyncEngineTest {
         pc.until("not connected") { it == CopyState.Failed(CopyProblem.NotConnected) }
     }
 
-    // --- Files that go wrong ------------------------------------------------------------------
+    // Files that go wrong
 
     /** The PC sends other bytes than it counted, the first [times] times. */
     private fun damage(name: String, times: Int) {
@@ -631,7 +631,7 @@ class SyncEngineTest {
         assertEquals(listOf("Song (2).mp3", "SONG (3).mp3"), phoneFiles.names.filter { "(" in it })
     }
 
-    // --- A PC that doesn't keep to the protocol --------------------------------------------------
+    // A PC that doesn't keep to the protocol
 
     /** Only the phone is ours; the PC is played by the test. */
     private inner class Liar(val songs: List<JSONObject>, val begin: JSONObject, val send: suspend (FakeLink, Int) -> Unit) {
@@ -734,7 +734,7 @@ class SyncEngineTest {
         assertEquals(CopyState.Done(0, 0, 3, false), phone.done())
     }
 
-    // --- The lists of songs -----------------------------------------------------------------------
+    // The lists of songs
 
     @Test
     fun theSongListComesInPages() = both {

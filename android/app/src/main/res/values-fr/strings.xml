@@ -3,7 +3,6 @@
     <string name="app_name">AudioForge</string>
 
     <string name="tab_albums">Albums</string>
-    <string name="tab_tracks">Pistes</string>
     <string name="tab_artists">Artistes</string>
     <string name="tab_folders">Dossiers</string>
     <string name="tab_playlists">Playlists</string>
@@ -106,7 +105,6 @@
 
     <!-- Now Playing: lyrics -->
     <string name="show_lyrics">Paroles</string>
-    <string name="show_cover">Pochette</string>
     <string name="lyrics_loading">Chargement des paroles…</string>
     <string name="lyrics_not_found">Aucune parole trouvée.</string>
     <!-- Tag editor -->
@@ -175,14 +173,8 @@
         <item quantity="other">%d titres ajoutés à la file d\'attente.</item>
     </plurals>
     <string name="up_next">À suivre</string>
-    <string name="queue_played">Lus</string>
     <string name="queue_now_playing">En cours de lecture</string>
-    <string name="queue_nothing_next">Rien d\'autre dans la file d\'attente. La lecture s\'arrête après ce titre.</string>
-    <string name="queue_then_random">Puis des titres au hasard de la file d\'attente.</string>
-    <string name="queue_then_repeat">Puis la file d\'attente recommence (Tout répéter).</string>
     <string name="queue_clear">Effacer</string>
-    <string name="queue_clear_title">Effacer À suivre</string>
-    <string name="queue_clear_confirm">Retirer tous les titres en attente ? Le titre en cours continue.</string>
     <string name="queue_save_playlist">Enregistrer comme playlist</string>
     <plurals name="queue_saved_playlist">
         <item quantity="one">%1$d titre enregistré sous « %2$s ».</item>
@@ -715,7 +707,6 @@
     <string name="editor_volume_explanation">Rend tout le morceau plus fort ou plus doux. Normaliser amène son moment le plus fort juste sous le maximum, pour qu\'il soit aussi fort que possible sans distorsion.</string>
     <string name="editor_normalize">Normaliser</string>
     <string name="editor_save">Enregistrer…</string>
-    <string name="editor_saving">Enregistrement…</string>
     <string name="editor_save_title">Enregistrer le morceau modifié</string>
     <string name="editor_save_text">L\'enregistrer comme nouvelle copie à côté de l\'original, ou remplacer l\'original ? Remplacer est définitif.</string>
     <string name="editor_save_text_copy_only">Il est enregistré comme nouvelle copie M4A à côté de l\'original. Android ne sait pas écrire le format de ce morceau, l\'original ne peut donc pas être remplacé.</string>

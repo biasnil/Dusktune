@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 
 class GenrePipelineTest {
 
-    // --- Window ---------------------------------------------------------------------
+    // Window
 
     @Test fun unknownLengthIsTheFirst30s() = assertEquals(GenreWindow(0, 30_000), GenreWindow.forDuration(0))
 
@@ -34,7 +34,7 @@ class GenrePipelineTest {
         assertTrue(w.startMs + w.lengthMs <= 41_000)
     }
 
-    // --- Low-pass filter -----------------------------------------------------------
+    // Low-pass filter
 
     @Test fun kernelIsNormalisedAndSymmetric() {
         val k = lowPassKernel(7_200.0 / 44_100, 47)
@@ -70,7 +70,7 @@ class GenrePipelineTest {
         assertTrue(gainAt(10_000.0, rate = 48_000) < 0.05)
     }
 
-    // --- Class map ------------------------------------------------------------------
+    // Class map
 
     @Test fun displayNameParsing() {
         assertEquals("Speech", GenreClassifier.displayName("0,/m/09x0r,Speech"))

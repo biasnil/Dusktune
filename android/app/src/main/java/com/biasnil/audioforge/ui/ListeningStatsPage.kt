@@ -67,7 +67,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Which kind of period the page shows. */
 private enum class PeriodKind { Month, Year, AllTime }
 
 /**

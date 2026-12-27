@@ -24,7 +24,6 @@ fun nameFixes(tracks: List<Track>, rules: TitleRules): List<NameFix> =
         NameFix(track, names.title, names.artist, names.needsReview)
     }
 
-/** How a run of fixes went. */
 data class CleanUpResult(
     val fixed: Int,
     val failed: Int,

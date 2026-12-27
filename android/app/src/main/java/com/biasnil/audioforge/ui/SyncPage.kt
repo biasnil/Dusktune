@@ -227,7 +227,7 @@ private fun rememberAskNotificationsFirst(action: () -> Unit): () -> Unit {
     }
 }
 
-// --- What the steps are made of ---------------------------------------------
+// What the steps are made of
 
 /** A step's page: scrolls when the text is large or the phone lies on its side. */
 @Composable
@@ -292,7 +292,7 @@ internal fun openScreen(context: Context, intent: Intent) {
     }
 }
 
-// --- Not paired --------------------------------------------------------------
+// Not paired
 
 @Composable
 private fun StartStep(
@@ -409,7 +409,7 @@ private fun ProblemText(problem: LinkProblem, pairing: Boolean) {
     }
 }
 
-// --- Paired --------------------------------------------------------------------
+// Paired
 
 @Composable
 private fun HomeStep(
