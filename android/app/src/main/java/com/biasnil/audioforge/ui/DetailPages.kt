@@ -6,14 +6,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.zIndex
+import com.biasnil.audioforge.data.Playlist
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,9 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.lazy.LazyColumn
@@ -111,48 +111,11 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
         }
         LazyColumn(Modifier.padding(innerPadding)) {
             item(key = "header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CoverImage(
-                        track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first(),
-                        decodeSize = 220.dp,
-                        cornerRadius = 10.dp,
-                        modifier = Modifier
-                            .size(220.dp)
-                            .shadow(12.dp, RoundedCornerShape(10.dp)),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FilledTonalButton(
-                            onClick = { playback.playQueue(tracks, 0, from = title) },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(AppIcons.Play, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.play))
-                        }
-                        FilledTonalButton(
-                            onClick = { playback.playShuffled(tracks, from = title) },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f),
-                        ) {
-                            Icon(AppIcons.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.shuffle))
-                        }
-                    }
-                }
+                GroupPageHeader(
+                    tracks = tracks,
+                    onPlay = { playback.playQueue(tracks, 0, from = title) },
+                    onShuffle = { playback.playShuffled(tracks, from = title) },
+                )
             }
             itemsIndexed(tracks, key = { _, track -> track.uri }) { index, track ->
                 TrackRow(
@@ -166,21 +129,42 @@ fun GroupPage(title: String, tracks: List<Track>, onBack: () -> Unit, onOpenPage
     }
 }
 
+@Composable
+private fun GroupPageHeader(tracks: List<Track>, onPlay: () -> Unit, onShuffle: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CoverImage(
+            track = tracks.firstOrNull { it.folderCoverUri != null } ?: tracks.first(),
+            decodeSize = 220.dp,
+            cornerRadius = 10.dp,
+            modifier = Modifier
+                .size(220.dp)
+                .shadow(12.dp, RoundedCornerShape(10.dp)),
+        )
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        PlayShuffleButtons(onPlay = onPlay, onShuffle = onShuffle)
+    }
+}
+
 /**
- * One playlist, like the iOS PlaylistDetailView: its cover (tap to change),
- * Play / Shuffle, then the songs -- drag the handle to reorder, ✕ to
- * remove. A song that's no longer in the library stays listed (so it can be
- * removed). ⋯ has queueing, the cover, .m3u export, rename and delete.
+ * One playlist, like the iOS PlaylistDetailView: its cover (tap to change), Play / Shuffle, then
+ * the songs. A song that's no longer in the library stays listed, so it can be removed.
  */
 @Composable
 fun PlaylistPage(playlistId: String, onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     val container = LocalAppContainer.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
     val state by container.playback.state.collectAsStateWithLifecycle()
-    val trackActions = LocalTrackActions.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val changeCover = rememberPlaylistCoverPicker()
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf(false) }
@@ -190,32 +174,9 @@ fun PlaylistPage(playlistId: String, onBack: () -> Unit, onOpenPage: (Page) -> U
         LaunchedEffect(Unit) { onBack() } // deleted
         return
     }
-    // Each entry keyed by URI + which copy of it this is, so reordering keeps identities.
-    val entries = remember(playlist.trackUris, libraryTracks) {
-        val seen = HashMap<String, Int>()
-        playlist.trackUris.map { uri ->
-            val copy = seen.merge(uri, 1, Int::plus) ?: 1
-            PlaylistRow("$uri#$copy", uri, container.library.trackFor(uri))
-        }
-    }
+    val entries = rememberPlaylistRows(playlist)
     val playable = remember(entries) { entries.mapNotNull { it.track } }
-    val listState = rememberLazyListState()
-    val reorder = remember(listState) { ReorderState<PlaylistRow>(listState) { it.key } }
-    LaunchedEffect(playlist.trackUris) { reorder.clear() }
-    val latestEntries = rememberUpdatedState(entries)
-    val shown = reorder.order ?: entries
-
-    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            try {
-                container.library.exportM3u(playable, uri)
-                trackActions.showMessage(context.getString(R.string.m3u_exported, playlist.name))
-            } catch (e: Exception) {
-                trackActions.showMessage(context.getString(R.string.m3u_export_failed))
-            }
-        }
-    }
+    val export = rememberM3uExport(playlist.name, playable)
 
     Scaffold(
         topBar = {
@@ -228,7 +189,7 @@ fun PlaylistPage(playlistId: String, onBack: () -> Unit, onOpenPage: (Page) -> U
                     hasOwnCover = playlist.coverFile != null,
                     onChangeCover = { changeCover(playlistId) },
                     onUseAlbumCovers = { container.library.removePlaylistCover(playlistId) },
-                    onExport = { export.launch(playlist.name.replace('/', '-') + ".m3u8") },
+                    onExport = export,
                     onRename = { renaming = true },
                     onDelete = { confirmingDelete = true },
                 )
@@ -242,117 +203,183 @@ fun PlaylistPage(playlistId: String, onBack: () -> Unit, onOpenPage: (Page) -> U
             )
         },
     ) { innerPadding ->
-        LazyColumn(state = listState, modifier = Modifier.padding(innerPadding)) {
-            item(key = "header") {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    PlaylistCover(
-                        playlist = playlist,
-                        tracks = playable,
-                        size = 200.dp,
-                        modifier = Modifier
-                            .shadow(12.dp, RoundedCornerShape(10.dp))
-                            .clickable { changeCover(playlistId) },
-                    )
-                    if (playable.isNotEmpty()) {
-                        Spacer(Modifier.height(16.dp))
-                        PlayShuffleButtons(
-                            onPlay = { container.playback.playQueue(playable, 0, from = playlist.name) },
-                            onShuffle = { container.playback.playShuffled(playable, from = playlist.name) },
-                        )
-                    }
-                }
-            }
-            if (entries.isEmpty()) {
-                item(key = "empty") {
-                    CenteredText(
-                        stringResource(R.string.playlist_is_empty),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                    )
-                }
-            }
-            itemsIndexed(shown, key = { _, row -> row.key }) { index, row ->
-                val dragged = row.key == reorder.draggedKey
-                val rowModifier = if (dragged) {
-                    Modifier
-                        .zIndex(1f)
-                        .graphicsLayer { translationY = reorder.offset }
-                        .shadow(8.dp)
-                        .background(MaterialTheme.colorScheme.background)
-                } else {
-                    Modifier.animateItem()
-                }
-                val trailing: @Composable () -> Unit = {
-                    RemoveAndDragControls(
-                        onRemove = {
-                            val position = entries.indexOfFirst { it.key == row.key }
-                            if (position >= 0) container.library.removeFromPlaylist(playlistId, position)
-                        },
-                        dragHandle = reorder.handleModifier(row.key, { latestEntries.value }) { moved ->
-                            container.library.setPlaylistUris(playlistId, moved.map { it.uri })
-                        },
-                    )
-                }
-                val track = row.track
-                if (track != null) {
-                    TrackRow(
-                        track = track,
-                        isCurrent = track.uri == state.current?.uri,
-                        // Queue = the playlist's playable tracks, starting at this one.
-                        // (counted by position, so a song that's in the playlist twice starts from this copy)
-                        onClick = {
-                            container.playback.playQueue(
-                                playable,
-                                shown.take(index).count { it.track != null },
-                                from = playlist.name,
-                            )
-                        },
-                        onLongClick = { trackActions.showMenu(track) },
-                        trailing = trailing,
-                        modifier = rowModifier,
-                    )
-                } else {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = unavailableTrackLabel(row.uri),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        supportingContent = { Text(stringResource(R.string.playlist_track_unavailable)) },
-                        trailingContent = trailing,
-                        modifier = rowModifier,
-                    )
-                }
-            }
-        }
-    }
-
-    if (renaming) {
-        NameDialog(
-            title = stringResource(R.string.playlist_rename),
-            initial = playlist.name,
-            confirm = stringResource(R.string.save),
-            onDismiss = { renaming = false },
-            onConfirm = { name ->
-                renaming = false
-                container.library.renamePlaylist(playlistId, name)
-            },
+        PlaylistSongs(
+            playlist = playlist,
+            entries = entries,
+            playable = playable,
+            currentUri = state.current?.uri,
+            onChangeCover = { changeCover(playlistId) },
+            modifier = Modifier.padding(innerPadding),
         )
     }
-    if (confirmingDelete) {
-        ConfirmDeletePlaylist(playlist.name, onDismiss = { confirmingDelete = false }) {
-            confirmingDelete = false
-            container.library.deletePlaylist(playlistId) // the page then closes itself
+
+    if (renaming) RenamePlaylistDialog(playlist, onDismiss = { renaming = false })
+    if (confirmingDelete) DeletePlaylistDialog(playlist, onDismiss = { confirmingDelete = false })
+}
+
+/** The playlist's songs, each keyed by URI + which copy of it this is, so reordering keeps identities. */
+@Composable
+private fun rememberPlaylistRows(playlist: Playlist): List<PlaylistRow> {
+    val library = LocalAppContainer.current.library
+    val libraryTracks by library.tracks.collectAsStateWithLifecycle()
+    return remember(playlist.trackUris, libraryTracks) {
+        val seen = HashMap<String, Int>()
+        playlist.trackUris.map { uri ->
+            val copy = seen.merge(uri, 1, Int::plus) ?: 1
+            PlaylistRow("$uri#$copy", uri, library.trackFor(uri))
         }
+    }
+}
+
+@Composable
+private fun rememberM3uExport(playlistName: String, playable: List<Track>): () -> Unit {
+    val library = LocalAppContainer.current.library
+    val trackActions = LocalTrackActions.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/x-mpegurl")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            try {
+                library.exportM3u(playable, uri)
+                trackActions.showMessage(context.getString(R.string.m3u_exported, playlistName))
+            } catch (e: Exception) {
+                trackActions.showMessage(context.getString(R.string.m3u_export_failed))
+            }
+        }
+    }
+    return { launcher.launch(playlistName.replace('/', '-') + ".m3u8") }
+}
+
+@Composable
+private fun PlaylistSongs(
+    playlist: Playlist,
+    entries: List<PlaylistRow>,
+    playable: List<Track>,
+    currentUri: String?,
+    onChangeCover: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val listState = rememberLazyListState()
+    val reorder = remember(listState) { ReorderState<PlaylistRow>(listState) { it.key } }
+    LaunchedEffect(playlist.trackUris) { reorder.clear() }
+    val latestEntries = rememberUpdatedState(entries)
+    val shown = reorder.order ?: entries
+
+    LazyColumn(state = listState, modifier = modifier) {
+        item(key = "header") {
+            PlaylistHeader(
+                playlist = playlist,
+                playable = playable,
+                onChangeCover = onChangeCover,
+                onPlay = { playback.playQueue(playable, 0, from = playlist.name) },
+                onShuffle = { playback.playShuffled(playable, from = playlist.name) },
+            )
+        }
+        if (entries.isEmpty()) {
+            item(key = "empty") {
+                CenteredText(
+                    stringResource(R.string.playlist_is_empty),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                )
+            }
+        }
+        itemsIndexed(shown, key = { _, row -> row.key }) { index, row ->
+            PlaylistSongRow(
+                row = row,
+                currentUri = currentUri,
+                // Queue = the playlist's playable tracks, starting at this one.
+                // (counted by position, so a song that's in the playlist twice starts from this copy)
+                onPlay = { playback.playQueue(playable, shown.take(index).count { it.track != null }, from = playlist.name) },
+                modifier = if (row.key == reorder.draggedKey) Modifier.dragged(reorder, MaterialTheme.colorScheme.background) else Modifier.animateItem(),
+            ) {
+                RemoveAndDragControls(
+                    onRemove = {
+                        val position = entries.indexOfFirst { it.key == row.key }
+                        if (position >= 0) container.library.removeFromPlaylist(playlist.id, position)
+                    },
+                    dragHandle = reorder.handleModifier(row.key, { latestEntries.value }) { moved ->
+                        container.library.setPlaylistUris(playlist.id, moved.map { it.uri })
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.dragged(reorder: ReorderState<PlaylistRow>, background: Color): Modifier =
+    this
+        .zIndex(1f)
+        .graphicsLayer { translationY = reorder.offset }
+        .shadow(8.dp)
+        .background(background)
+
+@Composable
+private fun PlaylistHeader(
+    playlist: Playlist,
+    playable: List<Track>,
+    onChangeCover: () -> Unit,
+    onPlay: () -> Unit,
+    onShuffle: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        PlaylistCover(
+            playlist = playlist,
+            tracks = playable,
+            size = 200.dp,
+            modifier = Modifier
+                .shadow(12.dp, RoundedCornerShape(10.dp))
+                .clickable(onClick = onChangeCover),
+        )
+        if (playable.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            PlayShuffleButtons(onPlay = onPlay, onShuffle = onShuffle)
+        }
+    }
+}
+
+@Composable
+private fun PlaylistSongRow(
+    row: PlaylistRow,
+    currentUri: String?,
+    onPlay: () -> Unit,
+    modifier: Modifier,
+    trailing: @Composable () -> Unit,
+) {
+    val trackActions = LocalTrackActions.current
+    val track = row.track
+    if (track != null) {
+        TrackRow(
+            track = track,
+            isCurrent = track.uri == currentUri,
+            onClick = onPlay,
+            onLongClick = { trackActions.showMenu(track) },
+            trailing = trailing,
+            modifier = modifier,
+        )
+    } else {
+        ListItem(
+            headlineContent = {
+                Text(
+                    text = unavailableTrackLabel(row.uri),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
+            supportingContent = { Text(stringResource(R.string.playlist_track_unavailable)) },
+            trailingContent = trailing,
+            modifier = modifier,
+        )
     }
 }
 
@@ -398,12 +425,16 @@ private fun PlaylistMenu(
     }
 }
 
-/** A playlist row's ✕ (remove) button and drag handle; [dragHandle] comes from [ReorderState.handleModifier]. */
 @Composable
-private fun RemoveAndDragControls(onRemove: () -> Unit, dragHandle: Modifier) {
+internal fun RemoveAndDragControls(onRemove: () -> Unit, dragHandle: Modifier, removeTint: Color? = null) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-            Icon(AppIcons.Close, contentDescription = stringResource(R.string.remove), modifier = Modifier.size(18.dp))
+            Icon(
+                AppIcons.Close,
+                contentDescription = stringResource(R.string.remove),
+                tint = removeTint ?: LocalContentColor.current,
+                modifier = Modifier.size(18.dp),
+            )
         }
         Icon(
             imageVector = AppIcons.DragHandle,

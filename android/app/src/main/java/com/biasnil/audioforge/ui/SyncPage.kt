@@ -1,7 +1,6 @@
 package com.biasnil.audioforge.ui
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -11,34 +10,26 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,11 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -60,10 +46,12 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.audioPermission
+import com.biasnil.audioforge.sync.CopyControl
 import com.biasnil.audioforge.sync.CopyState
 import com.biasnil.audioforge.sync.FoundDevice
 import com.biasnil.audioforge.sync.LinkProblem
 import com.biasnil.audioforge.sync.PairState
+import com.biasnil.audioforge.sync.PairingControl
 import com.biasnil.audioforge.sync.SyncFeature
 
 /**
@@ -74,23 +62,156 @@ import com.biasnil.audioforge.sync.SyncFeature
 @Composable
 fun SyncPage(onOpenPage: (Page) -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
-    val context = LocalContext.current
     val sync = container.sync
     val pairing = sync.pairing
     val copying = sync.copying
     val pair by pairing.state.collectAsStateWithLifecycle()
     val pairedName by sync.link.pairedName.collectAsStateWithLifecycle()
     val copy by copying.state.collectAsStateWithLifecycle()
-    var method by rememberSaveable { mutableStateOf(PairMethod.None) }
-    /** Pairing a different device although one is paired. */
-    var another by rememberSaveable { mutableStateOf(false) }
+    val choices = rememberPairingChoices(pairing)
+    SyncPageEffects(sync, choices, isPaired = pair is PairState.Paired)
 
+    fun syncNow() {
+        if (pairing.state.value != PairState.Off) pairing.stop() // "Paired with ..." was read
+        container.syncPlanChoices.clear()
+        copying.start()
+    }
+    val startSync = rememberAskMusicFirst(rememberAskNotificationsFirst(::syncNow))
+
+    val name = plainText(pairedName.orEmpty()).ifEmpty { stringResource(R.string.sync_other_device) }
+    val step = syncStep(pair, pairedName, copy, choices.method, choices.another)
+    BackHandler(enabled = step == SyncStep.Start && choices.another) { choices.another = false }
+    when (step) {
+        SyncStep.Start, is SyncStep.Code, SyncStep.Scan, SyncStep.Type, SyncStep.Joining, is SyncStep.Choose, is SyncStep.PairFailed ->
+            PairingStep(step, sync, choices, replaces = if (choices.another) pairedName?.let(::plainText) else null, modifier)
+        is SyncStep.Home -> HomeStep(
+            sync = sync,
+            name = plainText(step.name).ifEmpty { name },
+            justPaired = step.justPaired,
+            onSync = startSync,
+            onPairAnother = choices::pairAnother,
+            onOpenPage = onOpenPage,
+            modifier = modifier,
+        )
+        SyncStep.Reading, is SyncStep.Plan, is SyncStep.Copying, SyncStep.Lists, is SyncStep.Result, is SyncStep.CopyFailed ->
+            CopyStep(
+                step = step,
+                copying = copying,
+                name = name,
+                onRetry = {
+                    copying.dismiss()
+                    syncNow()
+                },
+                modifier = modifier,
+            )
+    }
+}
+
+@Composable
+private fun PairingStep(step: SyncStep, sync: SyncFeature, choices: PairingChoices, replaces: String?, modifier: Modifier) {
+    val pairing = sync.pairing
+    when (step) {
+        SyncStep.Start -> StartStep(
+            sync = sync,
+            replaces = replaces,
+            onShow = choices::showCode,
+            onScan = { choices.method = PairMethod.Scan },
+            onType = { choices.method = PairMethod.Type },
+            modifier = modifier,
+        )
+        is SyncStep.Code -> CodeStep(step.showing, sync.link::clock, onCancel = choices::leave, modifier)
+        SyncStep.Scan -> ScanStep(
+            onScanned = pairing::joinScanned,
+            onType = { choices.method = PairMethod.Type },
+            onCancel = choices::leave,
+            modifier = modifier,
+        )
+        SyncStep.Type -> TypeStep(onConnect = pairing::joinTyped, onCancel = choices::leave, modifier)
+        SyncStep.Joining -> WaitingStep(stringResource(R.string.sync_connecting), stringResource(R.string.cancel), choices::leave, modifier)
+        is SyncStep.Choose -> ChooseStep(step.devices, onChoose = pairing::choose, onCancel = choices::leave, modifier)
+        is SyncStep.PairFailed -> PairFailedStep(
+            problem = step.problem,
+            onRetry = choices::retry,
+            onCancel = choices::leave,
+            modifier = modifier,
+        )
+        else -> Unit
+    }
+}
+
+/** From reading what is missing to how the copying went. */
+@Composable
+private fun CopyStep(step: SyncStep, copying: CopyControl, name: String, onRetry: () -> Unit, modifier: Modifier) {
+    when (step) {
+        SyncStep.Reading -> WaitingStep(stringResource(R.string.sync_reading), stringResource(R.string.cancel), copying::stop, modifier)
+        is SyncStep.Plan -> PlanStep(step.plan, copying, name, modifier)
+        is SyncStep.Copying -> CopyingStep(step.state, name, onStop = copying::stop, modifier)
+        SyncStep.Lists -> WaitingStep(stringResource(R.string.sync_lists_running), stringResource(R.string.analysis_stop), copying::stop, modifier, back = false)
+        is SyncStep.Result -> ResultStep(step.done, name, onDone = copying::dismiss, modifier)
+        is SyncStep.CopyFailed -> CopyFailedStep(
+            problem = step.problem,
+            name = name,
+            onRetry = onRetry,
+            onClose = copying::dismiss,
+            modifier = modifier,
+        )
+        else -> Unit
+    }
+}
+
+@Stable
+private class PairingChoices(
+    private val pairing: PairingControl,
+    methodState: MutableState<PairMethod>,
+    anotherState: MutableState<Boolean>,
+) {
+    var method by methodState
+    /** Pairing a different device although one is paired. */
+    var another by anotherState
+
+    fun showCode() {
+        method = PairMethod.Show
+        pairing.showCode()
+    }
+
+    fun retry() {
+        if (method == PairMethod.Show) pairing.showCode() else pairing.stop()
+    }
+
+    fun leave() {
+        method = PairMethod.None
+        pairing.stop()
+    }
+
+    fun pairAnother() {
+        pairing.stop()
+        another = true
+    }
+
+    fun paired() {
+        method = PairMethod.None
+        another = false
+    }
+}
+
+@Composable
+private fun rememberPairingChoices(pairing: PairingControl): PairingChoices {
+    val method = rememberSaveable { mutableStateOf(PairMethod.None) }
+    val another = rememberSaveable { mutableStateOf(false) }
+    return remember(pairing, method, another) { PairingChoices(pairing, method, another) }
+}
+
+@Composable
+private fun SyncPageEffects(sync: SyncFeature, choices: PairingChoices, isPaired: Boolean) {
+    val context = LocalContext.current
+    val pairing = sync.pairing
+    val copying = sync.copying
     // A code is only good while it's on screen, and it comes back with the page.
     LifecycleStartEffect(Unit) {
-        if (method == PairMethod.Show && pairing.state.value == PairState.Off) pairing.showCode()
+        if (choices.method == PairMethod.Show && pairing.state.value == PairState.Off) pairing.showCode()
         onStopOrDispose {
             // Also while it waits for Wi-Fi: it would go on in the background with nobody looking.
-            if (!context.isTurning() && method == PairMethod.Show && pairing.state.value !is PairState.Paired) pairing.stop()
+            if (!context.isTurning() && choices.method == PairMethod.Show && pairing.state.value !is PairState.Paired) pairing.stop()
         }
     }
     DisposableEffect(Unit) {
@@ -106,103 +227,8 @@ fun SyncPage(onOpenPage: (Page) -> Unit, modifier: Modifier = Modifier) {
             }
         }
     }
-    LaunchedEffect(pair is PairState.Paired) {
-        if (pair is PairState.Paired) {
-            method = PairMethod.None
-            another = false
-        }
-    }
-
-    fun leavePairing() {
-        method = PairMethod.None
-        pairing.stop()
-    }
-
-    fun syncNow() {
-        if (pairing.state.value != PairState.Off) pairing.stop() // "Paired with ..." was read
-        container.syncPlanChoices.clear()
-        copying.start()
-    }
-    val startSync = rememberAskNotificationsFirst(::syncNow)
-    var noMusicAccess by rememberSaveable { mutableStateOf(false) }
-    val askMusic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-        container.library.onAppResumed()
-        if (allowed) startSync() else noMusicAccess = true
-    }
-    if (noMusicAccess) AlertDialog(
-        onDismissRequest = { noMusicAccess = false },
-        text = { Text(stringResource(R.string.library_needs_permission)) },
-        confirmButton = {
-            TextButton(onClick = {
-                noMusicAccess = false
-                openScreen(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) // Android doesn't ask again after two refusals
-            }) { Text(stringResource(R.string.sync_camera_settings)) }
-        },
-        dismissButton = { TextButton(onClick = { noMusicAccess = false }) { Text(stringResource(R.string.cancel)) } },
-    )
-
-    val name = plainText(pairedName.orEmpty()).ifEmpty { stringResource(R.string.sync_other_device) }
-    val step = syncStep(pair, pairedName, copy, method, another)
-    BackHandler(enabled = step == SyncStep.Start && another) { another = false }
-    when (step) {
-        SyncStep.Start -> StartStep(
-            sync = sync,
-            replaces = if (another) pairedName?.let(::plainText) else null,
-            onShow = {
-                method = PairMethod.Show
-                pairing.showCode()
-            },
-            onScan = { method = PairMethod.Scan },
-            onType = { method = PairMethod.Type },
-            modifier = modifier,
-        )
-        is SyncStep.Code -> CodeStep(step.showing, sync.link::clock, onCancel = ::leavePairing, modifier)
-        SyncStep.Scan -> ScanStep(
-            onScanned = pairing::joinScanned,
-            onType = { method = PairMethod.Type },
-            onCancel = ::leavePairing,
-            modifier = modifier,
-        )
-        SyncStep.Type -> TypeStep(onConnect = pairing::joinTyped, onCancel = ::leavePairing, modifier)
-        SyncStep.Joining -> WaitingStep(stringResource(R.string.sync_connecting), stringResource(R.string.cancel), ::leavePairing, modifier)
-        is SyncStep.Choose -> ChooseStep(step.devices, onChoose = pairing::choose, onCancel = ::leavePairing, modifier)
-        is SyncStep.PairFailed -> PairFailedStep(
-            problem = step.problem,
-            onRetry = { if (method == PairMethod.Show) pairing.showCode() else pairing.stop() },
-            onCancel = ::leavePairing,
-            modifier = modifier,
-        )
-        is SyncStep.Home -> HomeStep(
-            sync = sync,
-            name = plainText(step.name).ifEmpty { name },
-            justPaired = step.justPaired,
-            onSync = {
-                // Without it the phone would seem to have no songs at all.
-                if (container.store.settings.value.includePhoneLibrary && !container.library.hasAudioPermission.value) askMusic.launch(audioPermission)
-                else startSync()
-            },
-            onPairAnother = {
-                pairing.stop()
-                another = true
-            },
-            onOpenPage = onOpenPage,
-            modifier = modifier,
-        )
-        SyncStep.Reading -> WaitingStep(stringResource(R.string.sync_reading), stringResource(R.string.cancel), copying::stop, modifier)
-        is SyncStep.Plan -> PlanStep(step.plan, copying, name, modifier)
-        is SyncStep.Copying -> CopyingStep(step.state, name, onStop = copying::stop, modifier)
-        SyncStep.Lists -> WaitingStep(stringResource(R.string.sync_lists_running), stringResource(R.string.analysis_stop), copying::stop, modifier, back = false)
-        is SyncStep.Result -> ResultStep(step.done, name, onDone = copying::dismiss, modifier)
-        is SyncStep.CopyFailed -> CopyFailedStep(
-            problem = step.problem,
-            name = name,
-            onRetry = {
-                copying.dismiss()
-                syncNow()
-            },
-            onClose = copying::dismiss,
-            modifier = modifier,
-        )
+    LaunchedEffect(isPaired) {
+        if (isPaired) choices.paired()
     }
 }
 
@@ -227,49 +253,35 @@ private fun rememberAskNotificationsFirst(action: () -> Unit): () -> Unit {
     }
 }
 
-// What the steps are made of
-
-/** A step's page: scrolls when the text is large or the phone lies on its side. */
 @Composable
-internal fun StepColumn(modifier: Modifier, center: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        content = content,
-    )
+private fun rememberAskMusicFirst(action: () -> Unit): () -> Unit {
+    val container = LocalAppContainer.current
+    var noMusicAccess by rememberSaveable { mutableStateOf(false) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        container.library.onAppResumed()
+        if (allowed) action() else noMusicAccess = true
+    }
+    if (noMusicAccess) NoMusicAccessDialog(onClose = { noMusicAccess = false })
+    return {
+        if (container.store.settings.value.includePhoneLibrary && !container.library.hasAudioPermission.value) ask.launch(audioPermission)
+        else action()
+    }
 }
 
-/** What happened or what to do now. Read out when it changes. */
 @Composable
-internal fun StepTitle(text: String, modifier: Modifier = Modifier, error: Boolean = false) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleLarge,
-        color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.semantics {
-            heading()
-            liveRegion = LiveRegionMode.Polite
+private fun NoMusicAccessDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        text = { Text(stringResource(R.string.library_needs_permission)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onClose()
+                openScreen(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) // Android doesn't ask again after two refusals
+            }) { Text(stringResource(R.string.sync_camera_settings)) }
         },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
     )
-}
-
-@Composable
-internal fun StepText(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
-}
-
-@Composable
-internal fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    Button(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text) }
-}
-
-@Composable
-internal fun OtherButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onClick, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(text) }
 }
 
 /** Something is going on that can only be waited for or stopped. */
@@ -283,16 +295,6 @@ private fun WaitingStep(text: String, stopText: String, onStop: () -> Unit, modi
         TextButton(onClick = onStop) { Text(stopText) }
     }
 }
-
-internal fun openScreen(context: Context, intent: Intent) {
-    try {
-        context.startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        // A phone without that settings page: the text on screen says what to do.
-    }
-}
-
-// Not paired
 
 @Composable
 private fun StartStep(
@@ -362,193 +364,4 @@ private fun PairFailedStep(problem: LinkProblem, onRetry: () -> Unit, onCancel: 
         if (problem == LinkProblem.NoWifi) WifiSettingsButton()
         TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
     }
-}
-
-@Composable
-private fun WifiSettingsButton() {
-    val context = LocalContext.current
-    OtherButton(stringResource(R.string.sync_wifi_settings), { openScreen(context, Intent(Settings.ACTION_WIFI_SETTINGS)) })
-}
-
-/** What went wrong, and what to do about it. */
-internal class ProblemWords(@StringRes val title: Int, @StringRes val text: Int, val checks: List<Int> = emptyList())
-
-/** [pairing]: no device is paired yet, so the PC has to show a code as well. */
-internal fun problemWords(problem: LinkProblem, pairing: Boolean): ProblemWords = when (problem) {
-    LinkProblem.NoWifi -> ProblemWords(R.string.sync_problem_wifi, R.string.sync_problem_wifi_text)
-    LinkProblem.NotFound -> ProblemWords(
-        R.string.sync_problem_not_found, R.string.sync_problem_not_found_text,
-        listOfNotNull(
-            R.string.sync_check_open,
-            R.string.sync_check_code.takeIf { pairing },
-            R.string.sync_check_wifi,
-            R.string.sync_check_vpn,
-            R.string.sync_check_firewall,
-            R.string.sync_check_router,
-        ),
-    )
-    LinkProblem.WrongCode -> ProblemWords(R.string.sync_problem_wrong_code, R.string.sync_problem_wrong_code_text)
-    LinkProblem.Expired -> ProblemWords(R.string.sync_problem_expired, R.string.sync_problem_expired_text)
-    LinkProblem.NotAudioForge -> ProblemWords(R.string.sync_problem_other_code, R.string.sync_problem_other_code_text)
-    LinkProblem.UpdateHere -> ProblemWords(R.string.sync_problem_update_here, R.string.sync_problem_update_here_text)
-    LinkProblem.UpdateThere -> ProblemWords(R.string.sync_problem_update_there, R.string.sync_problem_update_there_text)
-    LinkProblem.NotPairedAnyMore -> ProblemWords(R.string.sync_problem_not_paired, R.string.sync_problem_not_paired_text)
-    LinkProblem.Lost -> ProblemWords(R.string.sync_problem_lost, R.string.sync_problem_lost_text)
-}
-
-@Composable
-private fun ProblemText(problem: LinkProblem, pairing: Boolean) {
-    val words = problemWords(problem, pairing)
-    StepTitle(stringResource(words.title), error = true)
-    StepText(stringResource(words.text))
-    words.checks.forEach { check ->
-        Row {
-            Text("•", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.width(20.dp).clearAndSetSemantics {})
-            Text(stringResource(check), style = MaterialTheme.typography.bodyLarge)
-        }
-    }
-}
-
-// Paired
-
-@Composable
-private fun HomeStep(
-    sync: SyncFeature,
-    name: String,
-    justPaired: Boolean,
-    onSync: () -> Unit,
-    onPairAnother: () -> Unit,
-    onOpenPage: (Page) -> Unit,
-    modifier: Modifier,
-) {
-    val container = LocalAppContainer.current
-    val store = container.store
-    val settings by store.settings.collectAsStateWithLifecycle()
-    val peer by sync.link.peer.collectAsStateWithLifecycle()
-    val problem by sync.pairing.problem.collectAsStateWithLifecycle()
-    val player by sync.remote.player.collectAsStateWithLifecycle()
-    var confirmForget by rememberSaveable { mutableStateOf(false) }
-    var confirmAnother by rememberSaveable { mutableStateOf(false) }
-    val connected = peer != null
-
-    Column(
-        modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 16.dp),
-    ) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column {
-                Text(name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                ) {
-                    val connecting = !connected && problem == null
-                    if (connecting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Icon(
-                        if (connected) AppIcons.CheckCircle else AppIcons.Info,
-                        contentDescription = null,
-                        tint = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(
-                            when {
-                                connected && justPaired -> R.string.sync_paired_now
-                                connected -> R.string.sync_connected
-                                connecting -> R.string.sync_connecting
-                                else -> R.string.sync_not_connected
-                            }
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-            val shown = problem
-            when {
-                connected -> {
-                    MainButton(stringResource(R.string.sync_now), onSync)
-                    StepText(stringResource(R.string.sync_now_note))
-                }
-                shown != null -> {
-                    ProblemText(shown, pairing = false)
-                    if (shown == LinkProblem.NotPairedAnyMore) MainButton(stringResource(R.string.sync_pair_again), onPairAnother)
-                    else MainButton(stringResource(R.string.sync_try_again), sync.pairing::connectNow)
-                    if (shown == LinkProblem.NoWifi) WifiSettingsButton()
-                }
-            }
-        }
-
-        // What it plays, also for a phone that plays nothing itself and so has no Now Playing.
-        if (player?.title?.isNotBlank() == true) {
-            GroupedHeader(stringResource(R.string.sync_playing_on, name))
-            RemotePlayerPanel(sync, name, Modifier.padding(horizontal = 16.dp))
-        }
-
-        Spacer(Modifier.size(16.dp))
-        SettingAnchor("sync.lists") {
-            SettingsSwitchRow(
-                label = stringResource(R.string.sync_lists),
-                info = stringResource(R.string.sync_lists_info),
-                checked = settings.syncLists,
-                onCheckedChange = { on -> store.update { it.copy(syncLists = on) } },
-            )
-        }
-        SettingAnchor("sync.control") {
-            SettingsSwitchRow(
-                label = stringResource(R.string.sync_allow_control),
-                info = stringResource(R.string.sync_allow_control_info, name),
-                checked = settings.syncAllowControl,
-                onCheckedChange = { on -> store.update { it.copy(syncAllowControl = on) } },
-            )
-        }
-        SettingsNote(stringResource(R.string.sync_tidy_first), Modifier.padding(top = 8.dp))
-        SettingsLinkRow(stringResource(R.string.cleanup_title)) { onOpenPage(Page.CleanUpNames) }
-        FlowRow(Modifier.padding(horizontal = 8.dp)) {
-            TextButton(onClick = { confirmAnother = true }) { Text(stringResource(R.string.sync_pair_other)) }
-            TextButton(onClick = { confirmForget = true }) {
-                Text(stringResource(R.string.sync_forget, name), color = MaterialTheme.colorScheme.error)
-            }
-        }
-    }
-
-    if (confirmForget) {
-        ConfirmDialog(
-            title = stringResource(R.string.sync_forget_title, name),
-            text = stringResource(R.string.sync_forget_text),
-            action = stringResource(R.string.sync_forget_action),
-            onConfirm = {
-                if (sync.pairing.state.value != PairState.Off) sync.pairing.stop()
-                sync.pairing.forget()
-            },
-            onClose = { confirmForget = false },
-        )
-    }
-    if (confirmAnother) {
-        ConfirmDialog(
-            title = stringResource(R.string.sync_pair_other),
-            text = stringResource(R.string.sync_replaces, name),
-            action = stringResource(R.string.sync_continue),
-            onConfirm = onPairAnother,
-            onClose = { confirmAnother = false },
-        )
-    }
-}
-
-@Composable
-internal fun ConfirmDialog(title: String, text: String, action: String, onConfirm: () -> Unit, onClose: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(title) },
-        text = { Text(text, Modifier.verticalScroll(rememberScrollState())) },
-        confirmButton = {
-            TextButton(onClick = {
-                onClose()
-                onConfirm()
-            }) { Text(action) }
-        },
-        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
-    )
 }

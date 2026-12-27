@@ -1,57 +1,28 @@
 package com.biasnil.audioforge.playback
 
 import android.content.Context
-import android.media.AudioManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
-import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import androidx.media3.extractor.metadata.icy.IcyInfo
-import androidx.media3.extractor.metadata.id3.InternalFrame
-import androidx.media3.extractor.metadata.id3.TextInformationFrame
-import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import com.biasnil.audioforge.audio.AudioEffectsProcessor
-import com.biasnil.audioforge.audio.ChannelSettings
-import com.biasnil.audioforge.audio.CorrectionSettings
-import com.biasnil.audioforge.audio.KaraokeSettings
 import com.biasnil.audioforge.audio.pitchFactor
-import com.biasnil.audioforge.audio.ToneParams
-import com.biasnil.audioforge.audio.ToneSettings
 import com.biasnil.audioforge.audio.VisualizerTap
-import com.biasnil.audioforge.audio.EqualizerSettings
-import com.biasnil.audioforge.audio.SpatialParams
-import com.biasnil.audioforge.audio.SpatialSettings
 import com.biasnil.audioforge.audio.dbToLinear
-import com.biasnil.audioforge.audio.parseReplayGainDb
 import com.biasnil.audioforge.data.AppSettings
 import com.biasnil.audioforge.data.AppStore
 import com.biasnil.audioforge.data.AnalysisStore
-import com.biasnil.audioforge.data.ListenTracker
-import com.biasnil.audioforge.data.PlayEntry
-import com.biasnil.audioforge.data.PlayKind
 import com.biasnil.audioforge.data.PlayLogStore
 import com.biasnil.audioforge.data.RadioStation
 import com.biasnil.audioforge.data.toTrack
-import com.biasnil.audioforge.data.SongAnalysis
 import com.biasnil.audioforge.data.SongDataStore
-import com.biasnil.audioforge.data.SurroundPreset
 import com.biasnil.audioforge.data.harmonicOrder
 import com.biasnil.audioforge.data.Track
 import kotlinx.coroutines.CoroutineScope
@@ -68,89 +39,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
-import kotlin.math.ceil
-
-sealed interface SleepTimer {
-    data object Off : SleepTimer
-    data class Minutes(val minutes: Int) : SleepTimer
-    data object EndOfTrack : SleepTimer
-}
-
-/** Off -> A marked -> looping A..B -> Off. */
-sealed interface AbRepeat {
-    data object Off : AbRepeat
-    data class ASet(val aMs: Long) : AbRepeat
-    data class Looping(val aMs: Long, val bMs: Long) : AbRepeat
-}
-
-/** A song that couldn't be played, for the message the UI shows. */
-sealed interface PlaybackError {
-    /** The song's title (or file name). */
-    val name: String
-
-    /** It was skipped and the next song is playing. */
-    data class Skipped(override val name: String) : PlaybackError
-
-    /** Playback stopped on it. */
-    data class Failed(override val name: String) : PlaybackError
-}
-
-/**
- * Where music really plays, when that's not (only) here: Sync's "Play on".
- * All but [chosen] are only called while this device follows the other's player.
- */
-interface PlayerRouting {
-    /**
-     * The user chose [index] of [tracks]. True if it plays on the other
-     * device; [loadPaused] then makes it this device's queue, for coming back.
-     */
-    fun chosen(tracks: List<Track>, index: Int, loadPaused: () -> Unit): Boolean
-    fun play()
-    fun pause()
-    fun toggle()
-    fun next()
-    fun previous()
-    fun seekTo(positionMs: Long)
-    fun cycleShuffle()
-    fun cycleRepeat()
-}
-
-/** What the UI shows about playback. The position isn't in here -- it's polled, see [PlaybackManager.positionMs]. */
-data class PlaybackState(
-    val current: Track? = null,
-    val isPlaying: Boolean = false,
-    val durationMs: Long = 0,
-    val shuffleMode: ShuffleMode = ShuffleMode.Off,
-    val repeatMode: RepeatMode = RepeatMode.Off,
-    /** 0-200; above 100 boosts. */
-    val volumePercent: Int = 100,
-    /** Playback speed (pitch is kept). */
-    val rate: Float = 1f,
-    val sleepTimer: SleepTimer = SleepTimer.Off,
-    /** System.currentTimeMillis() when a Minutes timer runs out. */
-    val sleepEndsAtMs: Long? = null,
-    val abRepeat: AbRepeat = AbRepeat.Off,
-    /** Radio: what the station says is playing (its ICY StreamTitle), if it says. */
-    val liveTitle: String? = null,
-) {
-    /** 10 minutes or more (audiobooks, mixes): ±15 s buttons, and the position is remembered. */
-    val isLongTrack: Boolean get() = durationMs >= PlaybackManager.LONG_TRACK_MS
-}
-
-/** The queue as the Up next screen shows it. */
-data class QueueSnapshot(
-    /** Oldest first, not counting [current]. */
-    val played: List<QueueEntry<Track>> = emptyList(),
-    val current: QueueEntry<Track>? = null,
-    /** In play order. In Random shuffle, only the songs added with Play next / Add to queue. */
-    val upcoming: List<QueueEntry<Track>> = emptyList(),
-    /** More songs follow [upcoming]: random picks, or Repeat All starting over. */
-    val continuesAfter: Boolean = false,
-    /** How many of [upcoming], from the start, were added with Play next / Add to queue ("Playing Next"). */
-    val queuedCount: Int = 0,
-    /** Where playback was started from ("Songs", an album's name...), for "Next From ...". */
-    val contextName: String? = null,
-)
 
 /**
  * The desktop's AudioEngine + queue handling. Two ExoPlayers stand in for
@@ -170,53 +58,25 @@ class PlaybackManager(
     private val queueStore: QueueStore,
     private val songData: SongDataStore,
     /** The listening log behind Settings -> Listening stats. */
-    private val playLog: PlayLogStore,
+    playLog: PlayLogStore,
     private val analysisStore: AnalysisStore,
     private val scope: CoroutineScope,
     /** Whether a song (by URI) is a podcast episode: those always resume and get marked played. */
     private val isPodcast: (String) -> Boolean = { false },
 ) {
     private val appContext: Context = context.applicationContext
-    private val equalizer = EqualizerSettings()
-    private val spatial = SpatialSettings()
-    private val correction = CorrectionSettings()
-    private val tone = ToneSettings()
-    private val karaoke = KaraokeSettings()
-    private val channelSettings = ChannelSettings()
+    private val sharedEffects = SharedEffects(appContext)
     /** Karaoke key change, as the players' pitch factor (1 = the song's own key). */
     private var pitch = 1f
-    private val audioManager = appContext.getSystemService(AudioManager::class.java)
-    /** The phone's media volume (0..1) the loudness was last set for. */
-    private var loudnessVolume = -1f
     /** Changes when Android's own spatial audio is switched on or off. */
     private var audioAttributes = audioAttributesFor(store.settings.value)
 
-    /** One player + its effects chain + what it's playing. */
-    private inner class Slot {
-        val effects = AudioEffectsProcessor(equalizer, spatial, correction, tone, karaoke, channelSettings)
-        val player: ExoPlayer = buildPlayer(appContext, effects, audioAttributes)
-        var track: Track? = null
-        var replayGainDb = 0f
-        var analysis: SongAnalysis? = null
-        /** Smart transitions: where the audio really starts and ends (silence skipped); else 0 / MAX. */
-        var beginMs = 0L
-        var endMs = Long.MAX_VALUE
-        /** Whether the player's silence skipping is on now (see [applySkipSilence]). */
-        var skipSilence = false
-        /** Beat-matched crossfade: this slot's tempo adjustment, eased back to 1 afterwards. */
-        var rateFactor = 1f
-
-        init {
-            player.addListener(SlotListener(this))
-        }
-    }
-
     /** The second slot is added by the first crossfade ([ensureIncoming]): most people never need it. */
-    private val slots = arrayListOf(Slot())
+    private val slots = arrayListOf(newSlot())
     private var activeIndex = 0
-    private val active: Slot get() = slots[activeIndex]
+    private val active: PlayerSlot get() = slots[activeIndex]
     /** Only once there has been a crossfade. */
-    private val incoming: Slot get() = slots[1 - activeIndex]
+    private val incoming: PlayerSlot get() = slots[1 - activeIndex]
     private var crossfading = false
     /** This crossfade's length, in real time. */
     private var fadeLengthMs = 0f
@@ -230,17 +90,10 @@ class PlaybackManager(
     private var contextName: String? = null
 
     private var rate = 1f
-    private var sleepTimer: SleepTimer = SleepTimer.Off
-    private var sleepEndsAtMs: Long? = null
-    /** The sleep timer's fade-out, applied on top of the volume. */
-    private var sleepVolume = 1f
+    private val sleep = SleepTimerFade { slots.forEach(::applyGain) }
     private var abRepeat: AbRepeat = AbRepeat.Off
-    /** The track whose play has been counted (once per time it's played). */
-    private var countedUri: String? = null
-    /** How long the current song has really been heard, for the listening log. */
-    private val listening = ListenTracker()
-    private var lastListenTickMs = 0L
-    private var lastListenCheckpointMs = 0L
+    private val listening = ListeningLog(playLog, songData, isPodcast)
+    private val longTrackPositions = LongTrackPositions(store, songData, isPodcast)
     /** The settings last applied (declared before init, which applies the first ones). */
     private var appliedSettings: AppSettings? = null
     /** Songs that failed in a row (skipping stops after a run of them, so a dead queue can't spin). */
@@ -266,12 +119,9 @@ class PlaybackManager(
     /** Spectrum of what's being heard, for the Now Playing visualizer. */
     val visualizer = VisualizerTap()
 
-    private val bitPerfect = BitPerfectOutput(appContext) { updateBitPerfect() }
-    private val _bitPerfectState = MutableStateFlow<BitPerfectState>(BitPerfectState.Off)
+    private val bitPerfect = BitPerfectSwitch(appContext) { updateBitPerfect() }
     /** Effects -> USB DAC: whether the music goes out bit-perfect now, and if not, why. */
-    val bitPerfectState: StateFlow<BitPerfectState> = _bitPerfectState.asStateFlow()
-    /** The sample rate / channels bit-perfect output was last decided for. */
-    private var bitPerfectFormat: Pair<Int, Int>? = null
+    val bitPerfectState: StateFlow<BitPerfectState> = bitPerfect.state
 
     private val _state = MutableStateFlow(PlaybackState(volumePercent = volumePercent))
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -320,7 +170,7 @@ class PlaybackManager(
 
     private fun needsFastTick(): Boolean =
         slots.any { it.player.isPlaying || it.player.playWhenReady && it.player.playbackState == Player.STATE_BUFFERING } ||
-            crossfading || active.rateFactor != 1f || beatStartJob?.isActive == true || sleepVolume != 1f
+            crossfading || active.rateFactor != 1f || beatStartJob?.isActive == true || sleep.volume != 1f
 
     // Transport
 
@@ -338,10 +188,9 @@ class PlaybackManager(
     }
 
     /**
-     * A song found by searching: plays at once, and the queue goes on after
-     * it. Without music in the queue, it starts [library] (the whole song
-     * list) from that song, as a tap without a search does: a book or an
-     * episode wouldn't go on where it was left, but with its next part.
+     * A song found by searching: plays at once, and the queue goes on after it.
+     * Without music there, [library] (the whole song list) plays from that song:
+     * a book or episode would go on with its next part, not where it was left.
      */
     fun playFound(track: Track, library: List<Track>, from: String? = null) {
         val index = library.indexOfFirst { it.uri == track.uri }
@@ -379,7 +228,7 @@ class PlaybackManager(
         contextName = from
         if (inOrder) queue.setShuffleMode(ShuffleMode.Off)
         queue.setQueue(tracks, startIndex)
-        // 0 = where the song was left, for those that resume (see resumePositionFor).
+        // 0 = where the song was left, for those that resume (see LongTrackPositions).
         queue.currentItem?.let { load(it, startMs, play, exactStart) }
     }
 
@@ -470,15 +319,11 @@ class PlaybackManager(
     /** Playback speed; the pitch stays the same. */
     fun setRate(newRate: Float) {
         rate = newRate.coerceIn(0.25f, 4f)
-        slots.forEach(::applyRate)
-        updateBitPerfect()
-        publish()
+        playRateChanged()
     }
 
     fun setSleepTimer(timer: SleepTimer) {
-        sleepTimer = timer
-        sleepEndsAtMs = (timer as? SleepTimer.Minutes)?.let { System.currentTimeMillis() + it.minutes * 60_000L }
-        setSleepVolume(1f)
+        sleep.start(timer)
         wakeTick()
         if (timer == SleepTimer.EndOfTrack && crossfading) {
             // Stop after the song that's playing: don't hand over to the next one.
@@ -488,11 +333,10 @@ class PlaybackManager(
         publish()
     }
 
-    /** Measure the spectrum only while the visualizer is on screen (it costs a little CPU per sample). */
     private var visualizerUsers = 0
 
     /**
-     * The spectrum is only measured while something shows it: Now Playing's
+     * The spectrum costs CPU per sample, so it's only measured while something shows it: Now Playing's
      * visualizer and the Settings previews each acquire it while on screen
      * and release it after, so one closing doesn't switch it off for the other.
      */
@@ -519,12 +363,7 @@ class PlaybackManager(
     /** Off -> mark A (here) -> mark B (here; loops A..B) -> off. */
     fun cycleAbRepeat() {
         if (active.track == null || following != null) return
-        val now = active.player.currentPosition
-        abRepeat = when (val ab = abRepeat) {
-            AbRepeat.Off -> AbRepeat.ASet(now)
-            is AbRepeat.ASet -> if (now > ab.aMs + 1_000) AbRepeat.Looping(ab.aMs, now) else AbRepeat.Off
-            is AbRepeat.Looping -> AbRepeat.Off
-        }
+        abRepeat = abRepeat.next(active.player.currentPosition)
         if (abRepeat is AbRepeat.Looping && crossfading) {
             abortHandOff()
             queue.cancelPendingNext()
@@ -694,7 +533,7 @@ class PlaybackManager(
         active.player.pause()
         rememberLongTrackPosition()
         abRepeat = AbRepeat.Off
-        following = Following(heldForEdit?.positionMs ?: active.player.currentPosition, countedUri)
+        following = Following(heldForEdit?.positionMs ?: active.player.currentPosition, listening.countedUri)
         playRateChanged()
     }
 
@@ -703,10 +542,7 @@ class PlaybackManager(
         val follow = following ?: return
         val loaded = follow.track?.uri == track.uri && active.player.mediaItemCount > 0 &&
             active.player.playbackState != Player.STATE_IDLE
-        // The leader goes on a little before this player has reached the end itself.
-        val timerDue = play && sleepTimer == SleepTimer.EndOfTrack && follow.track != null && follow.track?.uri != track.uri &&
-            // Not known while a song is still being opened: then it hasn't come near its end.
-            active.player.knownDurationMs?.let { it - active.player.currentPosition < TIMER_MARGIN_MS } == true
+        val timerDue = play && isEndOfSongTimerDue(follow, track)
         follow.track = track
         if (loaded) {
             if (!play) active.player.pause()
@@ -720,6 +556,14 @@ class PlaybackManager(
             setSleepTimer(SleepTimer.Off)
             pause() // on both, as when the timer ends on the leader
         }
+    }
+
+    /** The leader goes on to [next] a little before this player has reached the end itself. */
+    private fun isEndOfSongTimerDue(follow: Following, next: Track): Boolean {
+        if (sleep.timer != SleepTimer.EndOfTrack || follow.track == null || follow.track?.uri == next.uri) return false
+        // Not known while a song is still being opened: then it hasn't come near its end.
+        val length = active.player.knownDurationMs ?: return false
+        return length - active.player.currentPosition < TIMER_MARGIN_MS
     }
 
     /** Pauses only here; at [positionMs], if given. */
@@ -750,11 +594,10 @@ class PlaybackManager(
         val own = queue.currentItem
         if (own != null) {
             load(own, follow.ownPositionMs, play = false, exactStart = true)
-            countedUri = follow.ownCountedUri // the same play goes on
+            listening.countedUri = follow.ownCountedUri // the same play goes on
         } else {
             active.player.pause()
-            active.player.stop()
-            active.player.clearMediaItems()
+            active.clearPlayer()
             publish()
         }
     }
@@ -762,8 +605,7 @@ class PlaybackManager(
     private fun forgetFollowing() {
         if (following == null) return
         // Closes its play in the log; without a track, nothing of it is saved as the user's own.
-        val heard = listening.finish()
-        if (heard != null) playLog.append(heard) else playLog.checkpoint(null)
+        listening.finish()
         following = null
         active.track = null
         playRateChanged()
@@ -826,8 +668,7 @@ class PlaybackManager(
         if (active.track?.uri != uri) return null
         abortHandOff()
         val hold = FileEditHold(uri, heldForEdit?.positionMs ?: active.player.currentPosition)
-        active.player.stop()
-        active.player.clearMediaItems()
+        active.clearPlayer()
         fileEdit = hold
         return hold
     }
@@ -858,14 +699,14 @@ class PlaybackManager(
             // The other device chooses what's next; here, the end of the song is the end.
             if (follow.finishing) {
                 endFollowing()
-            } else if (sleepTimer == SleepTimer.EndOfTrack) {
+            } else if (sleep.timer == SleepTimer.EndOfTrack) {
                 setSleepTimer(SleepTimer.Off)
                 pause()
             }
             return
         }
         if (queue.isEmpty) return
-        if (fromAutoAdvance && sleepTimer == SleepTimer.EndOfTrack) {
+        if (fromAutoAdvance && sleep.timer == SleepTimer.EndOfTrack) {
             // Sleep timer "end of current song": stop here, rewound.
             setSleepTimer(SleepTimer.Off)
             active.player.pause()
@@ -873,8 +714,8 @@ class PlaybackManager(
             return
         }
         if (fromAutoAdvance && queue.repeatMode == RepeatMode.One) {
-            countedUri = null // each repeat counts as a play
-            startListening()
+            listening.countedUri = null // each repeat counts as a play
+            active.track?.let(listening::start)
             active.player.seekTo(active.beginMs)
             active.player.play()
             return
@@ -894,14 +735,11 @@ class PlaybackManager(
         val slot = active
         // Back to a song whose file is still being rewritten: resumeAfterFileEdit loads it.
         val edit = fileEdit?.takeIf { it.uri == track.uri && !it.isOverdue }
-        if (edit != null) {
-            slot.player.stop()
-            slot.player.clearMediaItems()
-        }
+        if (edit != null) slot.clearPlayer()
         prepareSlot(slot, track)
         songStarted()
         slot.player.volume = 1f
-        val start = if (startMs == 0L && !exactStart) resumePositionFor(track) ?: slot.beginMs else startMs
+        val start = if (startMs == 0L && !exactStart) longTrackPositions.resumePositionFor(track) ?: slot.beginMs else startMs
         if (edit != null) {
             edit.positionMs = start
         } else {
@@ -914,7 +752,7 @@ class PlaybackManager(
     }
 
     /** Sets [slot] up for [track]: its analysis, silence trim (smart transitions), normal speed, gain. */
-    private fun prepareSlot(slot: Slot, track: Track) {
+    private fun prepareSlot(slot: PlayerSlot, track: Track) {
         slot.track = track
         slot.replayGainDb = 0f // until this file's tags are read, see onTracksChanged
         slot.analysis = analysisStore.analysisFor(track)
@@ -922,36 +760,22 @@ class PlaybackManager(
         slot.effects.heardSound = false
         applyRate(slot)
         applySkipSilence(slot)
-        applyTrim(slot)
+        // Following, the other device's positions count from the real start.
+        slot.trimTo(slot.analysis.takeIf { following == null && store.settings.value.smartEnabled })
         applyGain(slot)
     }
 
-    /** Smart transitions: skip the silence at the start and end of the song. */
-    private fun applyTrim(slot: Slot) {
-        slot.beginMs = 0L
-        slot.endMs = Long.MAX_VALUE
-        if (following != null) return // the other device's positions count from the real start
-        val analysis = slot.analysis ?: return
-        if (!store.settings.value.smartEnabled) return
-        if (analysis.audioStartMs > 300) slot.beginMs = (analysis.audioStartMs - 50).coerceAtLeast(0)
-        if (analysis.audioEndMs < analysis.durationMs - 300) slot.endMs = analysis.audioEndMs + 100
-        if (slot.endMs <= slot.beginMs + 1_000) {
-            slot.beginMs = 0L
-            slot.endMs = Long.MAX_VALUE
-        }
-    }
-
-    private fun applyRate(slot: Slot) {
+    private fun applyRate(slot: PlayerSlot) {
         slot.player.playbackParameters = PlaybackParameters(playRate * slot.rateFactor, pitch)
     }
 
-    private fun effectiveRate(slot: Slot): Float = playRate * slot.rateFactor
+    private fun effectiveRate(slot: PlayerSlot): Float = playRate * slot.rateFactor
 
     private fun songStarted() {
-        countedUri = null
+        listening.countedUri = null
         abRepeat = AbRepeat.Off
         setLiveTitle(null)
-        startListening()
+        active.track?.let(listening::start)
     }
 
     private fun setLiveTitle(title: String?) {
@@ -961,51 +785,18 @@ class PlaybackManager(
         publish()
     }
 
-    /** Logs the song before (if it counted as a play) and starts timing the current one. */
-    private fun startListening() {
-        val track = active.track ?: return
-        val entry = PlayEntry(
-            uri = track.uri,
-            title = track.title,
-            artist = track.artist,
-            album = track.album,
-            startedAtMs = System.currentTimeMillis(),
-            listenedMs = 0,
-            kind = when {
-                track.isRadio -> PlayKind.Radio
-                isPodcast(track.uri) -> PlayKind.Podcast
-                else -> PlayKind.Music
-            },
-        )
-        val finished = listening.start(entry, track.durationMs)
-        if (finished != null) playLog.append(finished) else playLog.checkpoint(null)
-    }
-
     private fun tick() {
         val now = System.currentTimeMillis()
-        applyTone(store.settings.value)
-        slots.forEach(::applySkipSilence)
-        // The song's format is only known once its audio starts; check whenever it changes.
-        if (store.settings.value.bitPerfectUsb) {
-            val format = active.player.audioFormat
-            if (format != null && format.sampleRate to format.channelCount != bitPerfectFormat) updateBitPerfect()
-        }
-        sleepEndsAtMs?.let { end ->
-            if (now >= end) {
-                pause()
-                setSleepTimer(SleepTimer.Off)
-            }
+        followOutputChanges()
+        if (sleep.hasRunOut(now)) {
+            pause()
+            setSleepTimer(SleepTimer.Off)
         }
 
         val player = active.player
-        // Listening time, in real time (100 ms ticks; a stalled tick adds at most a second).
-        if (player.isPlaying) listening.listened(now - lastListenTickMs)
-        lastListenTickMs = now
+        listening.tick(now, player.isPlaying)
         val track = active.track ?: return
-        if (now - lastListenCheckpointMs >= LISTEN_CHECKPOINT_MS) {
-            lastListenCheckpointMs = now
-            listening.counted?.let(playLog::checkpoint)
-        }
+        listening.saveCheckpointIfDue(now)
         // Radio is live: no position to save, no play count, no crossfade or end. Only the sleep timer's fade.
         if (track.isRadio) {
             updateSleepFade(player.currentPosition, Long.MAX_VALUE)
@@ -1017,47 +808,61 @@ class PlaybackManager(
 
         if (following != null) {
             // Joined somewhere in the song, so only what was really heard counts; and the position isn't the user's own.
-            if (listening.counted != null && countedUri != track.uri) {
-                countedUri = track.uri
-                songData.recordPlay(track.uri)
-            }
+            listening.countIfHeard(track)
             updateSleepFade(cursor, length)
             return
         }
-
-        // While playing, remember the position every few seconds in case the app is killed.
-        if (player.isPlaying && now - lastPositionSaveMs >= POSITION_SAVE_INTERVAL_MS) {
-            lastPositionSaveMs = now
-            queueStore.savePosition(track.uri, cursor)
-            rememberLongTrackPosition()
-        }
-        if (player.isPlaying) {
-            val ab = abRepeat
-            if (ab is AbRepeat.Looping && cursor >= ab.bMs) player.seekTo(ab.aMs)
-            countPlayIfDue(track, cursor, length)
-            if (length > 0 && cursor >= length - PODCAST_PLAYED_WITHIN_MS && isPodcast(track.uri)) {
-                songData.setPlayed(track.uri, true)
-            }
-        }
+        savePositionIfDue(now, track, cursor)
+        if (player.isPlaying) trackProgress(track, cursor, length)
         updateSleepFade(cursor, length)
-
         if (crossfading) {
             updateCrossfade(cursor, length)
             return
         }
-        // Glide back to normal speed after a beat-matched crossfade.
-        if (active.rateFactor != 1f) {
-            val difference = 1f - active.rateFactor
-            active.rateFactor = if (abs(difference) < 0.002f) 1f else active.rateFactor + difference * 0.06f
-            applyRate(active)
+        easeRateBack()
+        if (player.isPlaying) approachEnd(cursor, length)
+    }
+
+    private fun followOutputChanges() {
+        val settings = store.settings.value
+        sharedEffects.updateTone(settings)
+        slots.forEach(::applySkipSilence)
+        // The song's format is only known once its audio starts.
+        if (settings.bitPerfectUsb && bitPerfect.isUndecidedFor(active.player.audioFormat)) updateBitPerfect()
+    }
+
+    /** While playing, remembers the position every few seconds in case the app is killed. */
+    private fun savePositionIfDue(now: Long, track: Track, cursor: Long) {
+        if (!active.player.isPlaying || now - lastPositionSaveMs < POSITION_SAVE_INTERVAL_MS) return
+        lastPositionSaveMs = now
+        queueStore.savePosition(track.uri, cursor)
+        rememberLongTrackPosition()
+    }
+
+    private fun trackProgress(track: Track, cursor: Long, length: Long) {
+        val ab = abRepeat
+        if (ab is AbRepeat.Looping && cursor >= ab.bMs) active.player.seekTo(ab.aMs)
+        listening.countAtPosition(track, cursor, length)
+        if (length > 0 && cursor >= length - PODCAST_PLAYED_WITHIN_MS && isPodcast(track.uri)) {
+            songData.setPlayed(track.uri, true)
         }
-        if (!player.isPlaying) return
+    }
+
+    /** Glides back to normal speed after a beat-matched crossfade. */
+    private fun easeRateBack() {
+        if (active.rateFactor == 1f) return
+        val difference = 1f - active.rateFactor
+        active.rateFactor = if (abs(difference) < 0.002f) 1f else active.rateFactor + difference * 0.06f
+        applyRate(active)
+    }
+
+    private fun approachEnd(cursor: Long, length: Long) {
         // Smart transitions: the trimmed end (silence after the music) counts as the end.
         if (active.endMs < length - 300 && cursor >= active.endMs) {
-            if (gaplessQueued) player.seekToNextMediaItem() else advance(fromAutoAdvance = true)
+            if (gaplessQueued) active.player.seekToNextMediaItem() else advance(fromAutoAdvance = true)
             return
         }
-        if (sleepTimer != SleepTimer.EndOfTrack && abRepeat == AbRepeat.Off && queue.repeatMode != RepeatMode.One) {
+        if (sleep.timer != SleepTimer.EndOfTrack && abRepeat == AbRepeat.Off && queue.repeatMode != RepeatMode.One) {
             prepareHandOff(cursor, length)
         }
     }
@@ -1080,24 +885,10 @@ class PlaybackManager(
         val current = active.track ?: return
 
         // Bit-perfect output can't mix two songs: they play gapless instead.
-        var useCrossfade = settings.crossfadeEnabled && _bitPerfectState.value !is BitPerfectState.Active && length > fade * 2
-        // Smart: consecutive songs of the same album stay gapless (live albums, DJ mixes). The
-        // artist must match too: untagged songs get their folder's name as album ("Music").
-        if (useCrossfade && settings.smartEnabled && current.album.isNotBlank() &&
-            current.album.trim().equals(next.album.trim(), ignoreCase = true) &&
-            current.artist.trim().equals(next.artist.trim(), ignoreCase = true)
-        ) {
-            useCrossfade = false
-        }
+        val useCrossfade = settings.crossfadeEnabled && !bitPerfect.isActive && length > fade * 2 &&
+            !(settings.smartEnabled && isSameAlbum(current, next))
         if (useCrossfade) {
-            var fadeLength = fade
-            // Smart: a long fade-out at the end becomes the crossfade.
-            if (settings.smartEnabled) {
-                active.analysis?.let { analysis ->
-                    val outro = end - analysis.outroStartMs
-                    if (outro > fade) fadeLength = minOf(outro.toFloat(), fade * 2, 12_000f)
-                }
-            }
+            val fadeLength = if (settings.smartEnabled) smartFadeLength(fade, end) else fade
             if (remaining <= fadeLength) startCrossfade(next, fadeLength)
         } else if (remaining <= GAPLESS_QUEUE_AHEAD_MS) {
             // Queued well ahead, so the player has the next file open in time.
@@ -1107,14 +898,26 @@ class PlaybackManager(
         }
     }
 
+    /**
+     * Songs of the same album stay gapless (live albums, DJ mixes). The artist
+     * must match too: untagged songs get their folder's name as album ("Music").
+     */
+    private fun isSameAlbum(current: Track, next: Track): Boolean =
+        current.album.isNotBlank() &&
+            current.album.trim().equals(next.album.trim(), ignoreCase = true) &&
+            current.artist.trim().equals(next.artist.trim(), ignoreCase = true)
+
+    private fun smartFadeLength(fade: Float, end: Long): Float {
+        val analysis = active.analysis ?: return fade
+        val outro = end - analysis.outroStartMs
+        return if (outro > fade) minOf(outro.toFloat(), fade * 2, 12_000f) else fade
+    }
+
     /** The gapless hand-off happened: the active player moved on to the queued song. */
     private fun completeGapless() {
         gaplessQueued = false
         val slot = active
-        // The song that just ended played to its end: nothing to resume.
-        slot.track?.let { finished ->
-            if (finished.durationMs >= LONG_TRACK_MS || isPodcast(finished.uri)) songData.setResumePosition(finished.uri, null)
-        }
+        slot.track?.let(longTrackPositions::clearFinished)
         queue.commitPendingNext()
         val track = queue.currentItem ?: return
         prepareSlot(slot, track)
@@ -1135,46 +938,12 @@ class PlaybackManager(
         if (after < player.mediaItemCount) player.removeMediaItems(after, player.mediaItemCount)
     }
 
-    /** Counts a play once half the song (or 4 minutes) has been heard. */
-    private fun countPlayIfDue(track: Track, cursor: Long, length: Long) {
-        if (countedUri == track.uri) return
-        val needed = (length / 2).coerceIn(1_000L, 240_000L)
-        if (cursor >= needed) {
-            countedUri = track.uri
-            songData.recordPlay(track.uri)
-        }
-    }
-
-    /** Fades out over the last 30 s of a sleep timer (last 10 s of the song for "end of song"). */
     private fun updateSleepFade(cursor: Long, length: Long) {
-        var volume = 1f
-        if (store.settings.value.sleepFadeOut && active.player.isPlaying) {
-            val end = sleepEndsAtMs
-            if (end != null) {
-                volume = ((end - System.currentTimeMillis()) / 30_000f).coerceIn(0f, 1f)
-            } else if (sleepTimer == SleepTimer.EndOfTrack) {
-                volume = ((length - cursor) / playRate / 10_000f).coerceIn(0f, 1f)
-            }
-        }
-        setSleepVolume(volume)
+        sleep.updateFade(
+            fading = store.settings.value.sleepFadeOut && active.player.isPlaying,
+            songLeftMs = (length - cursor) / playRate,
+        )
     }
-
-    private fun setSleepVolume(volume: Float) {
-        if (abs(volume - sleepVolume) < 0.005f && (volume != 1f || sleepVolume == 1f)) return
-        sleepVolume = volume
-        slots.forEach(::applyGain)
-    }
-
-    /** Where a long track (or any podcast episode) was left, if it should continue from there. */
-    private fun resumePositionFor(track: Track): Long? {
-        if (!remembersPosition(track.uri, track.durationMs)) return null
-        val saved = songData.statsFor(track.uri).resumePositionMs ?: return null
-        return saved.takeIf { it > 15_000 && it < track.durationMs - 30_000 }
-    }
-
-    /** Podcasts always continue where they were left; other songs if they're long and the setting is on. */
-    private fun remembersPosition(uri: String, durationMs: Long): Boolean =
-        isPodcast(uri) || (store.settings.value.rememberLongTrackPosition && durationMs >= LONG_TRACK_MS)
 
     /** Saves (or clears, near the start or end) the position of the long track or episode that's playing. */
     private fun rememberLongTrackPosition() {
@@ -1182,10 +951,14 @@ class PlaybackManager(
         if (following != null) return
         if (heldForEdit != null) return // the empty player is at 0; saved when it was stopped
         val duration = active.player.knownDurationMs ?: track.durationMs
-        if (!remembersPosition(track.uri, duration)) return
-        val position = active.player.currentPosition
-        val keep = position > 15_000 && position < duration - 30_000
-        songData.setResumePosition(track.uri, if (keep) position else null)
+        longTrackPositions.save(track.uri, active.player.currentPosition, duration)
+    }
+
+    private fun newSlot(): PlayerSlot {
+        val effects = sharedEffects.newProcessor()
+        return PlayerSlot(effects, buildPlayer(appContext, effects, audioAttributes)).also {
+            it.player.addListener(SlotListener(it))
+        }
     }
 
     /**
@@ -1193,11 +966,11 @@ class PlaybackManager(
      * so far set on the slots there were; the audio attributes come with the
      * player, and rate, silence skipping and gain with [prepareSlot].
      */
-    private fun ensureIncoming(): Slot {
+    private fun ensureIncoming(): PlayerSlot {
         if (slots.size == 1) {
-            slots += Slot().apply {
+            slots += newSlot().apply {
                 effects.limiterEnabled = store.settings.value.limiterEnabled
-                effects.bypass = _bitPerfectState.value is BitPerfectState.Active
+                effects.bypass = bitPerfect.isActive
             }
         }
         return incoming
@@ -1210,7 +983,7 @@ class PlaybackManager(
         var startMs = slot.beginMs
         var waitMs = 0L
         if (store.settings.value.beatMatchEnabled) {
-            beatMatch(slot)?.let { match ->
+            matchBeats(slot)?.let { match ->
                 slot.rateFactor = match.rateFactor
                 applyRate(slot)
                 startMs = match.startMs
@@ -1223,48 +996,29 @@ class PlaybackManager(
         slot.player.prepare()
         fadeLengthMs = maxOf(fadeLength, 1_000f)
         crossfading = true
-        if (waitMs <= 0) {
-            slot.player.play()
-        } else {
-            // Start on the outgoing song's beat: once the player is ready, wait out the rest.
-            val target = SystemClock.elapsedRealtime() + waitMs
-            beatStartJob = scope.launch {
-                while (slot.player.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < target) delay(5)
-                delay((target - SystemClock.elapsedRealtime()).coerceAtLeast(0))
-                if (crossfading && slot === incoming && active.player.playWhenReady) slot.player.play()
-            }
+        if (waitMs <= 0) slot.player.play() else playOnBeat(slot, waitMs)
+    }
+
+    /** Starts [slot] on the outgoing song's beat: once the player is ready, waits out the rest. */
+    private fun playOnBeat(slot: PlayerSlot, waitMs: Long) {
+        val target = SystemClock.elapsedRealtime() + waitMs
+        beatStartJob = scope.launch {
+            while (slot.player.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < target) delay(5)
+            delay((target - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+            if (crossfading && slot === incoming && active.player.playWhenReady) slot.player.play()
         }
     }
 
-    private class BeatMatch(val rateFactor: Float, val startMs: Long, val waitMs: Long)
-
-    /**
-     * Beat-matched crossfade: the next song's tempo is adjusted to this one's
-     * (if they're within 8%, counting half/double time) and it starts on its
-     * first beat on one of this song's beats. null when either song's beat
-     * isn't reliable. ExoPlayer can't start on an exact sample the way iOS
-     * schedules it, so the start is timed from here (within a few ms).
-     */
-    private fun beatMatch(slot: Slot): BeatMatch? {
+    private fun matchBeats(slot: PlayerSlot): BeatMatch? {
         val outgoing = active.analysis ?: return null
-        val incomingAnalysis = slot.analysis ?: return null
-        if (!outgoing.isBeatReliable || !incomingAnalysis.isBeatReliable) return null
-        val outBpm = outgoing.bpm ?: return null
-        val inBpm = incomingAnalysis.bpm ?: return null
-        val outPeriod = outgoing.beatPeriodMs ?: return null
-        val inPeriod = incomingAnalysis.beatPeriodMs ?: return null
-        val ratio = listOf(outBpm / inBpm, outBpm * 2 / inBpm, outBpm / (inBpm * 2)).minBy { abs(it - 1) }
-        if (abs(ratio - 1) > 0.08) return null
-
-        // This song's next beat, far enough away for the next song's player to get ready.
-        val now = active.player.currentPosition.toDouble()
-        var beatTime = outgoing.firstBeatMs + ceil((now - outgoing.firstBeatMs) / outPeriod) * outPeriod
-        while (beatTime - now < BEAT_START_LEAD_MS) beatTime += outPeriod
-        val waitMs = ((beatTime - now) / effectiveRate(active)).toLong()
-        // The next song's first beat at or after where its audio starts.
-        val skipped = maxOf(0.0, ceil((slot.beginMs - incomingAnalysis.firstBeatMs) / inPeriod))
-        val startMs = maxOf(0.0, incomingAnalysis.firstBeatMs + skipped * inPeriod).toLong()
-        return BeatMatch(ratio.toFloat(), startMs, waitMs)
+        val next = slot.analysis ?: return null
+        return beatMatch(
+            outgoing = outgoing,
+            positionMs = active.player.currentPosition,
+            rate = effectiveRate(active),
+            incoming = next,
+            incomingBeginMs = slot.beginMs,
+        )
     }
 
     private fun updateCrossfade(cursor: Long, length: Long) {
@@ -1295,10 +1049,7 @@ class PlaybackManager(
         active.player.setAudioAttributes(audioAttributes, true)
         active.player.volume = 1f
         old.player.setAudioAttributes(audioAttributes, false)
-        old.player.stop()
-        old.player.clearMediaItems()
-        old.track = null
-        old.analysis = null
+        old.unload()
         old.rateFactor = 1f
         applyRate(old)
 
@@ -1325,52 +1076,45 @@ class PlaybackManager(
         crossfading = false
         beatStartJob?.cancel()
         beatStartJob = null
-        incoming.player.stop()
-        incoming.player.clearMediaItems()
-        incoming.track = null
-        incoming.analysis = null
+        incoming.unload()
         active.player.volume = 1f
     }
 
     private fun applyAudioSettings(settings: AppSettings) {
         val old = appliedSettings
         appliedSettings = settings
-        correction.update(settings.headphoneCorrection)
-        karaoke.update(settings.karaokeVocalRemovalPercent / 100f)
-        channelSettings.update(settings.monoAudio, settings.balancePercent / 100f)
-        val newPitch = pitchFactor(settings.karaokeKeySemitones)
-        if (newPitch != pitch) {
-            pitch = newPitch
-            slots.forEach(::applyRate)
-        }
-        loudnessVolume = -1f // the tone is set again below
-        applyTone(settings)
+        sharedEffects.updateCorrectionAndChannels(settings)
+        applyPitch(settings)
+        sharedEffects.updateTone(settings, force = true)
         slots.forEach { it.effects.limiterEnabled = settings.limiterEnabled }
-        equalizer.update(settings.eqEnabled, settings.eqBandGainsDb)
-        spatial.update(
-            SpatialParams(
-                surround = settings.surroundPreset,
-                surroundAmount = settings.surroundAmountPercent / 100f,
-                width = settings.stereoWidthPercent / 100f,
-                reverb = settings.reverbPreset,
-                reverbMix = settings.reverbMixPercent / 100f,
-            )
-        )
-        val attributes = audioAttributesFor(settings)
-        if (attributes != audioAttributes) {
-            audioAttributes = attributes
-            // Only the active player holds audio focus (see the crossfade hand-off).
-            slots.forEach { it.player.setAudioAttributes(attributes, it === active) }
-        }
+        sharedEffects.updateEqualizerAndSpace(settings)
+        applyAudioAttributes(settings)
         slots.forEach(::applyGain)
         updateBitPerfect()
+        applyTransitionSettings(old, settings)
+    }
+
+    private fun applyPitch(settings: AppSettings) {
+        val newPitch = pitchFactor(settings.karaokeKeySemitones)
+        if (newPitch == pitch) return
+        pitch = newPitch
+        slots.forEach(::applyRate)
+    }
+
+    private fun applyAudioAttributes(settings: AppSettings) {
+        val attributes = audioAttributesFor(settings)
+        if (attributes == audioAttributes) return
+        audioAttributes = attributes
+        // Only the active player holds audio focus (see the crossfade hand-off).
+        slots.forEach { it.player.setAudioAttributes(attributes, it === active) }
+    }
+
+    private fun applyTransitionSettings(old: AppSettings?, settings: AppSettings) {
         if (!settings.crossfadeEnabled && crossfading) abortHandOff()
-        if (old != null && (old.smartEnabled != settings.smartEnabled)) {
-            // Trim points only change for songs loaded from now on; the current one keeps its own.
-            if (!crossfading) {
-                abortHandOff()
-                queue.cancelPendingNext()
-            }
+        // Trim points only change for songs loaded from now on; the current one keeps its own.
+        if (old != null && old.smartEnabled != settings.smartEnabled && !crossfading) {
+            abortHandOff()
+            queue.cancelPendingNext()
         }
         if (old == null || old.harmonicEnabled != settings.harmonicEnabled) {
             queue.smartOrder = if (settings.harmonicEnabled) {
@@ -1385,7 +1129,7 @@ class PlaybackManager(
      * their first sound and in their last [SONG_END_SILENCE_MS] (a pause
      * mid-song is part of the music). Radio never. Checked on every tick.
      */
-    private fun applySkipSilence(slot: Slot) {
+    private fun applySkipSilence(slot: PlayerSlot) {
         val settings = store.settings.value
         val track = slot.track
         val skip = when {
@@ -1398,66 +1142,39 @@ class PlaybackManager(
                 length - slot.player.currentPosition < SONG_END_SILENCE_MS
             }
         }
-        if (skip == slot.skipSilence) return
-        slot.skipSilence = skip
-        slot.player.skipSilenceEnabled = skip
+        slot.skipSilence(skip)
     }
 
-    /**
-     * Bit-perfect USB output: asked for whenever it's on, a USB DAC offers
-     * it for the song's format, and nothing would change the sound anyway
-     * (speed 1x, key 0); the effects are then bypassed on both players.
-     */
+    /** Bit-perfect USB output, if it can be; the effects are then bypassed on both players. */
     private fun updateBitPerfect() {
-        val settings = store.settings.value
-        val format = active.player.audioFormat
-        bitPerfectFormat = format?.let { it.sampleRate to it.channelCount }
-        val state = when {
-            !settings.bitPerfectUsb -> BitPerfectState.Off
-            !bitPerfect.hasDevice() -> BitPerfectState.NoDevice
-            playRate != 1f || pitch != 1f -> BitPerfectState.Blocked
-            format == null || format.sampleRate <= 0 -> _bitPerfectState.value // not playing yet: keep it as it is
-            bitPerfect.request(format.sampleRate, format.channelCount) -> BitPerfectState.Active(format.sampleRate, format.channelCount)
-            else -> BitPerfectState.Unsupported(format.sampleRate, format.channelCount)
-        }
-        if (state !is BitPerfectState.Active) bitPerfect.release()
-        _bitPerfectState.value = state
-        slots.forEach { it.effects.bypass = state is BitPerfectState.Active }
+        bitPerfect.update(
+            wanted = store.settings.value.bitPerfectUsb,
+            format = active.player.audioFormat,
+            normalSpeedAndKey = playRate == 1f && pitch == 1f,
+        )
+        slots.forEach { it.effects.bypass = bitPerfect.isActive }
     }
 
     /** The desktop's baseVolumeFor(): volume x ReplayGain (if on) x EQ post-gain (if the EQ is on). */
-    /**
-     * Bass boost, plus loudness for the phone's media volume -- read on
-     * every tick, since the volume buttons don't go through the app.
-     */
-    private fun applyTone(settings: AppSettings) {
-        val volume = if (settings.loudnessEnabled) {
-            val max = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-            audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max
-        } else 1f
-        if (volume == loudnessVolume && tone.params.bassBoostDb == settings.bassBoostDb) return
-        loudnessVolume = volume
-        tone.update(
-            ToneParams(
-                bassBoostDb = settings.bassBoostDb,
-                loudness = if (settings.loudnessEnabled) ToneParams.loudnessAt(volume) else 0f,
-            )
-        )
-    }
-
-    private fun applyGain(slot: Slot) {
+    private fun applyGain(slot: PlayerSlot) {
         val settings = store.settings.value
         var gain = volumePercent / 100f
         if (settings.replayGainEnabled) gain *= dbToLinear(slot.replayGainDb)
         if (settings.eqEnabled) gain *= dbToLinear(settings.eqPostGainDb)
-        slot.effects.gain = gain * sleepVolume
+        slot.effects.gain = gain * sleep.volume
     }
 
     private fun publish() {
-        val player = active.player
         val follow = following
-        val theirs = follow?.takeIf { !it.finishing } // after that the buttons are this device's own again
         val current = follow?.track ?: queue.currentItem
+        publishState(follow, current)
+        publishQueue(follow, current)
+        onChange?.invoke(false)
+    }
+
+    private fun publishState(follow: Following?, current: Track?) {
+        val player = active.player
+        val theirs = follow?.takeIf { !it.finishing } // after that the buttons are this device's own again
         _state.value = PlaybackState(
             current = current,
             isPlaying = player.isPlaying,
@@ -1466,11 +1183,14 @@ class PlaybackManager(
             repeatMode = theirs?.repeatMode ?: queue.repeatMode,
             volumePercent = volumePercent,
             rate = playRate,
-            sleepTimer = sleepTimer,
-            sleepEndsAtMs = sleepEndsAtMs,
+            sleepTimer = sleep.timer,
+            sleepEndsAtMs = sleep.endsAtMs,
             abRepeat = abRepeat,
             liveTitle = liveTitle,
         )
+    }
+
+    private fun publishQueue(follow: Following?, current: Track?) {
         val queueChanged = queue.version != publishedQueueVersion
         if (queueChanged) {
             publishedQueueVersion = queue.version
@@ -1480,16 +1200,8 @@ class PlaybackManager(
             // Up next would show the user's own songs under one that isn't among them.
             _queue.value = QueueSnapshot(current = current?.let { QueueEntry(FOLLOWED_ENTRY, it) })
         } else if (queueChanged || _queue.value.current?.id == FOLLOWED_ENTRY) {
-            _queue.value = QueueSnapshot(
-                played = queue.played(),
-                current = queue.currentEntry,
-                upcoming = queue.upcoming(),
-                continuesAfter = queue.continuesAfterUpcoming(),
-                queuedCount = queue.queuedCount(),
-                contextName = contextName,
-            )
+            _queue.value = queue.snapshot(contextName)
         }
-        onChange?.invoke(false)
     }
 
     /** Saves the queue a moment after it last changed, so a burst of edits is one write. */
@@ -1501,7 +1213,7 @@ class PlaybackManager(
         }
     }
 
-    private inner class SlotListener(private val slot: Slot) : Player.Listener {
+    private inner class SlotListener(private val slot: PlayerSlot) : Player.Listener {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             wakeTick()
@@ -1571,36 +1283,45 @@ class PlaybackManager(
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            if (slot === active && slot.track?.isRadio == true && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
-                slot.player.seekToDefaultPosition()
-                slot.player.prepare()
-                return
+            when {
+                slot !== active -> dropFailedFade(error)
+                slot.track?.isRadio == true && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> {
+                    slot.player.seekToDefaultPosition()
+                    slot.player.prepare()
+                }
+                following != null -> {
+                    // Not the user's queue: nothing to skip to, and no message for a song they didn't choose here.
+                    Log.w(TAG, "Couldn't play along", error)
+                    if (following?.finishing == true) endFollowing() else publish()
+                }
+                else -> skipFailedSong(error)
             }
-            if (slot === active && following != null) {
-                // Not the user's queue: nothing to skip to, and no message for a song they didn't choose here.
-                Log.w(TAG, "Couldn't play along", error)
-                if (following?.finishing == true) endFollowing() else publish()
-                return
-            }
-            if (slot === active) {
-                val track = slot.track
-                Log.w(TAG, "Couldn't play ${track?.fileName}", error)
-                abortHandOff()
-                // Like the iOS app: skip it with a short message instead of stopping the queue
-                // (up to a run of failures, so a queue of missing files doesn't spin).
-                consecutiveFailures++
-                val wasPlaying = slot.player.playWhenReady
-                val skipped = consecutiveFailures <= MAX_SKIPPED_IN_A_ROW && wasPlaying && queue.moveNext()
-                val name = track?.title?.ifEmpty { track.fileName }.orEmpty()
-                _errors.tryEmit(if (skipped) PlaybackError.Skipped(name) else PlaybackError.Failed(name))
-                if (skipped) queue.currentItem?.let(::load) else publish()
-            } else {
-                // The next track failed to load for a crossfade: drop the fade;
-                // it gets another go (and reports the error) on the normal advance.
-                Log.w(TAG, "Crossfade preload failed for ${slot.track?.fileName}", error)
-                abortHandOff()
-                queue.cancelPendingNext()
-            }
+        }
+
+        /**
+         * Like the iOS app: skips it with a short message instead of stopping the queue
+         * (up to a run of failures, so a queue of missing files doesn't spin).
+         */
+        private fun skipFailedSong(error: PlaybackException) {
+            val track = slot.track
+            Log.w(TAG, "Couldn't play ${track?.fileName}", error)
+            abortHandOff()
+            consecutiveFailures++
+            val wasPlaying = slot.player.playWhenReady
+            val skipped = consecutiveFailures <= MAX_SKIPPED_IN_A_ROW && wasPlaying && queue.moveNext()
+            val name = track?.title?.ifEmpty { track.fileName }.orEmpty()
+            _errors.tryEmit(if (skipped) PlaybackError.Skipped(name) else PlaybackError.Failed(name))
+            if (skipped) queue.currentItem?.let(::load) else publish()
+        }
+
+        /**
+         * The next track failed to load for a crossfade: it gets another go
+         * (and reports the error) on the normal advance.
+         */
+        private fun dropFailedFade(error: PlaybackException) {
+            Log.w(TAG, "Crossfade preload failed for ${slot.track?.fileName}", error)
+            abortHandOff()
+            queue.cancelPendingNext()
         }
     }
 
@@ -1618,14 +1339,10 @@ class PlaybackManager(
         /** Paused / stopped: the sleep timer is still checked this often. */
         private const val IDLE_TICK_MS = 1_000L
         private const val POSITION_SAVE_INTERVAL_MS = 5_000L
-        /** How often the play in progress is saved (in case the app is killed). */
-        private const val LISTEN_CHECKPOINT_MS = 10_000L
         private const val QUEUE_SAVE_DELAY_MS = 1_000L
         private const val RESTART_THRESHOLD_MS = 3_000L
         /** How early the next song is queued for a gapless hand-off. */
         private const val GAPLESS_QUEUE_AHEAD_MS = 10_000f
-        /** A beat-matched start is at least this far ahead, so the next song's player is ready. */
-        private const val BEAT_START_LEAD_MS = 600.0
         private const val MAX_SKIPPED_IN_A_ROW = 10
         /** Rewriting a song's file for a tag edit takes seconds; after this long nobody is coming back with it. */
         private const val FILE_EDIT_TIMEOUT_MS = 60_000L
@@ -1633,110 +1350,3 @@ class PlaybackManager(
         private const val SONG_END_SILENCE_MS = 10_000L
     }
 }
-
-/**
- * Music playback, for audio focus and routing. Android's own spatial audio
- * may process it unless it's switched off -- or our 3D Surround is on, so
- * the two never stack.
- */
-private fun audioAttributesFor(settings: AppSettings): AudioAttributes = AudioAttributes.Builder()
-    .setUsage(C.USAGE_MEDIA)
-    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-    .setSpatializationBehavior(
-        if (settings.androidSpatialAudio && settings.surroundPreset == SurroundPreset.Off) {
-            C.SPATIALIZATION_BEHAVIOR_AUTO
-        } else {
-            C.SPATIALIZATION_BEHAVIOR_NEVER
-        }
-    )
-    .build()
-
-/** 16-bit level below which a sample counts as silent for skip silence (about -42 dBFS). */
-private const val SILENCE_THRESHOLD_LEVEL: Short = 256
-
-/** The length of what [Player] is playing, or null while it isn't known yet. */
-private val Player.knownDurationMs: Long?
-    get() = duration.takeIf { it != C.TIME_UNSET && it > 0 }
-
-/** An ExoPlayer whose audio goes through [effects] before reaching the speaker. */
-@OptIn(UnstableApi::class)
-private fun buildPlayer(context: Context, effects: AudioEffectsProcessor, audioAttributes: AudioAttributes): ExoPlayer {
-    val renderersFactory = object : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(
-            context: Context,
-            enableFloatOutput: Boolean,
-            enableAudioTrackPlaybackParams: Boolean,
-        ): AudioSink =
-            DefaultAudioSink.Builder(context)
-                .setAudioProcessorChain(
-                    DefaultAudioSink.DefaultAudioProcessorChain(
-                        arrayOf<AudioProcessor>(effects),
-                        // Quieter than the default (-30 dBFS) counts as silence only below
-                        // -42 dBFS, so a song's soft fade-out isn't skipped as silence.
-                        SilenceSkippingAudioProcessor(
-                            SilenceSkippingAudioProcessor.DEFAULT_MINIMUM_SILENCE_DURATION_US,
-                            SilenceSkippingAudioProcessor.DEFAULT_SILENCE_RETENTION_RATIO,
-                            SilenceSkippingAudioProcessor.DEFAULT_MAX_SILENCE_TO_KEEP_DURATION_US,
-                            SilenceSkippingAudioProcessor.DEFAULT_MIN_VOLUME_TO_KEEP_PERCENTAGE,
-                            SILENCE_THRESHOLD_LEVEL,
-                        ),
-                        SonicAudioProcessor(),
-                    )
-                )
-                .build()
-    }
-    return ExoPlayer.Builder(context, renderersFactory)
-        .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ false) // turned on for whichever player is active
-        .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
-        .setWakeMode(C.WAKE_MODE_LOCAL) // keep playing with the screen off
-        .build()
-}
-
-/**
- * The track's ReplayGain from its tags, as ExoPlayer read them: ID3 TXXX
- * (MP3), Vorbis comments (FLAC, OGG, Opus) or iTunes freeform atoms (M4A).
- */
-@OptIn(UnstableApi::class)
-private fun readReplayGainDb(tracks: Tracks): Float? {
-    for (group in tracks.groups) {
-        if (group.type != C.TRACK_TYPE_AUDIO) continue
-        for (i in 0 until group.length) {
-            val metadata: Metadata = group.getTrackFormat(i).metadata ?: continue
-            for (j in 0 until metadata.length()) {
-                val value = when (val entry = metadata.get(j)) {
-                    is TextInformationFrame ->
-                        if (entry.id == "TXXX" && entry.description.equals(REPLAYGAIN_TRACK_GAIN, ignoreCase = true)) {
-                            entry.values.firstOrNull()
-                        } else null
-                    is VorbisComment ->
-                        if (entry.key.equals(REPLAYGAIN_TRACK_GAIN, ignoreCase = true)) entry.value else null
-                    is InternalFrame ->
-                        if (entry.description.equals(REPLAYGAIN_TRACK_GAIN, ignoreCase = true)) entry.text else null
-                    else -> null
-                }
-                parseReplayGainDb(value)?.let { return it }
-            }
-        }
-    }
-    return null
-}
-
-private const val REPLAYGAIN_TRACK_GAIN = "REPLAYGAIN_TRACK_GAIN"
-
-/**
- * Title/artist/album from the library; ExoPlayer adds the file's embedded
- * artwork itself, which the notification and lock screen pick up.
- */
-private fun Track.toMediaItem(): MediaItem =
-    MediaItem.Builder()
-        .setMediaId(uri)
-        .setUri(uri)
-        .apply { if (station?.hls == true) setMimeType(MimeTypes.APPLICATION_M3U8) }
-        .setMediaMetadata(
-            MediaMetadata.Builder()
-                .setTitle(title)
-                .setArtist(artist.ifEmpty { null })
-                .setAlbumTitle(album.ifEmpty { null })
-                .build()
-        )
-        .build()

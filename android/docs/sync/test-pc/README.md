@@ -6,7 +6,7 @@ code. Java 21, one file, no libraries. It plays no sound: the player only counts
 
 ## Start
 
-    set J=C:/jdk21\bin
+    set J=%JAVA_HOME%\bin
     %J%\javac -d out TestPc.java
     %J%\java -cp out TestPc --data pcdata --name DESK-1
 

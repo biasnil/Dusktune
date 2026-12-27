@@ -1,6 +1,7 @@
 package com.biasnil.audioforge.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.layout.ColumnScope
 import com.biasnil.audioforge.data.Track
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -24,8 +25,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -61,28 +60,19 @@ import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.AppSettings
 import com.biasnil.audioforge.data.formatTime
 import com.biasnil.audioforge.lyrics.LyricsState
-import com.biasnil.audioforge.playback.AbRepeat
 import com.biasnil.audioforge.playback.PlaybackState
 import com.biasnil.audioforge.playback.RepeatMode
 import com.biasnil.audioforge.playback.ShuffleMode
-import com.biasnil.audioforge.playback.SleepTimer
 import com.biasnil.audioforge.ui.theme.AudioForgeTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val RATES = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
-
 /**
- * The full-screen player, laid out like the iOS app's: Love and Up next
- * on top, the cover (long-press for the song menu), title, seek bar,
- * transport, volume, and a row of extras (speed, lyrics, A-B repeat,
- * sleep timer). The background is the blurred cover tinted with its colour
- * (or the song's video wallpaper), and the controls take the cover's colour.
+ * The full-screen player, laid out like the iOS app's (long-press the cover for the song menu).
+ * The background is the blurred cover tinted with its colour, or the song's video wallpaper;
+ * the controls take the cover's colour.
  */
-@OptIn(ExperimentalFoundationApi::class) // basicMarquee, combinedClickable on older Compose versions
 @Composable
 fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     // The music plays on the paired device: that player instead of this phone's paused one.
@@ -92,13 +82,8 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
         return
     }
     val container = LocalAppContainer.current
-    val playback = container.playback
-    val trackActions = LocalTrackActions.current
-    val state by playback.state.collectAsStateWithLifecycle()
+    val state by container.playback.state.collectAsStateWithLifecycle()
     val settings by container.store.settings.collectAsStateWithLifecycle()
-    val stats by container.songData.stats.collectAsStateWithLifecycle()
-    val lyrics by container.lyrics.state.collectAsStateWithLifecycle()
-    val radioFavorites by container.radio.favoriteIds.collectAsStateWithLifecycle()
     val track = state.current
     if (track == null) {
         LaunchedEffect(Unit) { onBack() }
@@ -109,144 +94,188 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     val themeColor = remember(cover) { cover?.themeColor() }
 
     AudioForgeTheme(darkTheme = isDark(settings.appearance), style = settings.themeStyle, accent = themeColor) {
-        val position by rememberPlaybackPositionMs()
-        var showLyrics by rememberSaveable { mutableStateOf(false) }
-        var showVisualizer by rememberSaveable { mutableStateOf(false) }
-        val lyricsAvailable = lyrics is LyricsState.Plain || lyrics is LyricsState.Synced
-        val lyricsMode = showLyrics && lyricsAvailable
-
-        // Live video wallpaper: the song's own video, else the global one (see WallpaperRepository).
-        val videoUri = if (settings.videoWallpaperEnabled) container.wallpapers.resolveVideoFor(track.uri, settings) else null
-        var videoFailed by remember(videoUri) { mutableStateOf(false) }
-
         Box(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            if (videoUri != null && !videoFailed) {
-                VideoWallpaper(
-                    videoUri = videoUri,
-                    opacity = settings.videoWallpaperOpacityPercent / 100f,
-                    onFailed = { videoFailed = true },
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.35f))
-                )
-            } else {
-                cover?.let { bitmap ->
-                    val image = remember(bitmap) { bitmap.asImageBitmap() }
-                    Image(
-                        bitmap = image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(48.dp)
-                            .alpha(0.35f),
-                    )
-                }
-                if (themeColor != null) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(themeColor.copy(alpha = 0.35f), Color.Transparent)))
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .systemBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                // A station's heart is its place in the Radio tab's Favorites.
-                val station = track.station
-                TopBar(
-                    loved = if (station != null) station.uuid in radioFavorites else stats[track.uri]?.favorite == true,
-                    onToggleLove = {
-                        if (station != null) container.radio.toggleFavorite(station) else container.songData.toggleFavorite(track.uri)
-                    },
-                    onBack = onBack,
-                    onUpNext = { onOpenPage(Page.UpNext) },
-                    onFullLyrics = if (lyricsMode) ({ onOpenPage(Page.FullLyrics) }) else null,
-                )
-
-                if (lyricsMode) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CoverImage(track, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
-                        Spacer(Modifier.width(12.dp))
-                        val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                        TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f))
-                    }
-                    LyricsContent(
-                        lyrics = lyrics,
-                        positionMs = position,
-                        offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
-                        onSeek = playback::seekTo,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                    )
-                } else {
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val side: Dp = min(min(maxWidth, maxHeight), 340.dp)
-                        if (showVisualizer) {
-                            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(side))
-                        } else {
-                            CoverImage(
-                                track = track,
-                                decodeSize = 300.dp,
-                                cornerRadius = 10.dp,
-                                modifier = Modifier
-                                    .size(side)
-                                    .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
-                                    .combinedClickable(onClick = {}, onLongClick = { if (!track.isRadio) trackActions.showMenu(track) }),
-                            )
-                        }
-                    }
-                    val (title, subtitle) = nowPlayingText(track, state.liveTitle)
-                    TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
-                }
-
-                if (track.isRadio) LiveBadge() else ProgressBar(state, position, onSeek = playback::seekTo)
-                if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
-                if (container.library.isAudiobook(track.uri)) BookBar(track, position, onOpenPage)
-                Controls(state, playback::cycleShuffleMode, playback::previous, playback::togglePlayPause, playback::next, playback::cycleRepeatMode)
-                VolumeRow(state.volumePercent, playback::setVolume, playback::saveVolume)
-                Extras(
-                    state = state,
-                    live = track.isRadio,
-                    lyricsAvailable = lyricsAvailable,
-                    lyricsLoading = lyrics == LyricsState.Loading,
-                    lyricsMode = lyricsMode,
-                    onToggleLyrics = { showLyrics = !showLyrics },
-                    visualizerOn = showVisualizer,
-                    onToggleVisualizer = { showVisualizer = !showVisualizer },
-                    onRate = playback::setRate,
-                    onAbRepeat = playback::cycleAbRepeat,
-                    onSleepTimer = playback::setSleepTimer,
-                )
-            }
+            NowPlayingBackground(track, settings, cover, themeColor)
+            NowPlayingContent(track, state, cover, themeColor, onBack, onOpenPage)
         }
     }
+}
+
+@Composable
+private fun NowPlayingBackground(track: Track, settings: AppSettings, cover: Bitmap?, themeColor: Color?) {
+    val wallpapers = LocalAppContainer.current.wallpapers
+    // Live video wallpaper: the song's own video, else the global one (see WallpaperRepository).
+    val videoUri = if (settings.videoWallpaperEnabled) wallpapers.resolveVideoFor(track.uri, settings) else null
+    var videoFailed by remember(videoUri) { mutableStateOf(false) }
+
+    if (videoUri != null && !videoFailed) {
+        VideoWallpaper(
+            videoUri = videoUri,
+            opacity = settings.videoWallpaperOpacityPercent / 100f,
+            onFailed = { videoFailed = true },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.35f))
+        )
+    } else {
+        BlurredCover(cover, themeColor)
+    }
+}
+
+@Composable
+private fun BlurredCover(cover: Bitmap?, themeColor: Color?) {
+    cover?.let { bitmap ->
+        val image = remember(bitmap) { bitmap.asImageBitmap() }
+        Image(
+            bitmap = image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(48.dp)
+                .alpha(0.35f),
+        )
+    }
+    if (themeColor != null) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(themeColor.copy(alpha = 0.35f), Color.Transparent)))
+        )
+    }
+}
+
+@Composable
+private fun NowPlayingContent(
+    track: Track,
+    state: PlaybackState,
+    cover: Bitmap?,
+    themeColor: Color?,
+    onBack: () -> Unit,
+    onOpenPage: (Page) -> Unit,
+) {
+    val container = LocalAppContainer.current
+    val playback = container.playback
+    val lyrics by container.lyrics.state.collectAsStateWithLifecycle()
+    val position by rememberPlaybackPositionMs()
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
+    var showVisualizer by rememberSaveable { mutableStateOf(false) }
+    val lyricsAvailable = lyrics is LyricsState.Plain || lyrics is LyricsState.Synced
+    val lyricsMode = showLyrics && lyricsAvailable
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .systemBarsPadding()
+            .padding(horizontal = 28.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        TopBar(
+            track = track,
+            onBack = onBack,
+            onUpNext = { onOpenPage(Page.UpNext) },
+            onFullLyrics = if (lyricsMode) ({ onOpenPage(Page.FullLyrics) }) else null,
+        )
+        if (lyricsMode) {
+            TitleAndLyrics(track, state.liveTitle, lyrics, position, onSeek = playback::seekTo)
+        } else {
+            CoverAndTitle(track, state.liveTitle, cover, themeColor, showVisualizer)
+        }
+
+        if (track.isRadio) LiveBadge() else ProgressBar(state, position, onSeek = playback::seekTo)
+        if (state.isLongTrack && !track.isRadio) SkipButtons(onSkip = playback::skipBy)
+        if (container.library.isAudiobook(track.uri)) BookBar(track, position, onOpenPage)
+        Controls(state, playback::cycleShuffleMode, playback::previous, playback::togglePlayPause, playback::next, playback::cycleRepeatMode)
+        VolumeRow(state.volumePercent, playback::setVolume, playback::saveVolume)
+        NowPlayingExtras(
+            state = state,
+            playback = playback,
+            live = track.isRadio,
+            lyrics = when {
+                lyricsMode -> LyricsButtonState.Showing
+                lyricsAvailable -> LyricsButtonState.Available
+                lyrics == LyricsState.Loading -> LyricsButtonState.Loading
+                else -> LyricsButtonState.Unavailable
+            },
+            onToggleLyrics = { showLyrics = !showLyrics },
+            visualizerOn = showVisualizer,
+            onToggleVisualizer = { showVisualizer = !showVisualizer },
+        )
+    }
+}
+
+@Composable
+private fun ColumnScope.TitleAndLyrics(
+    track: Track,
+    liveTitle: String?,
+    lyrics: LyricsState,
+    position: Long,
+    onSeek: (Long) -> Unit,
+) {
+    val stats by LocalAppContainer.current.songData.stats.collectAsStateWithLifecycle()
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        CoverImage(track, decodeSize = 56.dp, modifier = Modifier.size(56.dp))
+        Spacer(Modifier.width(12.dp))
+        val (title, subtitle) = nowPlayingText(track, liveTitle)
+        TitleBlock(title, subtitle, large = false, modifier = Modifier.weight(1f))
+    }
+    LyricsContent(
+        lyrics = lyrics,
+        positionMs = position,
+        offsetMs = stats[track.uri]?.lyricsOffsetMs ?: 0L,
+        onSeek = onSeek,
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+    )
+}
+
+@OptIn(ExperimentalFoundationApi::class) // combinedClickable on older Compose versions
+@Composable
+private fun ColumnScope.CoverAndTitle(
+    track: Track,
+    liveTitle: String?,
+    cover: Bitmap?,
+    themeColor: Color?,
+    showVisualizer: Boolean,
+) {
+    val trackActions = LocalTrackActions.current
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
+        contentAlignment = Alignment.Center,
+    ) {
+        val side: Dp = min(min(maxWidth, maxHeight), 340.dp)
+        if (showVisualizer) {
+            NowPlayingVisualizer(track, themeColor ?: MaterialTheme.colorScheme.primary, cover, Modifier.size(side))
+        } else {
+            CoverImage(
+                track = track,
+                decodeSize = 300.dp,
+                cornerRadius = 10.dp,
+                modifier = Modifier
+                    .size(side)
+                    .shadow(24.dp, RoundedCornerShape(10.dp), spotColor = themeColor ?: Color.Black)
+                    .combinedClickable(onClick = {}, onLongClick = { if (!track.isRadio) trackActions.showMenu(track) }),
+            )
+        }
+    }
+    val (title, subtitle) = nowPlayingText(track, liveTitle)
+    TitleBlock(title, subtitle, large = true, modifier = Modifier.fillMaxWidth())
 }
 
 /** Back and Love on the left; full-screen lyrics (in lyrics mode) and Up next on the right. */
 @Composable
 private fun TopBar(
-    loved: Boolean,
-    onToggleLove: () -> Unit,
+    track: Track,
     onBack: () -> Unit,
     onUpNext: () -> Unit,
     onFullLyrics: (() -> Unit)?,
@@ -255,13 +284,7 @@ private fun TopBar(
         IconButton(onClick = onBack) {
             Icon(AppIcons.Back, contentDescription = stringResource(R.string.back))
         }
-        IconButton(onClick = onToggleLove) {
-            Icon(
-                imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
-                contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
-                tint = if (loved) Color(0xFFFF2D55) else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        LoveButton(track)
         Spacer(Modifier.weight(1f))
         if (onFullLyrics != null) {
             IconButton(onClick = onFullLyrics) {
@@ -272,6 +295,27 @@ private fun TopBar(
         IconButton(onClick = onUpNext) {
             Icon(AppIcons.ListBullet, contentDescription = stringResource(R.string.up_next))
         }
+    }
+}
+
+/** The song's heart; a station's is its place in the Radio tab's Favorites. */
+@Composable
+private fun LoveButton(track: Track) {
+    val container = LocalAppContainer.current
+    val stats by container.songData.stats.collectAsStateWithLifecycle()
+    val radioFavorites by container.radio.favoriteIds.collectAsStateWithLifecycle()
+    val station = track.station
+    val loved = if (station != null) station.uuid in radioFavorites else stats[track.uri]?.favorite == true
+    IconButton(
+        onClick = {
+            if (station != null) container.radio.toggleFavorite(station) else container.songData.toggleFavorite(track.uri)
+        },
+    ) {
+        Icon(
+            imageVector = if (loved) AppIcons.Heart else AppIcons.HeartOutline,
+            contentDescription = stringResource(if (loved) R.string.unlove else R.string.love),
+            tint = if (loved) Color(0xFFFF2D55) else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -374,69 +418,86 @@ private fun Controls(
     onNext: () -> Unit,
     onRepeat: () -> Unit,
 ) {
-    val accent = MaterialTheme.colorScheme.primary
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val shuffleLabel = stringResource(
-            when (state.shuffleMode) {
-                ShuffleMode.Off -> R.string.mode_off
-                ShuffleMode.Random -> R.string.shuffle_random
-                ShuffleMode.Smart -> R.string.shuffle_smart
-            }
-        )
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onShuffle)
-                .padding(4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val color = if (state.shuffleMode == ShuffleMode.Off) muted else accent
-            Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + shuffleLabel, tint = color)
-            Text(shuffleLabel, style = MaterialTheme.typography.labelSmall, color = color)
-        }
+        ShuffleButton(state.shuffleMode, onShuffle)
         IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
             Icon(AppIcons.FastRewind, stringResource(R.string.previous), Modifier.size(40.dp))
         }
-        // White circle with a dark symbol, like play.circle.fill.
-        Box(
-            modifier = Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface)
-                .clickable(onClick = onPlayPause),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = if (state.isPlaying) AppIcons.Pause else AppIcons.Play,
-                contentDescription = stringResource(if (state.isPlaying) R.string.pause else R.string.play),
-                tint = MaterialTheme.colorScheme.background,
-                modifier = Modifier.size(40.dp),
-            )
-        }
+        PlayPauseButton(state.isPlaying, onPlayPause)
         IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
             Icon(AppIcons.FastForward, stringResource(R.string.next), Modifier.size(40.dp))
         }
-        val repeatLabel = stringResource(
-            when (state.repeatMode) {
-                RepeatMode.Off -> R.string.mode_off
-                RepeatMode.All -> R.string.repeat_all
-                RepeatMode.One -> R.string.repeat_one
-            }
-        )
-        IconButton(onClick = onRepeat) {
-            Icon(
-                imageVector = if (state.repeatMode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
-                contentDescription = stringResource(R.string.repeat) + ": " + repeatLabel,
-                tint = if (state.repeatMode == RepeatMode.Off) muted else accent,
-            )
-        }
+        RepeatButton(state.repeatMode, onRepeat)
     }
 }
+
+@Composable
+private fun ShuffleButton(mode: ShuffleMode, onClick: () -> Unit) {
+    val label = stringResource(
+        when (mode) {
+            ShuffleMode.Off -> R.string.mode_off
+            ShuffleMode.Random -> R.string.shuffle_random
+            ShuffleMode.Smart -> R.string.shuffle_smart
+        }
+    )
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val color = modeColor(on = mode != ShuffleMode.Off)
+        Icon(AppIcons.Shuffle, contentDescription = stringResource(R.string.shuffle) + ": " + label, tint = color)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = color)
+    }
+}
+
+/** White circle with a dark symbol, like play.circle.fill. */
+@Composable
+private fun PlayPauseButton(isPlaying: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(72.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurface)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (isPlaying) AppIcons.Pause else AppIcons.Play,
+            contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+            tint = MaterialTheme.colorScheme.background,
+            modifier = Modifier.size(40.dp),
+        )
+    }
+}
+
+@Composable
+private fun RepeatButton(mode: RepeatMode, onClick: () -> Unit) {
+    val label = stringResource(
+        when (mode) {
+            RepeatMode.Off -> R.string.mode_off
+            RepeatMode.All -> R.string.repeat_all
+            RepeatMode.One -> R.string.repeat_one
+        }
+    )
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (mode == RepeatMode.One) AppIcons.RepeatOne else AppIcons.Repeat,
+            contentDescription = stringResource(R.string.repeat) + ": " + label,
+            tint = modeColor(on = mode != RepeatMode.Off),
+        )
+    }
+}
+
+@Composable
+private fun modeColor(on: Boolean): Color =
+    if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
 
 /** The app's own volume, up to 200% (above 100% boosts, and the bar turns orange). */
 @Composable
@@ -468,167 +529,6 @@ private fun VolumeRow(volumePercent: Int, onVolume: (Int) -> Unit, onDone: () ->
         )
     }
 }
-
-/** Speed, lyrics, A-B repeat, sleep timer. */
-@Composable
-private fun Extras(
-    state: PlaybackState,
-    /** Radio: no speed or A-B repeat (a live stream). */
-    live: Boolean,
-    lyricsAvailable: Boolean,
-    lyricsLoading: Boolean,
-    lyricsMode: Boolean,
-    onToggleLyrics: () -> Unit,
-    visualizerOn: Boolean,
-    onToggleVisualizer: () -> Unit,
-    onRate: (Float) -> Unit,
-    onAbRepeat: () -> Unit,
-    onSleepTimer: (SleepTimer) -> Unit,
-) {
-    val accent = MaterialTheme.colorScheme.primary
-    val normal = MaterialTheme.colorScheme.onSurface
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        var speedMenu by remember { mutableStateOf(false) }
-        if (!live) Box {
-            Text(
-                text = rateText(state.rate),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
-                    .clickable { speedMenu = true }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-            DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
-                RATES.forEach { rate ->
-                    DropdownMenuItem(
-                        text = { Text(rateText(rate), color = if (rate == state.rate) accent else Color.Unspecified) },
-                        onClick = {
-                            speedMenu = false
-                            onRate(rate)
-                        },
-                    )
-                }
-            }
-        }
-
-        IconButton(onClick = onToggleLyrics, enabled = lyricsAvailable) {
-            Icon(
-                imageVector = AppIcons.Lyrics,
-                contentDescription = stringResource(R.string.show_lyrics),
-                tint = when {
-                    lyricsMode -> accent
-                    lyricsAvailable -> normal
-                    lyricsLoading -> normal.copy(alpha = 0.6f)
-                    else -> normal.copy(alpha = 0.3f)
-                },
-            )
-        }
-
-        // Visualizer (instead of the cover; not in lyrics mode)
-        IconButton(onClick = onToggleVisualizer, enabled = !lyricsMode) {
-            Icon(
-                imageVector = AppIcons.Waveform,
-                contentDescription = stringResource(R.string.visualizer),
-                tint = when {
-                    lyricsMode -> normal.copy(alpha = 0.3f)
-                    visualizerOn -> accent
-                    else -> normal
-                },
-            )
-        }
-
-        val ab = state.abRepeat
-        if (!live) Text(
-            text = if (ab is AbRepeat.ASet) "A–" else "A–B",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = when (ab) {
-                AbRepeat.Off -> normal
-                is AbRepeat.ASet -> accent
-                is AbRepeat.Looping -> Color.White
-            },
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .then(if (ab is AbRepeat.Looping) Modifier.background(accent) else Modifier)
-                .clickable(onClick = onAbRepeat)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
-
-        var sleepMenu by remember { mutableStateOf(false) }
-        Box {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable { sleepMenu = true }
-                    .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val on = state.sleepTimer != SleepTimer.Off
-                Icon(
-                    imageVector = AppIcons.Moon,
-                    contentDescription = stringResource(R.string.sleep_timer),
-                    tint = if (on) accent else normal,
-                )
-                state.sleepEndsAtMs?.let { end ->
-                    Spacer(Modifier.width(4.dp))
-                    SleepCountdown(end)
-                }
-            }
-            DropdownMenu(expanded = sleepMenu, onDismissRequest = { sleepMenu = false }) {
-                val pick: (SleepTimer) -> Unit = {
-                    sleepMenu = false
-                    onSleepTimer(it)
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.mode_off), color = if (state.sleepTimer == SleepTimer.Off) accent else Color.Unspecified) },
-                    onClick = { pick(SleepTimer.Off) },
-                )
-                SLEEP_MINUTES.forEach { minutes ->
-                    val selected = state.sleepTimer == SleepTimer.Minutes(minutes)
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.sleep_minutes, minutes), color = if (selected) accent else Color.Unspecified) },
-                        onClick = { pick(SleepTimer.Minutes(minutes)) },
-                    )
-                }
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            stringResource(R.string.sleep_end_of_song),
-                            color = if (state.sleepTimer == SleepTimer.EndOfTrack) accent else Color.Unspecified,
-                        )
-                    },
-                    onClick = { pick(SleepTimer.EndOfTrack) },
-                )
-            }
-        }
-    }
-}
-
-/** "12:34" left on the sleep timer, ticking. */
-@Composable
-private fun SleepCountdown(endsAtMs: Long) {
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(endsAtMs) {
-        while (true) {
-            now = System.currentTimeMillis()
-            delay(1_000)
-        }
-    }
-    Text(
-        text = formatTime(endsAtMs - now),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
-private fun rateText(rate: Float): String =
-    (if (rate == rate.toInt().toFloat()) rate.toInt().toString() else rate.toString().trimEnd('0')) + "×"
 
 /**
  * The visualizer in place of the cover: the song's own GIF / video (or the

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.AlertDialog
@@ -42,16 +43,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.Audiobook
+import com.biasnil.audioforge.data.BookProgress
+import com.biasnil.audioforge.data.Bookmark
 import com.biasnil.audioforge.data.Chapter
-import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.LinkTarget
-import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
+import com.biasnil.audioforge.data.Track
 import com.biasnil.audioforge.data.audiobooks
 import com.biasnil.audioforge.data.bookProgress
 import com.biasnil.audioforge.data.currentChapterIndex
 import com.biasnil.audioforge.data.formatTime
 import com.biasnil.audioforge.data.nextChapterStart
 import com.biasnil.audioforge.data.previousChapterStart
+import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import kotlin.math.roundToInt
 
 /** The books, A-Z (see Audiobooks.kt). */
@@ -77,10 +80,6 @@ private fun rememberChapters(track: Track): List<Chapter> {
     return chapters
 }
 
-/**
- * The Audiobooks tab: each book with how far you are and the time left.
- * Tapping one continues it where you stopped and opens Now Playing.
- */
 /** The Audiobooks tab's header buttons: Download from link (GitHub version only) and Find free audiobooks. */
 @Composable
 fun AudiobooksHeaderActions(onOpenPage: (Page) -> Unit) {
@@ -90,6 +89,10 @@ fun AudiobooksHeaderActions(onOpenPage: (Page) -> Unit) {
     }
 }
 
+/**
+ * The Audiobooks tab: each book with how far you are and the time left.
+ * Tapping one continues it where you stopped and opens Now Playing.
+ */
 @Composable
 fun AudiobooksTab(onOpenPage: (Page) -> Unit) {
     val container = LocalAppContainer.current
@@ -99,19 +102,7 @@ fun AudiobooksTab(onOpenPage: (Page) -> Unit) {
     val playback by container.playback.state.collectAsStateWithLifecycle()
 
     if (books.isEmpty()) {
-        Column(
-            Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CenteredText(stringResource(R.string.audiobooks_empty))
-            Spacer(Modifier.size(16.dp))
-            FilledTonalButton(onClick = { onOpenPage(Page.FreeBookSearch) }) {
-                Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.free_books_find))
-            }
-        }
+        NoAudiobooks(onFind = { onOpenPage(Page.FreeBookSearch) })
         return
     }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -123,59 +114,84 @@ fun AudiobooksTab(onOpenPage: (Page) -> Unit) {
                 played = { stats[it]?.played == true },
             )
             val playing = book.parts.any { it.uri == playback.current?.uri }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        if (!playing) {
-                            container.playback.playQueue(book.parts, progress.partIndex, from = book.title)
-                        }
-                        onOpenPage(Page.NowPlaying)
-                    }
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CoverImage(book.parts.first(), decodeSize = 64.dp, modifier = Modifier.size(64.dp))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        book.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (playing) FontWeight.SemiBold else null,
-                        color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (book.author.isNotEmpty()) {
-                        Text(
-                            book.author,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Spacer(Modifier.size(6.dp))
-                    LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
-                    Text(
-                        text = when {
-                            progress.listenedMs <= 0 -> stringResource(R.string.audiobook_not_started, formatTime(book.durationMs))
-                            progress.remainingMs <= 1_000 -> stringResource(R.string.audiobook_finished)
-                            else -> stringResource(
-                                R.string.audiobook_progress,
-                                (progress.fraction * 100).roundToInt(),
-                                formatTime(progress.remainingMs),
-                            )
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+            AudiobookRow(book, progress, playing, onClick = {
+                if (!playing) {
+                    container.playback.playQueue(book.parts, progress.partIndex, from = book.title)
                 }
-            }
-            HorizontalDivider(Modifier.padding(start = 92.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                onOpenPage(Page.NowPlaying)
+            })
         }
     }
+}
+
+@Composable
+private fun NoAudiobooks(onFind: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CenteredText(stringResource(R.string.audiobooks_empty))
+        Spacer(Modifier.size(16.dp))
+        FilledTonalButton(onClick = onFind) {
+            Icon(AppIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.free_books_find))
+        }
+    }
+}
+
+@Composable
+private fun AudiobookRow(book: Audiobook, progress: BookProgress, playing: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CoverImage(book.parts.first(), decodeSize = 64.dp, modifier = Modifier.size(64.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                book.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (playing) FontWeight.SemiBold else null,
+                color = if (playing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (book.author.isNotEmpty()) {
+                Text(
+                    book.author,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.size(6.dp))
+            LinearProgressIndicator(progress = { progress.fraction }, modifier = Modifier.fillMaxWidth())
+            Text(
+                text = progressText(progress, book.durationMs),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
+    HorizontalDivider(Modifier.padding(start = 92.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+@Composable
+private fun progressText(progress: BookProgress, durationMs: Long): String = when {
+    progress.listenedMs <= 0 -> stringResource(R.string.audiobook_not_started, formatTime(durationMs))
+    progress.remainingMs <= 1_000 -> stringResource(R.string.audiobook_finished)
+    else -> stringResource(
+        R.string.audiobook_progress,
+        (progress.fraction * 100).roundToInt(),
+        formatTime(progress.remainingMs),
+    )
 }
 
 /**
@@ -185,8 +201,7 @@ fun AudiobooksTab(onOpenPage: (Page) -> Unit) {
  */
 @Composable
 fun BookBar(track: Track, positionMs: Long, onOpenPage: (Page) -> Unit) {
-    val container = LocalAppContainer.current
-    val playback = container.playback
+    val playback = LocalAppContainer.current.playback
     val book = rememberBookOf(track.uri) ?: return
     val chapters = rememberChapters(track)
     /** Where the bookmark goes: the moment the button was tapped, not when the note is saved. */
@@ -228,23 +243,15 @@ fun BookBar(track: Track, positionMs: Long, onOpenPage: (Page) -> Unit) {
         }
     }
 
-    bookmarkAt?.let { at ->
-        AddBookmarkDialog(
-            positionMs = at,
-            onAdd = { note ->
-                container.audiobookStore.addBookmark(track.uri, at, note)
-                bookmarkAt = null
-            },
-            onDismiss = { bookmarkAt = null },
-        )
-    }
+    bookmarkAt?.let { at -> AddBookmarkDialog(track.uri, at, onClose = { bookmarkAt = null }) }
 }
 
 @Composable
-private fun AddBookmarkDialog(positionMs: Long, onAdd: (String) -> Unit, onDismiss: () -> Unit) {
+private fun AddBookmarkDialog(trackUri: String, positionMs: Long, onClose: () -> Unit) {
+    val store = LocalAppContainer.current.audiobookStore
     var note by rememberSaveable { mutableStateOf("") }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onClose,
         title = { Text(stringResource(R.string.audiobook_add_bookmark) + " · " + formatTime(positionMs)) },
         text = {
             OutlinedTextField(
@@ -254,8 +261,13 @@ private fun AddBookmarkDialog(positionMs: Long, onAdd: (String) -> Unit, onDismi
                 modifier = Modifier.fillMaxWidth(),
             )
         },
-        confirmButton = { TextButton(onClick = { onAdd(note) }) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            TextButton(onClick = {
+                store.addBookmark(trackUri, positionMs, note)
+                onClose()
+            }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -295,35 +307,12 @@ fun BookChaptersPage(onBack: () -> Unit) {
         LazyColumn(Modifier.padding(innerPadding)) {
             item { SectionHeader(stringResource(R.string.audiobook_chapters)) }
             if (chapters.isNotEmpty()) {
-                itemsIndexed(chapters, key = { i, c -> "c$i:${c.startMs}" }) { i, chapter ->
-                    ChapterRow(
-                        title = chapter.title.ifEmpty { stringResource(R.string.audiobook_chapter_number, i + 1) },
-                        detail = formatTime(chapter.startMs),
-                        isCurrent = i == current,
-                        onClick = { playback.seekTo(chapter.startMs) },
-                    )
-                }
+                chapterRows(chapters, current, onSeek = { playback.seekTo(it) })
             } else {
-                itemsIndexed(book.parts, key = { _, part -> "p:" + part.uri }) { i, part ->
-                    ChapterRow(
-                        title = part.title,
-                        detail = formatTime(part.durationMs),
-                        isCurrent = part.uri == track.uri,
-                        onClick = { if (part.uri != track.uri) playback.playQueue(book.parts, i, from = book.title) },
-                    )
-                }
+                partRows(book.parts, track.uri, onPlay = { playback.playQueue(book.parts, it, from = book.title) })
             }
 
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, end = 16.dp)) {
-                    SectionHeader(stringResource(R.string.audiobook_bookmarks), Modifier.weight(1f))
-                    FilledTonalButton(onClick = { bookmarkAt = position }) {
-                        Icon(AppIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.audiobook_add_bookmark))
-                    }
-                }
-            }
+            item { BookmarksHeader(onAdd = { bookmarkAt = position }) }
             if (bookmarks.isEmpty()) {
                 item {
                     Text(
@@ -335,40 +324,75 @@ fun BookChaptersPage(onBack: () -> Unit) {
                 }
             }
             items(bookmarks, key = { "b:" + it.id }) { mark ->
-                val part = book.parts.firstOrNull { it.uri == mark.uri }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { goTo(mark.uri, mark.positionMs) }
-                        .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(AppIcons.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        val where = if (book.parts.size > 1 && part != null) part.title + " · " else ""
-                        Text(where + formatTime(mark.positionMs), style = MaterialTheme.typography.bodyLarge)
-                        if (mark.note.isNotEmpty()) {
-                            Text(mark.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    IconButton(onClick = { container.audiobookStore.deleteBookmark(mark.id) }) {
-                        Icon(AppIcons.Close, contentDescription = stringResource(R.string.audiobook_delete_bookmark))
-                    }
-                }
+                BookmarkRow(
+                    mark = mark,
+                    partTitle = if (book.parts.size > 1) book.parts.firstOrNull { it.uri == mark.uri }?.title else null,
+                    onClick = { goTo(mark.uri, mark.positionMs) },
+                    onDelete = { container.audiobookStore.deleteBookmark(mark.id) },
+                )
             }
         }
     }
 
-    bookmarkAt?.let { at ->
-        AddBookmarkDialog(
-            positionMs = at,
-            onAdd = { note ->
-                container.audiobookStore.addBookmark(track.uri, at, note)
-                bookmarkAt = null
-            },
-            onDismiss = { bookmarkAt = null },
+    bookmarkAt?.let { at -> AddBookmarkDialog(track.uri, at, onClose = { bookmarkAt = null }) }
+}
+
+private fun LazyListScope.chapterRows(chapters: List<Chapter>, current: Int, onSeek: (Long) -> Unit) {
+    itemsIndexed(chapters, key = { i, c -> "c$i:${c.startMs}" }) { i, chapter ->
+        ChapterRow(
+            title = chapter.title.ifEmpty { stringResource(R.string.audiobook_chapter_number, i + 1) },
+            detail = formatTime(chapter.startMs),
+            isCurrent = i == current,
+            onClick = { onSeek(chapter.startMs) },
         )
+    }
+}
+
+/** The files of a book without chapter marks. */
+private fun LazyListScope.partRows(parts: List<Track>, currentUri: String, onPlay: (Int) -> Unit) {
+    itemsIndexed(parts, key = { _, part -> "p:" + part.uri }) { i, part ->
+        ChapterRow(
+            title = part.title,
+            detail = formatTime(part.durationMs),
+            isCurrent = part.uri == currentUri,
+            onClick = { if (part.uri != currentUri) onPlay(i) },
+        )
+    }
+}
+
+@Composable
+private fun BookmarksHeader(onAdd: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp, end = 16.dp)) {
+        SectionHeader(stringResource(R.string.audiobook_bookmarks), Modifier.weight(1f))
+        FilledTonalButton(onClick = onAdd) {
+            Icon(AppIcons.Bookmark, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.audiobook_add_bookmark))
+        }
+    }
+}
+
+@Composable
+private fun BookmarkRow(mark: Bookmark, partTitle: String?, onClick: () -> Unit, onDelete: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.Bookmark, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            val where = if (partTitle != null) "$partTitle · " else ""
+            Text(where + formatTime(mark.positionMs), style = MaterialTheme.typography.bodyLarge)
+            if (mark.note.isNotEmpty()) {
+                Text(mark.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        IconButton(onClick = onDelete) {
+            Icon(AppIcons.Close, contentDescription = stringResource(R.string.audiobook_delete_bookmark))
+        }
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
@@ -28,6 +29,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,13 +69,10 @@ internal fun PlanStep(plan: SyncPlan, copying: CopyControl, name: String, modifi
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val ready by choices.view.collectAsStateWithLifecycle()
     val ticks by choices.ticks.collectAsStateWithLifecycle()
-    var showHere by rememberSaveable { mutableStateOf(false) }
-    var showThere by rememberSaveable { mutableStateOf(false) }
-    var showCheck by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberPlanListState()
     /** Songs "Don't ask again" was tapped for, until that's confirmed. */
     var dropping by remember { mutableStateOf<List<PlanRow>>(emptyList()) }
     var sent by remember(plan) { mutableStateOf(false) }
-    val listState = rememberLazyListState()
 
     BackHandler(onBack = copying::stop)
     LaunchedEffect(plan) { choices.show(plan) }
@@ -97,56 +97,15 @@ internal fun PlanStep(plan: SyncPlan, copying: CopyControl, name: String, modifi
     }
 
     Column(modifier.fillMaxSize()) {
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
-            item(key = "title") {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StepTitle(stringResource(if (view.isEmpty) R.string.sync_plan_nothing else R.string.sync_plan_title))
-                    if (settings.syncLists) StepText(stringResource(R.string.sync_plan_lists))
-                }
-            }
-            planGroup(view.toHere, "here", showHere, { showHere = !showHere }, ticks, choices, name, onDrop = { dropping = it }) {
-                val all = remember(view) { countAndSize(view.toHere) }
-                pluralStringResource(R.plurals.sync_to_here, all.songs, all.songs, sizeText(all.bytes))
-            }
-            planGroup(view.toThere, "there", showThere, { showThere = !showThere }, ticks, choices, name, onDrop = { dropping = it }) {
-                val all = remember(view) { countAndSize(view.toThere) }
-                pluralStringResource(R.plurals.sync_to_there, all.songs, all.songs, sizeText(all.bytes), name)
-            }
-            planGroup(view.check, "check", showCheck, { showCheck = !showCheck }, ticks, choices, name, onDrop = { dropping = it }) {
-                pluralStringResource(R.plurals.sync_to_check, view.check.size, view.check.size)
-            }
-            if (totals.unticked > 0) item(key = "never") {
-                TextButton(
-                    onClick = { dropping = (view.toHere + view.toThere).filter { !isTicked(it, ticks) } },
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                ) { Text(pluralStringResource(R.plurals.sync_never_unticked, totals.unticked, totals.unticked)) }
-            }
-            if (plan.unsupportedHere > 0) item(key = "unsupportedHere") {
-                SettingsNote(pluralStringResource(R.plurals.sync_unsupported_here, plan.unsupportedHere, plan.unsupportedHere))
-            }
-            if (plan.unsupportedThere > 0) item(key = "unsupportedThere") {
-                SettingsNote(pluralStringResource(R.plurals.sync_unsupported_there, plan.unsupportedThere, plan.unsupportedThere, name))
-            }
-        }
-        // Always on screen, with the reason beside it when it can't be tapped.
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (totals.shortHere > 0) ErrorText(stringResource(R.string.sync_space_here, sizeText(totals.shortHere)))
-                if (totals.shortThere > 0) ErrorText(stringResource(R.string.sync_space_there, name, sizeText(totals.shortThere)))
-                val count = totals.here.songs + totals.there.songs
-                MainButton(
-                    text = when (totals.button) {
-                        CopyButton.CopyAllMissing -> stringResource(R.string.sync_copy_all)
-                        CopyButton.CopySome -> pluralStringResource(R.plurals.sync_copy_count, count, count)
-                        CopyButton.Continue -> stringResource(R.string.sync_continue)
-                        CopyButton.Close -> stringResource(R.string.done)
-                    },
-                    onClick = ::copy,
-                    enabled = totals.canCopy && !sent,
-                )
-                TextButton(onClick = copying::stop) { Text(stringResource(R.string.cancel)) }
-            }
-        }
+        PlanList(
+            rows = TickedRows(view, ticks, choices, name, onDrop = { dropping = it }),
+            plan = plan,
+            unticked = totals.unticked,
+            withLists = settings.syncLists,
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        )
+        PlanButtons(totals, name, sent, onCopy = ::copy, onCancel = copying::stop)
     }
 
     if (dropping.isNotEmpty()) {
@@ -164,6 +123,90 @@ internal fun PlanStep(plan: SyncPlan, copying: CopyControl, name: String, modifi
     }
 }
 
+@Stable
+private class PlanListState(
+    val scroll: LazyListState,
+    val hereOpen: MutableState<Boolean>,
+    val thereOpen: MutableState<Boolean>,
+    val checkOpen: MutableState<Boolean>,
+)
+
+@Composable
+private fun rememberPlanListState(): PlanListState {
+    val hereOpen = rememberSaveable { mutableStateOf(false) }
+    val thereOpen = rememberSaveable { mutableStateOf(false) }
+    val checkOpen = rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberLazyListState()
+    return remember(scroll, hereOpen, thereOpen, checkOpen) { PlanListState(scroll, hereOpen, thereOpen, checkOpen) }
+}
+
+private class TickedRows(
+    val view: PlanView,
+    val ticks: Map<String, Boolean>,
+    val choices: SyncPlanChoices,
+    val name: String,
+    val onDrop: (List<PlanRow>) -> Unit,
+)
+
+@Composable
+private fun PlanList(rows: TickedRows, plan: SyncPlan, unticked: Int, withLists: Boolean, state: PlanListState, modifier: Modifier) {
+    val view = rows.view
+    LazyColumn(modifier, state = state.scroll) {
+        item(key = "title") {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StepTitle(stringResource(if (view.isEmpty) R.string.sync_plan_nothing else R.string.sync_plan_title))
+                if (withLists) StepText(stringResource(R.string.sync_plan_lists))
+            }
+        }
+        planGroup(rows, view.toHere, "here", state.hereOpen) {
+            val all = remember(view) { countAndSize(view.toHere) }
+            pluralStringResource(R.plurals.sync_to_here, all.songs, all.songs, sizeText(all.bytes))
+        }
+        planGroup(rows, view.toThere, "there", state.thereOpen) {
+            val all = remember(view) { countAndSize(view.toThere) }
+            pluralStringResource(R.plurals.sync_to_there, all.songs, all.songs, sizeText(all.bytes), rows.name)
+        }
+        planGroup(rows, view.check, "check", state.checkOpen) {
+            pluralStringResource(R.plurals.sync_to_check, view.check.size, view.check.size)
+        }
+        if (unticked > 0) item(key = "never") {
+            TextButton(
+                onClick = { rows.onDrop((view.toHere + view.toThere).filter { !isTicked(it, rows.ticks) }) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) { Text(pluralStringResource(R.plurals.sync_never_unticked, unticked, unticked)) }
+        }
+        if (plan.unsupportedHere > 0) item(key = "unsupportedHere") {
+            SettingsNote(pluralStringResource(R.plurals.sync_unsupported_here, plan.unsupportedHere, plan.unsupportedHere))
+        }
+        if (plan.unsupportedThere > 0) item(key = "unsupportedThere") {
+            SettingsNote(pluralStringResource(R.plurals.sync_unsupported_there, plan.unsupportedThere, plan.unsupportedThere, rows.name))
+        }
+    }
+}
+
+/** Always on screen, with the reason beside it when it can't be tapped. */
+@Composable
+private fun PlanButtons(totals: PlanTotals, name: String, sent: Boolean, onCopy: () -> Unit, onCancel: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (totals.shortHere > 0) ErrorText(stringResource(R.string.sync_space_here, sizeText(totals.shortHere)))
+            if (totals.shortThere > 0) ErrorText(stringResource(R.string.sync_space_there, name, sizeText(totals.shortThere)))
+            val count = totals.here.songs + totals.there.songs
+            MainButton(
+                text = when (totals.button) {
+                    CopyButton.CopyAllMissing -> stringResource(R.string.sync_copy_all)
+                    CopyButton.CopySome -> pluralStringResource(R.plurals.sync_copy_count, count, count)
+                    CopyButton.Continue -> stringResource(R.string.sync_continue)
+                    CopyButton.Close -> stringResource(R.string.done)
+                },
+                onClick = onCopy,
+                enabled = totals.canCopy && !sent,
+            )
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+}
+
 @Composable
 private fun ErrorText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
@@ -171,35 +214,17 @@ private fun ErrorText(text: String) {
 
 /** One group of the plan: its count, and when it's open its songs. */
 private fun LazyListScope.planGroup(
+    plan: TickedRows,
     rows: List<PlanRow>,
     key: String,
-    open: Boolean,
-    onToggle: () -> Unit,
-    ticks: Map<String, Boolean>,
-    choices: SyncPlanChoices,
-    name: String,
-    onDrop: (List<PlanRow>) -> Unit,
+    openState: MutableState<Boolean>,
     title: @Composable () -> String,
 ) {
     if (rows.isEmpty()) return
+    val open = openState.value
+    val choices = plan.choices
     item(key = "group:$key") {
-        val state = stringResource(if (open) R.string.sync_songs_open else R.string.sync_songs_closed)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clickable(role = Role.Button, onClick = onToggle)
-                .semantics { stateDescription = state }
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(title(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Text(
-                stringResource(if (open) R.string.sync_hide_songs else R.string.sync_choose_songs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        PlanGroupHeader(title(), open, onToggle = { openState.value = !openState.value })
         if (key == "check") SettingsNote(stringResource(R.string.sync_check_note))
     }
     if (open) {
@@ -210,10 +235,35 @@ private fun LazyListScope.planGroup(
             }
         }
         items(rows, key = { it.key }, contentType = { "song" }) { row ->
-            PlanSongRow(row, isTicked(row, ticks), name, onTick = { choices.setTicked(listOf(row), it) }, onDrop = { onDrop(listOf(row)) })
+            PlanSongRow(
+                row, isTicked(row, plan.ticks), plan.name,
+                onTick = { choices.setTicked(listOf(row), it) },
+                onDrop = { plan.onDrop(listOf(row)) },
+            )
         }
     }
     item(key = "end:$key") { HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant) }
+}
+
+@Composable
+private fun PlanGroupHeader(title: String, open: Boolean, onToggle: () -> Unit) {
+    val state = stringResource(if (open) R.string.sync_songs_open else R.string.sync_songs_closed)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = state }
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(if (open) R.string.sync_hide_songs else R.string.sync_choose_songs),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
 }
 
 @Composable

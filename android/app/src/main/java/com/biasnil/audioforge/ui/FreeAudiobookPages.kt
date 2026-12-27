@@ -48,7 +48,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.FreeBook
 import com.biasnil.audioforge.data.FreeBookDetails
+import com.biasnil.audioforge.data.FreeBookDownload
+import com.biasnil.audioforge.data.FreeBookPart
 import com.biasnil.audioforge.data.formatTime
 import com.biasnil.audioforge.data.freeBookFolder
 import com.biasnil.audioforge.data.freeBookThumbnailUrl
@@ -113,15 +116,18 @@ fun FreeBookSearchPage(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
                 searching -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 failed -> CenteredText(stringResource(R.string.free_books_search_failed), Modifier.fillMaxWidth().padding(32.dp))
                 found != null && found.isEmpty() -> CenteredText(stringResource(R.string.free_books_search_none), Modifier.fillMaxWidth().padding(32.dp))
-                found != null -> LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-                    items(found, key = { it.id }) { book ->
-                        val detail = listOf(book.author, book.runtime).filter { it.isNotBlank() }.joinToString(" · ")
-                        ShowRow(book.title, detail, freeBookThumbnailUrl(book.id), placeholder = AppIcons.Book) {
-                            onOpenPage(Page.FreeBookPage(book.id))
-                        }
-                    }
-                }
+                found != null -> FoundBooks(found, onOpen = { onOpenPage(Page.FreeBookPage(it)) })
             }
+        }
+    }
+}
+
+@Composable
+private fun FoundBooks(books: List<FreeBook>, onOpen: (String) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
+        items(books, key = { it.id }) { book ->
+            val detail = listOf(book.author, book.runtime).filter { it.isNotBlank() }.joinToString(" · ")
+            ShowRow(book.title, detail, freeBookThumbnailUrl(book.id), placeholder = AppIcons.Book) { onOpen(book.id) }
         }
     }
 }
@@ -148,95 +154,25 @@ fun FreeBookPage(id: String, onBack: () -> Unit) {
 
     val loaded = details?.getOrNull()
     Scaffold(topBar = { DetailTopBar(loaded?.book?.title.orEmpty(), onBack) }) { innerPadding ->
-        val result = details
         when {
-            result == null -> Box(Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            loaded == null -> Column(
-                Modifier.padding(innerPadding).fillMaxSize().padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CenteredText(stringResource(R.string.free_books_load_failed))
-                TextButton(onClick = { attempt++ }) { Text(stringResource(R.string.free_books_try_again)) }
-            }
+            details == null -> Box(Modifier.padding(innerPadding).fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            loaded == null -> BookLoadFailed(onRetry = { attempt++ }, Modifier.padding(innerPadding))
             else -> {
                 val book = loaded.book
                 val folder = "Audiobooks/${freeBookFolder(book)}/"
-                val onPhone = audiobookTracks.any { it.folderKey.endsWith(folder) }
-                val download = downloads[book.id]
                 LazyColumn(Modifier.padding(innerPadding).fillMaxSize()) {
-                    item {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RemoteArtwork(freeBookThumbnailUrl(book.id), 112.dp, placeholder = AppIcons.Book)
-                            Spacer(Modifier.width(16.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                if (book.author.isNotBlank()) {
-                                    Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (book.runtime.isNotBlank()) {
-                                    Text(book.runtime, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
+                    item { FreeBookHeader(book) }
                     item {
                         Column(Modifier.padding(horizontal = 16.dp)) {
-                            when {
-                                download != null && download.running -> {
-                                    Text(
-                                        stringResource(R.string.free_books_downloading, download.done, download.total),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    LinearProgressIndicator(
-                                        progress = { download.done.toFloat() / download.total.coerceAtLeast(1) },
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                    )
-                                    OutlinedButton(onClick = { books.cancel(book.id) }) { Text(stringResource(R.string.free_books_stop)) }
-                                }
-                                download != null && download.failed > 0 -> {
-                                    Text(
-                                        stringResource(R.string.free_books_some_failed, download.failed, download.total),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                    Row {
-                                        Button(onClick = { books.retry(book.id) }) { Text(stringResource(R.string.free_books_try_again)) }
-                                        Spacer(Modifier.width(8.dp))
-                                        OutlinedButton(onClick = { books.cancel(book.id) }) { Text(stringResource(R.string.free_books_stop)) }
-                                    }
-                                }
-                                else -> {
-                                    if (onPhone) {
-                                        Text(stringResource(R.string.free_books_on_phone), style = MaterialTheme.typography.bodyMedium)
-                                        Spacer(Modifier.size(8.dp))
-                                    }
-                                    val start: () -> Unit = {
-                                        scope.launch { couldntStart = !books.download(loaded) }
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        if (onPhone) {
-                                            OutlinedButton(onClick = start, enabled = loaded.parts.isNotEmpty()) {
-                                                Text(stringResource(R.string.free_books_download_again))
-                                            }
-                                        } else {
-                                            Button(onClick = start, enabled = loaded.parts.isNotEmpty()) {
-                                                Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(stringResource(R.string.free_books_download))
-                                            }
-                                        }
-                                        InfoButton(stringResource(R.string.free_books_note))
-                                    }
-                                    if (couldntStart) {
-                                        Text(
-                                            stringResource(R.string.free_books_couldnt_start),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    }
-                                }
-                            }
+                            FreeBookDownloadControls(
+                                download = downloads[book.id],
+                                onPhone = audiobookTracks.any { it.folderKey.endsWith(folder) },
+                                hasParts = loaded.parts.isNotEmpty(),
+                                couldntStart = couldntStart,
+                                onStart = { scope.launch { couldntStart = !books.download(loaded) } },
+                                onRetry = { books.retry(book.id) },
+                                onStop = { books.cancel(book.id) },
+                            )
                             if (loaded.description.isNotBlank()) {
                                 Text(
                                     loaded.description,
@@ -249,26 +185,129 @@ fun FreeBookPage(id: String, onBack: () -> Unit) {
                         }
                     }
                     item { GroupedHeader(stringResource(R.string.free_books_chapters)) }
-                    itemsIndexed(loaded.parts, key = { _, part -> part.fileName }) { index, part ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                "${index + 1}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(36.dp),
-                            )
-                            Text(part.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            if (part.durationMs > 0) {
-                                Text(formatTime(part.durationMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        HorizontalDivider(Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                    }
+                    itemsIndexed(loaded.parts, key = { _, part -> part.fileName }) { index, part -> FreeBookPartRow(index + 1, part) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun BookLoadFailed(onRetry: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CenteredText(stringResource(R.string.free_books_load_failed))
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.free_books_try_again)) }
+    }
+}
+
+@Composable
+private fun FreeBookHeader(book: FreeBook) {
+    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        RemoteArtwork(freeBookThumbnailUrl(book.id), 112.dp, placeholder = AppIcons.Book)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(book.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            if (book.author.isNotBlank()) {
+                Text(book.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (book.runtime.isNotBlank()) {
+                Text(book.runtime, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FreeBookDownloadControls(
+    download: FreeBookDownload?,
+    onPhone: Boolean,
+    hasParts: Boolean,
+    couldntStart: Boolean,
+    onStart: () -> Unit,
+    onRetry: () -> Unit,
+    onStop: () -> Unit,
+) {
+    when {
+        download != null && download.running -> BookDownloading(download, onStop)
+        download != null && download.failed > 0 -> BookPartsFailed(download, onRetry, onStop)
+        else -> StartBookDownload(onPhone, hasParts, couldntStart, onStart)
+    }
+}
+
+@Composable
+private fun BookDownloading(download: FreeBookDownload, onStop: () -> Unit) {
+    Text(
+        stringResource(R.string.free_books_downloading, download.done, download.total),
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    LinearProgressIndicator(
+        progress = { download.done.toFloat() / download.total.coerceAtLeast(1) },
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+    )
+    OutlinedButton(onClick = onStop) { Text(stringResource(R.string.free_books_stop)) }
+}
+
+@Composable
+private fun BookPartsFailed(download: FreeBookDownload, onRetry: () -> Unit, onStop: () -> Unit) {
+    Text(
+        stringResource(R.string.free_books_some_failed, download.failed, download.total),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+    )
+    Row {
+        Button(onClick = onRetry) { Text(stringResource(R.string.free_books_try_again)) }
+        Spacer(Modifier.width(8.dp))
+        OutlinedButton(onClick = onStop) { Text(stringResource(R.string.free_books_stop)) }
+    }
+}
+
+@Composable
+private fun StartBookDownload(onPhone: Boolean, enabled: Boolean, couldntStart: Boolean, onStart: () -> Unit) {
+    if (onPhone) {
+        Text(stringResource(R.string.free_books_on_phone), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.size(8.dp))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (onPhone) {
+            OutlinedButton(onClick = onStart, enabled = enabled) { Text(stringResource(R.string.free_books_download_again)) }
+        } else {
+            Button(onClick = onStart, enabled = enabled) {
+                Icon(AppIcons.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.free_books_download))
+            }
+        }
+        InfoButton(stringResource(R.string.free_books_note))
+    }
+    if (couldntStart) {
+        Text(
+            stringResource(R.string.free_books_couldnt_start),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+}
+
+@Composable
+private fun FreeBookPartRow(number: Int, part: FreeBookPart) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "$number",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(36.dp),
+        )
+        Text(part.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (part.durationMs > 0) {
+            Text(formatTime(part.durationMs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    HorizontalDivider(Modifier.padding(start = 52.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }

@@ -103,6 +103,19 @@ class WidgetRenderer(private val context: Context) {
         val views = RemoteViews(context.packageName, style.layout)
         val accent = accentArgb(background, art.accentArgb)
 
+        showBackground(views, style, background, art)
+        views.setOnClickPendingIntent(android.R.id.background, openApp())
+        if (style.has(WidgetPart.Title)) showTitle(views, snapshot, text)
+        if (style.has(WidgetPart.Cover) || style.has(WidgetPart.RoundCover)) showCover(views, style, art)
+        showPlayButtons(views, snapshot, text)
+        if (style.has(WidgetPart.ShuffleAndLove)) showShuffleAndLove(views, snapshot, text, accent)
+        if (style.has(WidgetPart.Progress)) showProgress(views, snapshot, positionMs, accent)
+        if (style.has(WidgetPart.Lyric)) showLyric(views, snapshot, accent)
+        if (style.has(WidgetPart.UpNext)) showUpNext(views, snapshot, text)
+        return views
+    }
+
+    private fun showBackground(views: RemoteViews, style: WidgetStyle, background: WidgetBackground, art: WidgetArt) {
         views.setColorStateList(
             android.R.id.background, "setBackgroundTintList",
             ColorStateList.valueOf(backgroundArgb(background, art.coverArgb)),
@@ -112,88 +125,89 @@ class WidgetRenderer(private val context: Context) {
             if (blurred != null) views.setImageViewBitmap(R.id.widget_backdrop, blurred)
             views.setViewVisibility(R.id.widget_backdrop, if (blurred != null) View.VISIBLE else View.GONE)
         }
-        views.setOnClickPendingIntent(android.R.id.background, openApp())
+    }
 
-        if (style.has(WidgetPart.Title)) {
-            views.setTextViewText(R.id.widget_title, if (snapshot.hasTrack) snapshot.title else text.getString(R.string.app_name))
-            views.setTextViewText(
-                R.id.widget_artist,
-                when {
-                    !snapshot.hasTrack -> text.getString(R.string.auto_nothing_playing)
-                    snapshot.isRadio && snapshot.artist.isEmpty() -> text.getString(R.string.radio_live)
-                    snapshot.artist.isEmpty() -> text.getString(R.string.unknown_artist)
-                    else -> snapshot.artist
-                },
+    private fun showTitle(views: RemoteViews, snapshot: WidgetSnapshot, text: Context) {
+        views.setTextViewText(R.id.widget_title, if (snapshot.hasTrack) snapshot.title else text.getString(R.string.app_name))
+        views.setTextViewText(
+            R.id.widget_artist,
+            when {
+                !snapshot.hasTrack -> text.getString(R.string.auto_nothing_playing)
+                snapshot.isRadio && snapshot.artist.isEmpty() -> text.getString(R.string.radio_live)
+                snapshot.artist.isEmpty() -> text.getString(R.string.unknown_artist)
+                else -> snapshot.artist
+            },
+        )
+    }
+
+    private fun showCover(views: RemoteViews, style: WidgetStyle, art: WidgetArt) {
+        val round = style.has(WidgetPart.RoundCover)
+        val bitmap = if (round) art.roundCover else art.cover
+        if (style == WidgetStyle.Stylish) {
+            // Its cover fills half the widget: no cover shows the panel behind, with its note.
+            if (bitmap != null) views.setImageViewBitmap(R.id.widget_cover, bitmap) else views.setImageViewResource(R.id.widget_cover, 0)
+            views.setViewVisibility(R.id.widget_cover_note, if (bitmap != null) View.GONE else View.VISIBLE)
+        } else if (bitmap != null) {
+            views.setImageViewBitmap(R.id.widget_cover, bitmap)
+        } else {
+            views.setImageViewResource(
+                R.id.widget_cover,
+                if (round) R.drawable.widget_cover_placeholder_round else R.drawable.widget_cover_placeholder,
             )
         }
-        if (style.has(WidgetPart.Cover) || style.has(WidgetPart.RoundCover)) {
-            val round = style.has(WidgetPart.RoundCover)
-            val bitmap = if (round) art.roundCover else art.cover
-            if (style == WidgetStyle.Stylish) {
-                // Its cover fills half the widget: no cover shows the panel behind, with its note.
-                if (bitmap != null) views.setImageViewBitmap(R.id.widget_cover, bitmap) else views.setImageViewResource(R.id.widget_cover, 0)
-                views.setViewVisibility(R.id.widget_cover_note, if (bitmap != null) View.GONE else View.VISIBLE)
-            } else if (bitmap != null) {
-                views.setImageViewBitmap(R.id.widget_cover, bitmap)
-            } else {
-                views.setImageViewResource(
-                    R.id.widget_cover,
-                    if (round) R.drawable.widget_cover_placeholder_round else R.drawable.widget_cover_placeholder,
-                )
-            }
-        }
+    }
 
+    private fun showPlayButtons(views: RemoteViews, snapshot: WidgetSnapshot, text: Context) {
         views.setImageViewResource(R.id.widget_play, if (snapshot.isPlaying) R.drawable.widget_ic_pause else R.drawable.widget_ic_play)
         views.setContentDescription(R.id.widget_play, text.getString(if (snapshot.isPlaying) R.string.pause else R.string.play))
         views.setOnClickPendingIntent(R.id.widget_play, action(WidgetActionReceiver.ACTION_PLAY_PAUSE))
         views.setOnClickPendingIntent(R.id.widget_prev, action(WidgetActionReceiver.ACTION_PREVIOUS))
         views.setOnClickPendingIntent(R.id.widget_next, action(WidgetActionReceiver.ACTION_NEXT))
+    }
 
-        if (style.has(WidgetPart.ShuffleAndLove)) {
-            // Shuffle on: the accent; off: dimmed white.
-            views.setInt(R.id.widget_shuffle, "setColorFilter", if (snapshot.shuffleOn) accent else WHITE_ARGB)
-            views.setInt(R.id.widget_shuffle, "setImageAlpha", if (snapshot.shuffleOn) 255 else DIMMED_ALPHA)
-            views.setOnClickPendingIntent(R.id.widget_shuffle, action(WidgetActionReceiver.ACTION_SHUFFLE))
-            views.setImageViewResource(
-                R.id.widget_love,
-                if (snapshot.loved) R.drawable.widget_ic_heart else R.drawable.widget_ic_heart_outline,
-            )
-            views.setInt(R.id.widget_love, "setColorFilter", if (snapshot.loved) LOVED_RED else WHITE_ARGB)
-            views.setContentDescription(R.id.widget_love, text.getString(if (snapshot.loved) R.string.unlove else R.string.love))
-            views.setOnClickPendingIntent(R.id.widget_love, action(WidgetActionReceiver.ACTION_LOVE))
-        }
+    private fun showShuffleAndLove(views: RemoteViews, snapshot: WidgetSnapshot, text: Context, accent: Int) {
+        // Shuffle on: the accent; off: dimmed white.
+        views.setInt(R.id.widget_shuffle, "setColorFilter", if (snapshot.shuffleOn) accent else WHITE_ARGB)
+        views.setInt(R.id.widget_shuffle, "setImageAlpha", if (snapshot.shuffleOn) 255 else DIMMED_ALPHA)
+        views.setOnClickPendingIntent(R.id.widget_shuffle, action(WidgetActionReceiver.ACTION_SHUFFLE))
+        views.setImageViewResource(
+            R.id.widget_love,
+            if (snapshot.loved) R.drawable.widget_ic_heart else R.drawable.widget_ic_heart_outline,
+        )
+        views.setInt(R.id.widget_love, "setColorFilter", if (snapshot.loved) LOVED_RED else WHITE_ARGB)
+        views.setContentDescription(R.id.widget_love, text.getString(if (snapshot.loved) R.string.unlove else R.string.love))
+        views.setOnClickPendingIntent(R.id.widget_love, action(WidgetActionReceiver.ACTION_LOVE))
+    }
 
-        if (style.has(WidgetPart.Progress)) {
-            views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progressOf(positionMs, snapshot.durationMs), false)
-            views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
-            views.setChronometer(
-                R.id.widget_elapsed,
-                chronometerBase(SystemClock.elapsedRealtime(), positionMs),
-                null,
-                elapsedTicks(snapshot.isPlaying, snapshot.rate),
-            )
-            // In the Chronometer's own format ("01:35"), so the two times match.
-            views.setTextViewText(R.id.widget_duration, DateUtils.formatElapsedTime(snapshot.durationMs / 1000))
-        }
+    private fun showProgress(views: RemoteViews, snapshot: WidgetSnapshot, positionMs: Long, accent: Int) {
+        views.setProgressBar(R.id.widget_progress, PROGRESS_MAX, progressOf(positionMs, snapshot.durationMs), false)
+        views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
+        views.setChronometer(
+            R.id.widget_elapsed,
+            chronometerBase(SystemClock.elapsedRealtime(), positionMs),
+            null,
+            elapsedTicks(snapshot.isPlaying, snapshot.rate),
+        )
+        // In the Chronometer's own format ("01:35"), so the two times match.
+        views.setTextViewText(R.id.widget_duration, DateUtils.formatElapsedTime(snapshot.durationMs / 1000))
+    }
 
-        if (style.has(WidgetPart.Lyric)) {
-            views.setTextViewText(R.id.widget_lyric, snapshot.lyricLine.orEmpty())
-            views.setViewVisibility(R.id.widget_lyric, if (snapshot.lyricLine != null) View.VISIBLE else View.GONE)
-            views.setTextColor(R.id.widget_lyric, accent)
-        }
+    private fun showLyric(views: RemoteViews, snapshot: WidgetSnapshot, accent: Int) {
+        views.setTextViewText(R.id.widget_lyric, snapshot.lyricLine.orEmpty())
+        views.setViewVisibility(R.id.widget_lyric, if (snapshot.lyricLine != null) View.VISIBLE else View.GONE)
+        views.setTextColor(R.id.widget_lyric, accent)
+    }
 
-        if (style.has(WidgetPart.UpNext)) {
-            views.setViewVisibility(R.id.widget_up_next_label, if (snapshot.upNext.isEmpty()) View.GONE else View.VISIBLE)
-            listOf(R.id.widget_next1, R.id.widget_next2).forEachIndexed { index, id ->
-                val song = snapshot.upNext.getOrNull(index)
-                if (song != null) {
-                    val artist = song.artist.ifEmpty { text.getString(R.string.unknown_artist) }
-                    views.setTextViewText(id, "${song.title}  •  $artist")
-                }
-                views.setViewVisibility(id, if (song != null) View.VISIBLE else View.GONE)
+    private fun showUpNext(views: RemoteViews, snapshot: WidgetSnapshot, text: Context) {
+        views.setViewVisibility(R.id.widget_up_next_label, if (snapshot.upNext.isEmpty()) View.GONE else View.VISIBLE)
+        listOf(R.id.widget_next1, R.id.widget_next2).forEachIndexed { index, id ->
+            val song = snapshot.upNext.getOrNull(index)
+            if (song != null) {
+                val artist = song.artist.ifEmpty { text.getString(R.string.unknown_artist) }
+                views.setTextViewText(id, "${song.title}  •  $artist")
             }
+            views.setViewVisibility(id, if (song != null) View.VISIBLE else View.GONE)
         }
-        return views
     }
 
     private fun action(action: String): PendingIntent = PendingIntent.getBroadcast(

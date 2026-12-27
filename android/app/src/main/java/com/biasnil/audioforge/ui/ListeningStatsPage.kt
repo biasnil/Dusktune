@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.DetectedGenre
 import com.biasnil.audioforge.data.ListeningStats
@@ -62,6 +63,7 @@ import com.biasnil.audioforge.data.yearOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -89,30 +91,10 @@ fun ListeningStatsPage(onBack: () -> Unit) {
     var kind by rememberSaveable { mutableStateOf(PeriodKind.Month) }
     // Months / years back from now (0 = this one).
     var offset by rememberSaveable { mutableIntStateOf(0) }
-    val period = when (kind) {
-        PeriodKind.Month -> monthOf(now, zone).shifted(-offset)
-        PeriodKind.Year -> yearOf(now, zone).shifted(-offset)
-        PeriodKind.AllTime -> StatsPeriod.AllTime
-    }
-    // No going back past the first logged play.
-    val firstPlayMs = entries.firstOrNull()?.startedAtMs
-    val canGoBack = firstPlayMs != null && when (period) {
-        is StatsPeriod.Month -> YearMonth.of(period.year, period.month) > YearMonth.from(java.time.Instant.ofEpochMilli(firstPlayMs).atZone(zone))
-        is StatsPeriod.Year -> period.year > yearOf(firstPlayMs, zone).year
-        StatsPeriod.AllTime -> false
-    }
-
-    /** Detected genre (Settings -> Detect Genres), else the song's genre tag. */
-    fun genreOf(play: PlayEntry): String? {
-        val track = container.library.trackFor(play.uri) ?: return null
-        val detected = container.genres.genreFor(track)?.takeIf { it.status == DetectedGenre.Status.OK }?.broad
-        return detected ?: track.genre.ifBlank { null }
-    }
-
+    val period = periodFor(kind, offset, now, zone)
     val stats by produceState(ListeningStats(), entries, genres, period) {
-        value = withContext(Dispatchers.Default) { listeningStats(entries, period, zone, ::genreOf) }
+        value = withContext(Dispatchers.Default) { listeningStats(entries, period, zone, container::genreOf) }
     }
-    val periodTitle = periodTitle(period, locale)
 
     Scaffold(topBar = { DetailTopBar(stringResource(R.string.listening_stats), onBack) }) { innerPadding ->
         Column(
@@ -122,55 +104,18 @@ fun ListeningStatsPage(onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp)
         ) {
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                val options = PeriodKind.entries
-                options.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = kind == option,
-                        onClick = {
-                            kind = option
-                            offset = 0
-                        },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    ) {
-                        Text(
-                            stringResource(
-                                when (option) {
-                                    PeriodKind.Month -> R.string.stats_month
-                                    PeriodKind.Year -> R.string.stats_year
-                                    PeriodKind.AllTime -> R.string.stats_all_time
-                                }
-                            ),
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-
-            // ‹ October 2026 ›
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (period != StatsPeriod.AllTime) {
-                    IconButton(onClick = { offset++ }, enabled = canGoBack) {
-                        Icon(AppIcons.ChevronLeft, contentDescription = stringResource(R.string.stats_earlier))
-                    }
-                }
-                Text(
-                    text = periodTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                )
-                if (period != StatsPeriod.AllTime) {
-                    IconButton(onClick = { offset-- }, enabled = offset > 0) {
-                        Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.stats_later))
-                    }
-                }
-            }
-
+            PeriodKindButtons(kind, onPick = {
+                kind = it
+                offset = 0
+            })
+            PeriodStepper(
+                title = periodTitle(period, locale),
+                hasArrows = period != StatsPeriod.AllTime,
+                canGoBack = canGoBack(period, entries.firstOrNull()?.startedAtMs, zone),
+                canGoForward = offset > 0,
+                onBack = { offset++ },
+                onForward = { offset-- },
+            )
             if (stats.isEmpty) {
                 CenteredText(
                     text = stringResource(R.string.stats_empty),
@@ -178,27 +123,112 @@ fun ListeningStatsPage(onBack: () -> Unit) {
                 )
             } else {
                 Summary(stats, locale)
-                TopList(stringResource(R.string.stats_top_songs), stats.songs)
-                TopList(stringResource(R.string.stats_top_artists), stats.artists)
-                TopList(stringResource(R.string.stats_top_albums), stats.albums)
-                TopList(stringResource(R.string.stats_top_genres), stats.genres)
-                if (stats.genres.isEmpty() && stats.plays > 0) Hint(stringResource(R.string.stats_genres_hint))
-
+                TopLists(stats)
                 if (period is StatsPeriod.Year && stats.plays > 0) {
                     val title = stringResource(R.string.year_in_review)
-                    FilledTonalButton(
-                        onClick = { scope.launch { shareYearInReview(context, period.year, stats, title) } },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-                    ) {
-                        Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.year_in_review_share))
-                    }
+                    ShareYearButton(onClick = { scope.launch { shareYearInReview(context, period.year, stats, title) } })
                 }
             }
             HorizontalDivider(Modifier.padding(top = 16.dp))
             Hint(stringResource(R.string.stats_since))
         }
+    }
+}
+
+private fun periodFor(kind: PeriodKind, offset: Int, now: Long, zone: ZoneId): StatsPeriod = when (kind) {
+    PeriodKind.Month -> monthOf(now, zone).shifted(-offset)
+    PeriodKind.Year -> yearOf(now, zone).shifted(-offset)
+    PeriodKind.AllTime -> StatsPeriod.AllTime
+}
+
+/** No going back past the first logged play. */
+private fun canGoBack(period: StatsPeriod, firstPlayMs: Long?, zone: ZoneId): Boolean = firstPlayMs != null && when (period) {
+    is StatsPeriod.Month -> YearMonth.of(period.year, period.month) > YearMonth.from(Instant.ofEpochMilli(firstPlayMs).atZone(zone))
+    is StatsPeriod.Year -> period.year > yearOf(firstPlayMs, zone).year
+    StatsPeriod.AllTime -> false
+}
+
+/** Detected genre (Settings -> Detect Genres), else the song's genre tag. */
+private fun AppContainer.genreOf(play: PlayEntry): String? {
+    val track = library.trackFor(play.uri) ?: return null
+    val detected = genres.genreFor(track)?.takeIf { it.status == DetectedGenre.Status.OK }?.broad
+    return detected ?: track.genre.ifBlank { null }
+}
+
+@Composable
+private fun PeriodKindButtons(kind: PeriodKind, onPick: (PeriodKind) -> Unit) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        val options = PeriodKind.entries
+        options.forEachIndexed { index, option ->
+            SegmentedButton(
+                selected = kind == option,
+                onClick = { onPick(option) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+            ) {
+                Text(
+                    stringResource(
+                        when (option) {
+                            PeriodKind.Month -> R.string.stats_month
+                            PeriodKind.Year -> R.string.stats_year
+                            PeriodKind.AllTime -> R.string.stats_all_time
+                        }
+                    ),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/** ‹ October 2026 › */
+@Composable
+private fun PeriodStepper(
+    title: String,
+    hasArrows: Boolean,
+    canGoBack: Boolean,
+    canGoForward: Boolean,
+    onBack: () -> Unit,
+    onForward: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (hasArrows) {
+            IconButton(onClick = onBack, enabled = canGoBack) {
+                Icon(AppIcons.ChevronLeft, contentDescription = stringResource(R.string.stats_earlier))
+            }
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+        )
+        if (hasArrows) {
+            IconButton(onClick = onForward, enabled = canGoForward) {
+                Icon(AppIcons.ChevronRight, contentDescription = stringResource(R.string.stats_later))
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopLists(stats: ListeningStats) {
+    TopList(stringResource(R.string.stats_top_songs), stats.songs)
+    TopList(stringResource(R.string.stats_top_artists), stats.artists)
+    TopList(stringResource(R.string.stats_top_albums), stats.albums)
+    TopList(stringResource(R.string.stats_top_genres), stats.genres)
+    if (stats.genres.isEmpty() && stats.plays > 0) Hint(stringResource(R.string.stats_genres_hint))
+}
+
+@Composable
+private fun ShareYearButton(onClick: () -> Unit) {
+    FilledTonalButton(onClick = onClick, modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)) {
+        Icon(AppIcons.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.year_in_review_share))
     }
 }
 
@@ -237,29 +267,28 @@ private fun Summary(stats: ListeningStats, locale: Locale) {
         Column(horizontalAlignment = Alignment.End) {
             Text(pluralStringResource(R.plurals.stats_plays, stats.plays, stats.plays), fontWeight = FontWeight.SemiBold)
             if (stats.podcastPlays > 0) {
-                Text(
-                    text = stringResource(
+                SummaryNote(
+                    stringResource(
                         R.string.stats_podcasts,
                         shortAmount(context, stats.podcastMs, locale),
                         pluralStringResource(R.plurals.podcast_episode_count, stats.podcastPlays, stats.podcastPlays),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(max = 200.dp),
+                    )
                 )
             }
-            if (stats.radioPlays > 0) {
-                Text(
-                    text = stringResource(R.string.stats_radio, shortAmount(context, stats.radioMs, locale)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(max = 200.dp),
-                )
-            }
+            if (stats.radioPlays > 0) SummaryNote(stringResource(R.string.stats_radio, shortAmount(context, stats.radioMs, locale)))
         }
     }
+}
+
+@Composable
+private fun SummaryNote(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.End,
+        modifier = Modifier.widthIn(max = 200.dp),
+    )
 }
 
 @Composable

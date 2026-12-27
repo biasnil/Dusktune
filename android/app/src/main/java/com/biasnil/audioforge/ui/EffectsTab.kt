@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,11 +38,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.audio.ToneParams
 import com.biasnil.audioforge.data.AppSettings
+import com.biasnil.audioforge.data.AppStore
 import com.biasnil.audioforge.data.ReverbPreset
 import com.biasnil.audioforge.data.SurroundPreset
 import com.biasnil.audioforge.playback.BitPerfectState
@@ -49,18 +52,13 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * The Effects tab: AutoEq headphone correction (chosen on
- * [HeadphonePickerPage]), bass boost, loudness, the limiter, 3D Surround,
- * stereo width, reverb, karaoke, mono / balance, skip silence (podcasts /
- * songs), bit-perfect USB output (Android 14+), and (where the phone
- * supports it) a switch for Android's own spatial audio. Our surround
- * and Android's never run together: choosing one turns the other off.
- * Changes apply to the music immediately, including during a crossfade.
+ * The Effects tab. Changes apply to the music immediately, including during a
+ * crossfade. Our surround and Android's own spatial audio never run together:
+ * choosing one turns the other off.
  */
 @Composable
 fun EffectsTab(onOpenPage: (Page) -> Unit) {
-    val container = LocalAppContainer.current
-    val store = container.store
+    val store = LocalAppContainer.current.store
     val settings by store.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val spatialOnInPhone = remember { spatialAudioCheck(context) }
@@ -71,271 +69,292 @@ fun EffectsTab(onOpenPage: (Page) -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(bottom = 16.dp)
     ) {
-        SectionHeader(stringResource(R.string.headphones_correction), info = stringResource(R.string.headphones_correction_explanation))
-        val profile = settings.headphoneCorrection
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onOpenPage(Page.HeadphonePicker) }
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(profile?.name ?: stringResource(R.string.headphones_choose))
-                Text(
-                    text = if (profile != null) headphoneSourceLine(profile) else stringResource(R.string.mode_off),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (profile != null) {
-                TextButton(onClick = { store.update { it.copy(headphoneCorrection = null) } }) {
-                    Text(stringResource(R.string.headphones_turn_off))
-                }
-            } else {
-                Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(stringResource(R.string.tone_section))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.tone_bass), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(72.dp))
-            Slider(
-                value = settings.bassBoostDb,
-                onValueChange = { db -> store.update { it.copy(bassBoostDb = db.roundToInt().toFloat()) } },
-                valueRange = 0f..ToneParams.MAX_BASS_BOOST_DB,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = if (settings.bassBoostDb == 0f) stringResource(R.string.mode_off) else "+${settings.bassBoostDb.roundToInt()} dB",
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(56.dp),
-            )
-        }
-        SwitchRow(
-            label = stringResource(R.string.tone_loudness),
-            explanation = stringResource(R.string.tone_loudness_explanation),
-            checked = settings.loudnessEnabled,
-            onChange = { on -> store.update { it.copy(loudnessEnabled = on) } },
-        )
-        SwitchRow(
-            label = stringResource(R.string.tone_limiter),
-            explanation = stringResource(R.string.tone_limiter_explanation),
-            checked = settings.limiterEnabled,
-            onChange = { on -> store.update { it.copy(limiterEnabled = on) } },
-        )
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(stringResource(R.string.effects_surround), info = stringResource(R.string.effects_surround_explanation))
-        ChoiceChips(
-            options = SurroundPreset.entries,
-            selected = settings.surroundPreset,
-            label = { surroundName(it) },
-            onSelect = { preset ->
-                store.update {
-                    it.copy(
-                        surroundPreset = preset,
-                        androidSpatialAudio = it.androidSpatialAudio && preset == SurroundPreset.Off,
-                    )
-                }
-            },
-        )
-        PercentRow(
-            label = stringResource(R.string.effects_amount),
-            percent = settings.surroundAmountPercent,
-            max = 100,
-            enabled = settings.surroundPreset != SurroundPreset.Off,
-            onChange = { value -> store.update { it.copy(surroundAmountPercent = value) } },
-        )
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(stringResource(R.string.effects_width), info = stringResource(R.string.effects_width_explanation))
-        PercentRow(
-            label = stringResource(R.string.effects_width_short),
-            percent = settings.stereoWidthPercent,
-            max = AppSettings.MAX_STEREO_WIDTH_PERCENT,
-            enabled = true,
-            onChange = { value -> store.update { it.copy(stereoWidthPercent = value) } },
-        )
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(stringResource(R.string.effects_reverb))
-        ChoiceChips(
-            options = ReverbPreset.entries,
-            selected = settings.reverbPreset,
-            label = { reverbName(it) },
-            onSelect = { preset -> store.update { it.copy(reverbPreset = preset) } },
-        )
-        PercentRow(
-            label = stringResource(R.string.effects_mix),
-            percent = settings.reverbMixPercent,
-            max = 100,
-            enabled = settings.reverbPreset != ReverbPreset.Off,
-            onChange = { value -> store.update { it.copy(reverbMixPercent = value) } },
-        )
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(
-            stringResource(R.string.karaoke),
-            info = stringResource(R.string.karaoke_explanation) + "\n\n" + stringResource(R.string.karaoke_key_explanation),
-        )
-        PercentRow(
-            label = stringResource(R.string.karaoke_voice),
-            percent = settings.karaokeVocalRemovalPercent,
-            max = 100,
-            enabled = true,
-            onChange = { value -> store.update { it.copy(karaokeVocalRemovalPercent = value) } },
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.karaoke_key), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(72.dp))
-            Slider(
-                value = settings.karaokeKeySemitones.toFloat(),
-                onValueChange = { value -> store.update { it.copy(karaokeKeySemitones = value.roundToInt()) } },
-                valueRange = -AppSettings.MAX_KEY_SEMITONES.toFloat()..AppSettings.MAX_KEY_SEMITONES.toFloat(),
-                steps = AppSettings.MAX_KEY_SEMITONES * 2 - 1,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = if (settings.karaokeKeySemitones == 0) "0" else "%+d".format(Locale.ROOT, settings.karaokeKeySemitones),
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(48.dp),
-            )
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(stringResource(R.string.listening))
-        SwitchRow(
-            label = stringResource(R.string.listening_mono),
-            explanation = stringResource(R.string.listening_mono_explanation),
-            checked = settings.monoAudio,
-            onChange = { on -> store.update { it.copy(monoAudio = on) } },
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.listening_balance), style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(72.dp))
-            Slider(
-                value = settings.balancePercent.toFloat(),
-                onValueChange = { value -> store.update { it.copy(balancePercent = (value / 5).roundToInt() * 5) } },
-                valueRange = -100f..100f,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = when {
-                    settings.balancePercent < 0 -> stringResource(R.string.listening_balance_left, -settings.balancePercent)
-                    settings.balancePercent > 0 -> stringResource(R.string.listening_balance_right, settings.balancePercent)
-                    else -> stringResource(R.string.listening_balance_centre)
-                },
-                style = MaterialTheme.typography.labelMedium,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(64.dp),
-            )
-        }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionHeader(stringResource(R.string.listening_skip_silence))
-        SwitchRow(
-            label = stringResource(R.string.skip_silence_podcasts),
-            explanation = stringResource(R.string.skip_silence_podcasts_explanation),
-            checked = settings.skipSilencePodcasts,
-            onChange = { on -> store.update { it.copy(skipSilencePodcasts = on) } },
-        )
-        SwitchRow(
-            label = stringResource(R.string.skip_silence_songs),
-            explanation = stringResource(R.string.skip_silence_songs_explanation),
-            checked = settings.skipSilenceSongs,
-            onChange = { on -> store.update { it.copy(skipSilenceSongs = on) } },
-        )
-
+        HeadphoneSection(settings, store, onChoose = { onOpenPage(Page.HeadphonePicker) })
+        SectionDivider()
+        ToneSection(settings, store)
+        SectionDivider()
+        SurroundSection(settings, store)
+        SectionDivider()
+        WidthSection(settings, store)
+        SectionDivider()
+        ReverbSection(settings, store)
+        SectionDivider()
+        KaraokeSection(settings, store)
+        SectionDivider()
+        ListeningSection(settings, store)
+        SectionDivider()
+        SkipSilenceSection(settings, store)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            SectionHeader(stringResource(R.string.usb_dac))
-            SwitchRow(
-                label = stringResource(R.string.usb_bit_perfect),
-                explanation = stringResource(R.string.usb_bit_perfect_explanation),
-                checked = settings.bitPerfectUsb,
-                onChange = { on -> store.update { it.copy(bitPerfectUsb = on) } },
-            )
-            val bitPerfect by container.playback.bitPerfectState.collectAsStateWithLifecycle()
-            bitPerfectStatus(bitPerfect)?.let { status ->
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (bitPerfect is BitPerfectState.Active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                )
-            }
+            SectionDivider()
+            BitPerfectSection(settings, store)
         }
-
         if (spatialOnInPhone != null) {
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(end = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SectionHeader(
-                    stringResource(R.string.effects_android_spatial),
-                    Modifier.weight(1f),
-                    info = stringResource(R.string.effects_android_spatial_explanation),
-                )
-                Switch(
-                    checked = settings.androidSpatialAudio && settings.surroundPreset == SurroundPreset.Off,
-                    onCheckedChange = { on ->
-                        store.update {
-                            it.copy(
-                                androidSpatialAudio = on,
-                                surroundPreset = if (on) SurroundPreset.Off else it.surroundPreset,
-                            )
-                        }
-                    },
-                )
-            }
+            SectionDivider()
             // Read each time the page is shown: the phone's own switch may have changed since.
-            if (!spatialOnInPhone()) {
-                Explanation(stringResource(R.string.effects_android_spatial_off_in_system))
-            }
+            AndroidSpatialSection(settings, store, onInPhone = spatialOnInPhone())
         }
-
         OutlinedButton(
-            onClick = {
-                store.update {
-                    it.copy(
-                        bassBoostDb = 0f,
-                        loudnessEnabled = false,
-                        surroundPreset = SurroundPreset.Off,
-                        surroundAmountPercent = 50,
-                        stereoWidthPercent = 100,
-                        reverbPreset = ReverbPreset.Off,
-                        reverbMixPercent = 30,
-                        karaokeVocalRemovalPercent = 0,
-                        karaokeKeySemitones = 0,
-                    )
-                }
-            },
+            onClick = { store.update(::withoutEffects) },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(16.dp),
         ) { Text(stringResource(R.string.effects_reset)) }
+    }
+}
+
+private fun withoutEffects(settings: AppSettings) = settings.copy(
+    bassBoostDb = 0f,
+    loudnessEnabled = false,
+    surroundPreset = SurroundPreset.Off,
+    surroundAmountPercent = 50,
+    stereoWidthPercent = 100,
+    reverbPreset = ReverbPreset.Off,
+    reverbMixPercent = 30,
+    karaokeVocalRemovalPercent = 0,
+    karaokeKeySemitones = 0,
+)
+
+@Composable
+private fun SectionDivider() = HorizontalDivider(Modifier.padding(vertical = 8.dp))
+
+/** AutoEq headphone correction, chosen on [HeadphonePickerPage]. */
+@Composable
+private fun HeadphoneSection(settings: AppSettings, store: AppStore, onChoose: () -> Unit) {
+    SectionHeader(stringResource(R.string.headphones_correction), info = stringResource(R.string.headphones_correction_explanation))
+    val profile = settings.headphoneCorrection
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onChoose)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(profile?.name ?: stringResource(R.string.headphones_choose))
+            Text(
+                text = if (profile != null) headphoneSourceLine(profile) else stringResource(R.string.mode_off),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (profile != null) {
+            TextButton(onClick = { store.update { it.copy(headphoneCorrection = null) } }) {
+                Text(stringResource(R.string.headphones_turn_off))
+            }
+        } else {
+            Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ToneSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.tone_section))
+    EffectSliderRow(
+        label = stringResource(R.string.tone_bass),
+        valueText = if (settings.bassBoostDb == 0f) stringResource(R.string.mode_off) else "+${settings.bassBoostDb.roundToInt()} dB",
+        valueWidth = 56.dp,
+    ) {
+        Slider(
+            value = settings.bassBoostDb,
+            onValueChange = { db -> store.update { it.copy(bassBoostDb = db.roundToInt().toFloat()) } },
+            valueRange = 0f..ToneParams.MAX_BASS_BOOST_DB,
+            modifier = Modifier.weight(1f),
+        )
+    }
+    SwitchRow(
+        label = stringResource(R.string.tone_loudness),
+        explanation = stringResource(R.string.tone_loudness_explanation),
+        checked = settings.loudnessEnabled,
+        onChange = { on -> store.update { it.copy(loudnessEnabled = on) } },
+    )
+    SwitchRow(
+        label = stringResource(R.string.tone_limiter),
+        explanation = stringResource(R.string.tone_limiter_explanation),
+        checked = settings.limiterEnabled,
+        onChange = { on -> store.update { it.copy(limiterEnabled = on) } },
+    )
+}
+
+@Composable
+private fun SurroundSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.effects_surround), info = stringResource(R.string.effects_surround_explanation))
+    ChoiceChips(
+        options = SurroundPreset.entries,
+        selected = settings.surroundPreset,
+        label = { surroundName(it) },
+        onSelect = { preset ->
+            store.update {
+                it.copy(
+                    surroundPreset = preset,
+                    androidSpatialAudio = it.androidSpatialAudio && preset == SurroundPreset.Off,
+                )
+            }
+        },
+    )
+    PercentRow(
+        label = stringResource(R.string.effects_amount),
+        percent = settings.surroundAmountPercent,
+        max = 100,
+        enabled = settings.surroundPreset != SurroundPreset.Off,
+        onChange = { value -> store.update { it.copy(surroundAmountPercent = value) } },
+    )
+}
+
+@Composable
+private fun WidthSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.effects_width), info = stringResource(R.string.effects_width_explanation))
+    PercentRow(
+        label = stringResource(R.string.effects_width_short),
+        percent = settings.stereoWidthPercent,
+        max = AppSettings.MAX_STEREO_WIDTH_PERCENT,
+        enabled = true,
+        onChange = { value -> store.update { it.copy(stereoWidthPercent = value) } },
+    )
+}
+
+@Composable
+private fun ReverbSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.effects_reverb))
+    ChoiceChips(
+        options = ReverbPreset.entries,
+        selected = settings.reverbPreset,
+        label = { reverbName(it) },
+        onSelect = { preset -> store.update { it.copy(reverbPreset = preset) } },
+    )
+    PercentRow(
+        label = stringResource(R.string.effects_mix),
+        percent = settings.reverbMixPercent,
+        max = 100,
+        enabled = settings.reverbPreset != ReverbPreset.Off,
+        onChange = { value -> store.update { it.copy(reverbMixPercent = value) } },
+    )
+}
+
+@Composable
+private fun KaraokeSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(
+        stringResource(R.string.karaoke),
+        info = stringResource(R.string.karaoke_explanation) + "\n\n" + stringResource(R.string.karaoke_key_explanation),
+    )
+    PercentRow(
+        label = stringResource(R.string.karaoke_voice),
+        percent = settings.karaokeVocalRemovalPercent,
+        max = 100,
+        enabled = true,
+        onChange = { value -> store.update { it.copy(karaokeVocalRemovalPercent = value) } },
+    )
+    EffectSliderRow(
+        label = stringResource(R.string.karaoke_key),
+        valueText = if (settings.karaokeKeySemitones == 0) "0" else "%+d".format(Locale.ROOT, settings.karaokeKeySemitones),
+        valueWidth = 48.dp,
+    ) {
+        Slider(
+            value = settings.karaokeKeySemitones.toFloat(),
+            onValueChange = { value -> store.update { it.copy(karaokeKeySemitones = value.roundToInt()) } },
+            valueRange = -AppSettings.MAX_KEY_SEMITONES.toFloat()..AppSettings.MAX_KEY_SEMITONES.toFloat(),
+            steps = AppSettings.MAX_KEY_SEMITONES * 2 - 1,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun ListeningSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.listening))
+    SwitchRow(
+        label = stringResource(R.string.listening_mono),
+        explanation = stringResource(R.string.listening_mono_explanation),
+        checked = settings.monoAudio,
+        onChange = { on -> store.update { it.copy(monoAudio = on) } },
+    )
+    EffectSliderRow(
+        label = stringResource(R.string.listening_balance),
+        valueText = when {
+            settings.balancePercent < 0 -> stringResource(R.string.listening_balance_left, -settings.balancePercent)
+            settings.balancePercent > 0 -> stringResource(R.string.listening_balance_right, settings.balancePercent)
+            else -> stringResource(R.string.listening_balance_centre)
+        },
+        valueWidth = 64.dp,
+        modifier = Modifier.padding(vertical = 4.dp),
+    ) {
+        Slider(
+            value = settings.balancePercent.toFloat(),
+            onValueChange = { value -> store.update { it.copy(balancePercent = (value / 5).roundToInt() * 5) } },
+            valueRange = -100f..100f,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun SkipSilenceSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.listening_skip_silence))
+    SwitchRow(
+        label = stringResource(R.string.skip_silence_podcasts),
+        explanation = stringResource(R.string.skip_silence_podcasts_explanation),
+        checked = settings.skipSilencePodcasts,
+        onChange = { on -> store.update { it.copy(skipSilencePodcasts = on) } },
+    )
+    SwitchRow(
+        label = stringResource(R.string.skip_silence_songs),
+        explanation = stringResource(R.string.skip_silence_songs_explanation),
+        checked = settings.skipSilenceSongs,
+        onChange = { on -> store.update { it.copy(skipSilenceSongs = on) } },
+    )
+}
+
+/** Bit-perfect USB output (Android 14+). */
+@Composable
+private fun BitPerfectSection(settings: AppSettings, store: AppStore) {
+    SectionHeader(stringResource(R.string.usb_dac))
+    SwitchRow(
+        label = stringResource(R.string.usb_bit_perfect),
+        explanation = stringResource(R.string.usb_bit_perfect_explanation),
+        checked = settings.bitPerfectUsb,
+        onChange = { on -> store.update { it.copy(bitPerfectUsb = on) } },
+    )
+    val bitPerfect by LocalAppContainer.current.playback.bitPerfectState.collectAsStateWithLifecycle()
+    bitPerfectStatus(bitPerfect)?.let { status ->
+        Text(
+            text = status,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (bitPerfect is BitPerfectState.Active) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** A switch for Android's own spatial audio. [onInPhone]: it's on in the phone's settings. */
+@Composable
+private fun AndroidSpatialSection(settings: AppSettings, store: AppStore, onInPhone: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SectionHeader(
+            stringResource(R.string.effects_android_spatial),
+            Modifier.weight(1f),
+            info = stringResource(R.string.effects_android_spatial_explanation),
+        )
+        Switch(
+            checked = settings.androidSpatialAudio && settings.surroundPreset == SurroundPreset.Off,
+            onCheckedChange = { on ->
+                store.update {
+                    it.copy(
+                        androidSpatialAudio = on,
+                        surroundPreset = if (on) SurroundPreset.Off else it.surroundPreset,
+                    )
+                }
+            },
+        )
+    }
+    if (!onInPhone) {
+        Explanation(stringResource(R.string.effects_android_spatial_off_in_system))
     }
 }
 
@@ -398,28 +417,40 @@ private fun <T> ChoiceChips(options: List<T>, selected: T, label: @Composable (T
     }
 }
 
-/** "Amount  [----o----]  50%", in steps of 5%. */
 @Composable
-private fun PercentRow(label: String, percent: Int, max: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+private fun EffectSliderRow(
+    label: String,
+    valueText: String,
+    valueWidth: Dp,
+    modifier: Modifier = Modifier,
+    slider: @Composable RowScope.() -> Unit,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(72.dp))
+        slider()
+        Text(
+            text = valueText,
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(valueWidth),
+        )
+    }
+}
+
+@Composable
+private fun PercentRow(label: String, percent: Int, max: Int, enabled: Boolean, onChange: (Int) -> Unit) {
+    EffectSliderRow(label, valueText = "$percent%", valueWidth = 48.dp) {
         Slider(
             value = percent.toFloat(),
             onValueChange = { onChange(((it / 5).roundToInt() * 5).coerceIn(0, max)) },
             valueRange = 0f..max.toFloat(),
             enabled = enabled,
             modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = "$percent%",
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(48.dp),
         )
     }
 }

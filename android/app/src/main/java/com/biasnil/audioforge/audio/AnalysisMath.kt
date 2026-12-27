@@ -123,10 +123,31 @@ object AnalysisMath {
     private const val ONSET_HOP = 128
     private const val ONSET_HOP_TIME = ONSET_HOP.toDouble() / SAMPLE_RATE
 
+    private const val MIN_LAG = ((60.0 / 200) / ONSET_HOP_TIME).toInt()
+    private const val MAX_LAG = ((60.0 / 60) / ONSET_HOP_TIME).toInt()
+
     class Tempo(val bpm: Double?, val confidence: Double, val firstBeat: Double)
 
     fun tempo(samples: FloatArray): Tempo {
-        // 1. Onset strength: how much the (log-compressed) spectrum grows from one frame to the next.
+        val none = Tempo(null, 0.0, 0.0)
+        val envelope = onsetEnvelope(samples)
+        if (envelope.size <= 400) return none
+        val peaks = onsetPeaks(envelope) ?: return none
+        if (peaks.size <= MAX_LAG * 4) return none
+        val rough = roughBeat(autocorrelation(peaks))
+        val beat = combSearch(peaks, rough.period)
+
+        val bpm = 60 / (beat.period * ONSET_HOP_TIME)
+        // How much the beat stands out: ~1 for no pulse, 2+ for a steady drum beat.
+        val confidence = ((rough.peakRatio - 1.15) / 0.85).coerceIn(0.0, 1.0)
+        // Onset frame i is centred at (i × hop + frameSize / 2) samples.
+        val firstBeat = (beat.phase * ONSET_HOP + ONSET_FRAME / 2) / SAMPLE_RATE
+        if (confidence <= 0.1 || !bpm.isFinite()) return Tempo(null, confidence, 0.0)
+        return Tempo((bpm * 10).roundToInt() / 10.0, confidence, firstBeat)
+    }
+
+    /** Onset strength: how much the (log-compressed) spectrum grows from one frame to the next. */
+    private fun onsetEnvelope(samples: FloatArray): FloatArray {
         val bins = ONSET_FRAME / 2
         var previous = FloatArray(bins)
         var current = FloatArray(bins)
@@ -143,36 +164,43 @@ object AnalysisMath {
             current = swap
             envelope[index] = flux
         }
-        if (envelope.size <= 400) return Tempo(null, 0.0, 0.0)
+        return envelope
+    }
 
-        // 2. Keep only the peaks: subtract a ~0.5 s moving average, clip negatives, normalize.
+    private fun onsetPeaks(envelope: FloatArray): FloatArray? {
         val window = (0.5 / ONSET_HOP_TIME).toInt()
-        val smoothed = FloatArray(envelope.size)
+        val peaks = FloatArray(envelope.size)
         var sum = 0f
         for (i in envelope.indices) {
             sum += envelope[i]
             if (i >= window) sum -= envelope[i - window]
-            smoothed[i] = max(0f, envelope[i] - sum / min(i + 1, window))
+            peaks[i] = max(0f, envelope[i] - sum / min(i + 1, window))
         }
-        val mean = smoothed.average().toFloat()
-        if (mean <= 0) return Tempo(null, 0.0, 0.0)
-        for (i in smoothed.indices) smoothed[i] /= mean
+        val mean = peaks.average().toFloat()
+        if (mean <= 0) return null
+        for (i in peaks.indices) peaks[i] /= mean
+        return peaks
+    }
 
-        // 3. Autocorrelation over 60-200 BPM, weighted towards ~120 BPM (one octave either side).
-        val minLag = ((60.0 / 200) / ONSET_HOP_TIME).toInt()
-        val maxLag = ((60.0 / 60) / ONSET_HOP_TIME).toInt()
-        if (smoothed.size <= maxLag * 4) return Tempo(null, 0.0, 0.0)
-        val correlation = DoubleArray(maxLag + 2)
-        for (lag in max(1, minLag - 1)..(maxLag + 1)) {
+    private fun autocorrelation(peaks: FloatArray): DoubleArray {
+        val correlation = DoubleArray(MAX_LAG + 2)
+        for (lag in max(1, MIN_LAG - 1)..(MAX_LAG + 1)) {
             var dot = 0.0
-            val count = smoothed.size - lag
-            for (i in 0 until count) dot += smoothed[i] * smoothed[i + lag]
+            val count = peaks.size - lag
+            for (i in 0 until count) dot += peaks[i] * peaks[i + lag]
             correlation[lag] = dot / count
         }
-        var bestLag = minLag
+        return correlation
+    }
+
+    private class RoughBeat(val period: Double, val peakRatio: Double)
+
+    /** The strongest lag over 60-200 BPM, weighted towards ~120 BPM (one octave either side). */
+    private fun roughBeat(correlation: DoubleArray): RoughBeat {
+        var bestLag = MIN_LAG
         var bestScore = Double.NEGATIVE_INFINITY
         var scoreSum = 0.0
-        for (lag in minLag..maxLag) {
+        for (lag in MIN_LAG..MAX_LAG) {
             val bpm = 60 / (lag * ONSET_HOP_TIME)
             val octaves = ln(bpm / 120) / ln(2.0)
             val score = correlation[lag] * exp(-0.5 * octaves * octaves)
@@ -182,7 +210,7 @@ object AnalysisMath {
                 bestLag = lag
             }
         }
-        val average = scoreSum / (maxLag - minLag + 1)
+        val average = scoreSum / (MAX_LAG - MIN_LAG + 1)
         val peakRatio = if (average > 0) correlation[bestLag] / average else 0.0
         // Parabolic interpolation around the peak for a sub-frame period.
         val a = correlation[bestLag - 1]
@@ -190,42 +218,43 @@ object AnalysisMath {
         val c = correlation[bestLag + 1]
         val denominator = a - 2 * b + c
         val offset = if (denominator != 0.0) (0.5 * (a - c) / denominator).coerceIn(-0.5, 0.5) else 0.0
-        val roughPeriod = bestLag + offset
+        return RoughBeat(bestLag + offset, peakRatio)
+    }
 
-        // 4. Comb search: the period (±2%) and phase whose beat positions land on the most onsets.
+    private class Beat(val period: Double, val phase: Double)
+
+    /** The period (±2%) and phase whose beat positions land on the most onsets. */
+    private fun combSearch(peaks: FloatArray, roughPeriod: Double): Beat {
         var bestPeriod = roughPeriod
         var bestPhase = 0.0
-        var bestComb = Double.NEGATIVE_INFINITY
-        val last = (smoothed.size - 1).toDouble()
+        var bestScore = Double.NEGATIVE_INFINITY
         for (step in -40..40) {
             val period = roughPeriod * (1 + step * 0.0005)
             for (phase in 0 until max(period.toInt(), 1)) {
-                var position = phase.toDouble()
-                var total = 0.0
-                var count = 0
-                while (position < last) {
-                    val i = position.toInt()
-                    val fraction = (position - i).toFloat()
-                    total += smoothed[i] * (1 - fraction) + smoothed[i + 1] * fraction
-                    count++
-                    position += period
-                }
-                val score = if (count > 0) total / count else 0.0
-                if (score > bestComb) {
-                    bestComb = score
+                val score = combScore(peaks, period, phase.toDouble())
+                if (score > bestScore) {
+                    bestScore = score
                     bestPeriod = period
                     bestPhase = phase.toDouble()
                 }
             }
         }
+        return Beat(bestPeriod, bestPhase)
+    }
 
-        val bpm = 60 / (bestPeriod * ONSET_HOP_TIME)
-        // How much the beat stands out: ~1 for no pulse, 2+ for a steady drum beat.
-        val confidence = ((peakRatio - 1.15) / 0.85).coerceIn(0.0, 1.0)
-        // Onset frame i is centred at (i × hop + frameSize / 2) samples.
-        val firstBeat = (bestPhase * ONSET_HOP + ONSET_FRAME / 2) / SAMPLE_RATE
-        if (confidence <= 0.1 || !bpm.isFinite()) return Tempo(null, confidence, 0.0)
-        return Tempo((bpm * 10).roundToInt() / 10.0, confidence, firstBeat)
+    private fun combScore(peaks: FloatArray, period: Double, phase: Double): Double {
+        val last = (peaks.size - 1).toDouble()
+        var position = phase
+        var total = 0.0
+        var count = 0
+        while (position < last) {
+            val i = position.toInt()
+            val fraction = (position - i).toFloat()
+            total += peaks[i] * (1 - fraction) + peaks[i + 1] * fraction
+            count++
+            position += period
+        }
+        return if (count > 0) total / count else 0.0
     }
 
     // Key

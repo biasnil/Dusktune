@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,11 +66,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The Playlists tab, like the iOS one: the smart lists, then your playlists with their covers. */
-@OptIn(ExperimentalFoundationApi::class) // combinedClickable, on older Compose versions
 @Composable
 fun PlaylistsTab(onOpenPage: (Page) -> Unit) {
     val container = LocalAppContainer.current
-    val trackActions = LocalTrackActions.current
     val settings by container.store.settings.collectAsStateWithLifecycle()
     val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
     val changeCover = rememberPlaylistCoverPicker()
@@ -81,57 +80,16 @@ fun PlaylistsTab(onOpenPage: (Page) -> Unit) {
 
     val smartLists = SmartPlaylist.BUILT_IN + settings.smartPlaylists
     LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "smartHeader") { GroupedHeader(stringResource(R.string.smart_lists)) }
-        itemsIndexed(smartLists, key = { _, smart -> "smart:" + smart.id }) { index, smart ->
-            GroupedRow(
-                index = index,
-                count = smartLists.size,
-                onClick = { onOpenPage(Page.SmartPlaylistDetail(smart.id)) },
-                onLongClick = if (smart.builtIn) null else ({ smartMenuFor = smart }),
-            ) {
-                Icon(smartIcon(smart), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(16.dp))
-                Text(smartName(smart), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        smartListRows(smartLists, onOpen = { onOpenPage(Page.SmartPlaylistDetail(it.id)) }, onLongClick = { smartMenuFor = it })
 
         item(key = "playlistsHeader") { GroupedHeader(stringResource(R.string.tab_playlists)) }
-        if (settings.playlists.isEmpty()) {
-            item(key = "empty") {
-                Text(
-                    text = stringResource(R.string.playlists_empty),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
-                        .padding(16.dp),
-                )
-            }
-        }
-        itemsIndexed(settings.playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
-            val tracks = playlist.trackUris.mapNotNull(container.library::trackFor)
-            GroupedRow(
-                index = index,
-                count = settings.playlists.size,
-                onClick = { onOpenPage(Page.PlaylistDetail(playlist.id)) },
-                onLongClick = { menuFor = playlist },
-                vertical = 8.dp,
-            ) {
-                PlaylistCover(playlist, tracks, size = 44.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        if (settings.playlists.isEmpty()) item(key = "empty") { NoPlaylistsCard() }
+        playlistRows(
+            playlists = settings.playlists,
+            tracksOf = { playlist -> playlist.trackUris.mapNotNull(container.library::trackFor) },
+            onOpen = { onOpenPage(Page.PlaylistDetail(it.id)) },
+            onLongClick = { menuFor = it },
+        )
         item(key = "bottom") { Spacer(Modifier.padding(bottom = 16.dp)) }
     }
 
@@ -139,46 +97,124 @@ fun PlaylistsTab(onOpenPage: (Page) -> Unit) {
     libraryTracks.size
 
     menuFor?.let { playlist ->
-        val tracks = playlist.trackUris.mapNotNull(container.library::trackFor)
-        MenuDialog(title = playlist.name, onDismiss = { menuFor = null }) { close ->
-            MenuDialogButton(stringResource(R.string.queue_play_next)) { close(); trackActions.playNext(tracks) }
-            MenuDialogButton(stringResource(R.string.queue_add)) { close(); trackActions.addToQueue(tracks) }
-            MenuDialogButton(stringResource(R.string.rename)) { close(); renaming = playlist }
-            MenuDialogButton(stringResource(R.string.cover_change)) { close(); changeCover(playlist.id) }
-            if (playlist.coverFile != null) {
-                MenuDialogButton(stringResource(R.string.playlist_use_album_covers)) {
-                    close()
-                    container.library.removePlaylistCover(playlist.id)
-                }
-            }
-            MenuDialogButton(stringResource(R.string.playlist_delete), destructive = true) { close(); deleting = playlist }
-        }
-    }
-    renaming?.let { playlist ->
-        NameDialog(
-            title = stringResource(R.string.playlist_rename),
-            initial = playlist.name,
-            confirm = stringResource(R.string.save),
-            onDismiss = { renaming = null },
-            onConfirm = { name ->
-                renaming = null
-                container.library.renamePlaylist(playlist.id, name)
-            },
+        PlaylistLongPressMenu(
+            playlist = playlist,
+            tracks = playlist.trackUris.mapNotNull(container.library::trackFor),
+            onRename = { renaming = playlist },
+            onChangeCover = { changeCover(playlist.id) },
+            onDelete = { deleting = playlist },
+            onDismiss = { menuFor = null },
         )
     }
-    deleting?.let { playlist ->
-        ConfirmDeletePlaylist(playlist.name, onDismiss = { deleting = null }) {
-            deleting = null
-            container.library.deletePlaylist(playlist.id)
+    renaming?.let { playlist -> RenamePlaylistDialog(playlist, onDismiss = { renaming = null }) }
+    deleting?.let { playlist -> DeletePlaylistDialog(playlist, onDismiss = { deleting = null }) }
+    smartMenuFor?.let { smart ->
+        SmartListLongPressMenu(
+            smart = smart,
+            onEditRules = { onOpenPage(Page.SmartPlaylistEdit(smart.id)) },
+            onDismiss = { smartMenuFor = null },
+        )
+    }
+}
+
+private fun LazyListScope.smartListRows(
+    smartLists: List<SmartPlaylist>,
+    onOpen: (SmartPlaylist) -> Unit,
+    onLongClick: (SmartPlaylist) -> Unit,
+) {
+    item(key = "smartHeader") { GroupedHeader(stringResource(R.string.smart_lists)) }
+    itemsIndexed(smartLists, key = { _, smart -> "smart:" + smart.id }) { index, smart ->
+        GroupedRow(
+            index = index,
+            count = smartLists.size,
+            onClick = { onOpen(smart) },
+            onLongClick = if (smart.builtIn) null else ({ onLongClick(smart) }),
+        ) {
+            Icon(smartIcon(smart), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(16.dp))
+            Text(smartName(smart), modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    smartMenuFor?.let { smart ->
-        MenuDialog(title = smartName(smart), onDismiss = { smartMenuFor = null }) { close ->
-            MenuDialogButton(stringResource(R.string.smart_edit_rules)) { close(); onOpenPage(Page.SmartPlaylistEdit(smart.id)) }
-            MenuDialogButton(stringResource(R.string.playlist_delete), destructive = true) {
-                close()
-                container.library.deleteSmartPlaylist(smart.id)
+}
+
+private fun LazyListScope.playlistRows(
+    playlists: List<Playlist>,
+    tracksOf: (Playlist) -> List<Track>,
+    onOpen: (Playlist) -> Unit,
+    onLongClick: (Playlist) -> Unit,
+) {
+    itemsIndexed(playlists, key = { _, playlist -> playlist.id }) { index, playlist ->
+        val tracks = tracksOf(playlist)
+        GroupedRow(
+            index = index,
+            count = playlists.size,
+            onClick = { onOpen(playlist) },
+            onLongClick = { onLongClick(playlist) },
+            vertical = 8.dp,
+        ) {
+            PlaylistCover(playlist, tracks, size = 44.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(playlist.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = pluralStringResource(R.plurals.song_count, tracks.size, tracks.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
+            Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun NoPlaylistsCard() {
+    Text(
+        text = stringResource(R.string.playlists_empty),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
+            .padding(16.dp),
+    )
+}
+
+@Composable
+private fun PlaylistLongPressMenu(
+    playlist: Playlist,
+    tracks: List<Track>,
+    onRename: () -> Unit,
+    onChangeCover: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val library = LocalAppContainer.current.library
+    val trackActions = LocalTrackActions.current
+    MenuDialog(title = playlist.name, onDismiss = onDismiss) { close ->
+        MenuDialogButton(stringResource(R.string.queue_play_next)) { close(); trackActions.playNext(tracks) }
+        MenuDialogButton(stringResource(R.string.queue_add)) { close(); trackActions.addToQueue(tracks) }
+        MenuDialogButton(stringResource(R.string.rename)) { close(); onRename() }
+        MenuDialogButton(stringResource(R.string.cover_change)) { close(); onChangeCover() }
+        if (playlist.coverFile != null) {
+            MenuDialogButton(stringResource(R.string.playlist_use_album_covers)) {
+                close()
+                library.removePlaylistCover(playlist.id)
+            }
+        }
+        MenuDialogButton(stringResource(R.string.playlist_delete), destructive = true) { close(); onDelete() }
+    }
+}
+
+@Composable
+private fun SmartListLongPressMenu(smart: SmartPlaylist, onEditRules: () -> Unit, onDismiss: () -> Unit) {
+    val library = LocalAppContainer.current.library
+    MenuDialog(title = smartName(smart), onDismiss = onDismiss) { close ->
+        MenuDialogButton(stringResource(R.string.smart_edit_rules)) { close(); onEditRules() }
+        MenuDialogButton(stringResource(R.string.playlist_delete), destructive = true) {
+            close()
+            library.deleteSmartPlaylist(smart.id)
         }
     }
 }
@@ -187,27 +223,9 @@ fun PlaylistsTab(onOpenPage: (Page) -> Unit) {
 @Composable
 fun RowScope.PlaylistsHeaderActions(onOpenPage: (Page) -> Unit) {
     val container = LocalAppContainer.current
-    val trackActions = LocalTrackActions.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
     var creating by rememberSaveable { mutableStateOf(false) }
-    val importM3u = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            val messages = uris.mapNotNull { uri ->
-                try {
-                    container.library.importM3u(uri)?.let { (id, matched, total) ->
-                        val name = container.store.settings.value.playlists.firstOrNull { it.id == id }?.name.orEmpty()
-                        context.getString(R.string.m3u_imported, name, matched, total)
-                    }
-                } catch (e: Exception) {
-                    null
-                }
-            }
-            trackActions.showMessage(messages.joinToString("\n").ifEmpty { context.getString(R.string.m3u_nothing_found) })
-        }
-    }
+    val importM3u = rememberM3uImport()
 
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -224,8 +242,7 @@ fun RowScope.PlaylistsHeaderActions(onOpenPage: (Page) -> Unit) {
             })
             DropdownMenuItem(text = { Text(stringResource(R.string.m3u_import)) }, onClick = {
                 expanded = false
-                // .m3u files are typed inconsistently (audio/x-mpegurl, audio/mpegurl, text/plain, octet-stream...).
-                importM3u.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream"))
+                importM3u()
             })
         }
     }
@@ -242,6 +259,34 @@ fun RowScope.PlaylistsHeaderActions(onOpenPage: (Page) -> Unit) {
                 onOpenPage(Page.AddTracks(id))
             },
         )
+    }
+}
+
+@Composable
+private fun rememberM3uImport(): () -> Unit {
+    val container = LocalAppContainer.current
+    val trackActions = LocalTrackActions.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        scope.launch {
+            val messages = uris.mapNotNull { uri ->
+                try {
+                    container.library.importM3u(uri)?.let { (id, matched, total) ->
+                        val name = container.store.settings.value.playlists.firstOrNull { it.id == id }?.name.orEmpty()
+                        context.getString(R.string.m3u_imported, name, matched, total)
+                    }
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            trackActions.showMessage(messages.joinToString("\n").ifEmpty { context.getString(R.string.m3u_nothing_found) })
+        }
+    }
+    return {
+        // .m3u files are typed inconsistently (audio/x-mpegurl, audio/mpegurl, text/plain, octet-stream...).
+        launcher.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream"))
     }
 }
 
@@ -437,12 +482,35 @@ fun NameDialog(title: String, initial: String, confirm: String, onDismiss: () ->
 }
 
 @Composable
-fun ConfirmDeletePlaylist(name: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun RenamePlaylistDialog(playlist: Playlist, onDismiss: () -> Unit) {
+    val library = LocalAppContainer.current.library
+    NameDialog(
+        title = stringResource(R.string.playlist_rename),
+        initial = playlist.name,
+        confirm = stringResource(R.string.save),
+        onDismiss = onDismiss,
+        onConfirm = { name ->
+            onDismiss()
+            library.renamePlaylist(playlist.id, name)
+        },
+    )
+}
+
+@Composable
+internal fun DeletePlaylistDialog(playlist: Playlist, onDismiss: () -> Unit) {
+    val library = LocalAppContainer.current.library
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.playlist_delete)) },
-        text = { Text(stringResource(R.string.playlist_delete_confirm, name)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.playlist_delete), color = MaterialTheme.colorScheme.error) } },
+        text = { Text(stringResource(R.string.playlist_delete_confirm, playlist.name)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    library.deletePlaylist(playlist.id)
+                },
+            ) { Text(stringResource(R.string.playlist_delete), color = MaterialTheme.colorScheme.error) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

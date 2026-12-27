@@ -7,34 +7,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -57,7 +38,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.R
-import com.biasnil.audioforge.data.splitTabBar
 import com.biasnil.audioforge.data.LinkTarget
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import com.biasnil.audioforge.data.audioPermission
@@ -79,7 +59,6 @@ fun AudioForgeApp(container: AppContainer) {
 
         val requestAudioPermission = rememberAudioPermissionRequest()
         val snackbarHostState = remember { SnackbarHostState() }
-        val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val undoLabel = stringResource(R.string.undo)
         val trackActions = rememberTrackActions(
@@ -92,79 +71,19 @@ fun AudioForgeApp(container: AppContainer) {
                 }
             },
         )
-        // A link shared from another app (GitHub version): open Download from link with it.
-        LaunchedEffect(Unit) {
-            container.sharedLink.collect { link ->
-                if (link != null) {
-                    container.sharedLink.value = null
-                    // Over an earlier shared link, it takes its place: one Back leaves the page.
-                    if (stack.lastOrNull() is Page.LinkDownload) closePage()
-                    openPage(Page.LinkDownload(LinkTarget.Songs, link, request = System.currentTimeMillis()))
-                }
-            }
+        OpenSharedLinks { link ->
+            // Over an earlier shared link, it takes its place: one Back leaves the page.
+            if (stack.lastOrNull() is Page.LinkDownload) closePage()
+            openPage(Page.LinkDownload(LinkTarget.Songs, link, request = System.currentTimeMillis()))
         }
-        // A "new songs in your charts" notification: the chart, on the Charts tab with nothing over it.
         var chartsRequest by remember { mutableIntStateOf(0) }
-        LaunchedEffect(Unit) {
-            container.openChart.collect { key ->
-                val (kind, country) = key?.let(::parseChartKey) ?: return@collect
-                container.openChart.value = null
-                container.store.update { it.copy(chartKind = kind, chartCountry = country, hiddenTabs = it.hiddenTabs - LibraryTab.Charts.name) }
-                stack = emptyList()
-                chartsRequest++
-            }
+        OpenRequestedCharts {
+            stack = emptyList()
+            chartsRequest++
         }
-        LaunchedEffect(Unit) {
-            container.playback.errors.collect { error ->
-                val message = when (error) {
-                    is PlaybackError.Skipped -> context.getString(R.string.error_skipped, error.name)
-                    is PlaybackError.Failed -> context.getString(R.string.error_cannot_play, error.name)
-                }
-                snackbarHostState.showSnackbar(message)
-            }
-        }
-
-        // Said once, the first time songs are left out for their length, and only while the app is on screen.
-        val lifecycleOwner = LocalLifecycleOwner.current
-        LaunchedEffect(lifecycleOwner) {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                if (container.store.settings.value.lengthNoticeShown) return@repeatOnLifecycle
-                val count = container.library.leftOutByLength.first { it.isNotEmpty() }.size
-                val result = snackbarHostState.showSnackbar(
-                    context.resources.getQuantityString(R.plurals.length_notice, count, count),
-                    actionLabel = context.getString(R.string.length_notice_show),
-                    duration = SnackbarDuration.Long,
-                )
-                container.store.update { it.copy(lengthNoticeShown = true) }
-                if (result == SnackbarResult.ActionPerformed) openPage(Page.LeftOutByLength)
-            }
-        }
-
-        // A song that was being saved when the app was closed, and that Android has to allow again.
-        val allowRepair = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-            if (result.resultCode == Activity.RESULT_OK) container.appScope.launch {
-                if (container.tagEditor.finishInterrupted()) container.library.refresh()
-            }
-        }
-        LaunchedEffect(lifecycleOwner) {
-            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                val songs = container.tagEditor.needRepair.first { it.isNotEmpty() }
-                val result = snackbarHostState.showSnackbar(
-                    context.getString(R.string.repair_notice),
-                    actionLabel = context.getString(R.string.repair_action),
-                    duration = SnackbarDuration.Indefinite,
-                    withDismissAction = true,
-                )
-                if (result != SnackbarResult.ActionPerformed) awaitCancellation() // asked again next time
-                try {
-                    val request = MediaStore.createWriteRequest(context.contentResolver, songs.map(Uri::parse))
-                    allowRepair.launch(IntentSenderRequest.Builder(request.intentSender).build())
-                } catch (e: Exception) {
-                    snackbarHostState.showSnackbar(context.getString(R.string.repair_failed))
-                }
-                awaitCancellation()
-            }
-        }
+        PlaybackErrorNotices(snackbarHostState)
+        LengthNotice(snackbarHostState, onShow = { openPage(Page.LeftOutByLength) })
+        RepairNotice(snackbarHostState)
 
         // Looked for again after each page: a device may have been paired on Settings -> Sync.
         val pairedSync = rememberPairedSync(stack.size)
@@ -197,6 +116,102 @@ fun AudioForgeApp(container: AppContainer) {
                         .padding(top = 8.dp),
                 )
             }
+        }
+    }
+}
+
+/** A link shared from another app (GitHub version): [onLink] opens Download from link with it. */
+@Composable
+private fun OpenSharedLinks(onLink: (String) -> Unit) {
+    val container = LocalAppContainer.current
+    LaunchedEffect(Unit) {
+        container.sharedLink.collect { link ->
+            if (link != null) {
+                container.sharedLink.value = null
+                onLink(link)
+            }
+        }
+    }
+}
+
+/** A "new songs in your charts" notification: the chart, on the Charts tab with nothing over it ([onOpen]). */
+@Composable
+private fun OpenRequestedCharts(onOpen: () -> Unit) {
+    val container = LocalAppContainer.current
+    LaunchedEffect(Unit) {
+        container.openChart.collect { key ->
+            val (kind, country) = key?.let(::parseChartKey) ?: return@collect
+            container.openChart.value = null
+            container.store.update { it.copy(chartKind = kind, chartCountry = country, hiddenTabs = it.hiddenTabs - LibraryTab.Charts.name) }
+            onOpen()
+        }
+    }
+}
+
+@Composable
+private fun PlaybackErrorNotices(snackbar: SnackbarHostState) {
+    val playback = LocalAppContainer.current.playback
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        playback.errors.collect { error ->
+            val message = when (error) {
+                is PlaybackError.Skipped -> context.getString(R.string.error_skipped, error.name)
+                is PlaybackError.Failed -> context.getString(R.string.error_cannot_play, error.name)
+            }
+            snackbar.showSnackbar(message)
+        }
+    }
+}
+
+/** Said once, the first time songs are left out for their length, and only while the app is on screen. */
+@Composable
+private fun LengthNotice(snackbar: SnackbarHostState, onShow: () -> Unit) {
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (container.store.settings.value.lengthNoticeShown) return@repeatOnLifecycle
+            val count = container.library.leftOutByLength.first { it.isNotEmpty() }.size
+            val result = snackbar.showSnackbar(
+                context.resources.getQuantityString(R.plurals.length_notice, count, count),
+                actionLabel = context.getString(R.string.length_notice_show),
+                duration = SnackbarDuration.Long,
+            )
+            container.store.update { it.copy(lengthNoticeShown = true) }
+            if (result == SnackbarResult.ActionPerformed) onShow()
+        }
+    }
+}
+
+/** A song that was being saved when the app was closed, and that Android has to allow again. */
+@Composable
+private fun RepairNotice(snackbar: SnackbarHostState) {
+    val container = LocalAppContainer.current
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val allowRepair = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) container.appScope.launch {
+            if (container.tagEditor.finishInterrupted()) container.library.refresh()
+        }
+    }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            val songs = container.tagEditor.needRepair.first { it.isNotEmpty() }
+            val result = snackbar.showSnackbar(
+                context.getString(R.string.repair_notice),
+                actionLabel = context.getString(R.string.repair_action),
+                duration = SnackbarDuration.Indefinite,
+                withDismissAction = true,
+            )
+            if (result != SnackbarResult.ActionPerformed) awaitCancellation() // asked again next time
+            try {
+                val request = MediaStore.createWriteRequest(context.contentResolver, songs.map(Uri::parse))
+                allowRepair.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            } catch (e: Exception) {
+                snackbar.showSnackbar(context.getString(R.string.repair_failed))
+            }
+            awaitCancellation()
         }
     }
 }
@@ -254,194 +269,6 @@ private fun PageContent(page: Page, onOpenPage: (Page) -> Unit, onBack: () -> Un
         is Page.SongEditor -> SongEditorPage(page.trackUri, page.ringtone, onBack = onBack)
         Page.BookChapters -> BookChaptersPage(onBack = onBack)
         is Page.PodcastFeed -> PodcastFeedPage(page.feedUrl, page.artworkUrl, onBack = onBack)
-    }
-}
-
-/**
- * The library: the iOS app's tab bar -- the four tabs chosen in Settings ->
- * Tab bar, then "More" listing the rest -- the mini player above it, and
- * each tab under its large title.
- */
-@Composable
-private fun LibraryScreen(
-    onOpenPage: (Page) -> Unit,
-    onRequestAudioPermission: () -> Unit,
-    /** Goes up each time the Charts tab has to be shown (a tapped notification). */
-    chartsRequest: Int,
-) {
-    val container = LocalAppContainer.current
-    val settings by container.store.settings.collectAsStateWithLifecycle()
-    val tracks by container.library.tracks.collectAsStateWithLifecycle()
-    val libraryGroups by container.library.groups.collectAsStateWithLifecycle()
-    val scanning by container.library.scanning.collectAsStateWithLifecycle()
-    val playback by container.playback.state.collectAsStateWithLifecycle()
-
-    val (barTabs, moreTabs) = remember(settings.tabBar, settings.hiddenTabs) {
-        val (bar, more) = splitTabBar(LibraryTab.entries.map { it.name }, settings.tabBar, hiddenTabNames(settings.hiddenTabs))
-        bar.map(LibraryTab::valueOf) to more.map(LibraryTab::valueOf)
-    }
-
-    // Songs first, like the iOS app.
-    var selectedKey by rememberSaveable { mutableStateOf(LibraryTab.Songs.name) }
-    /** The tab opened from the More list, if any. */
-    var moreTabName by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedKeys = barTabs.map { it.name } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY) else emptyList()
-    if (selectedKey !in selectedKeys) selectedKey = selectedKeys.first()
-    LaunchedEffect(chartsRequest) {
-        if (chartsRequest == 0) return@LaunchedEffect
-        val name = LibraryTab.Charts.name
-        if (barTabs.any { it.name == name }) selectedKey = name else {
-            selectedKey = MORE_KEY
-            moreTabName = name
-        }
-    }
-    val moreTab = moreTabs.firstOrNull { it.name == moreTabName }
-    BackHandler(enabled = selectedKey == MORE_KEY && moreTab != null) { moreTabName = null }
-
-    val songsState = remember { SongsTabState() }
-    val shownSongs = rememberShownSongs(songsState)
-    BackHandler(enabled = songsState.selecting) { songsState.endSelecting() }
-
-    Scaffold(
-        bottomBar = {
-            Column {
-                MiniPlayerBar(state = playback, onOpenNowPlaying = { onOpenPage(Page.NowPlaying) })
-                AppTabBar(
-                    items = barTabs.map { it.name to it } + if (moreTabs.isNotEmpty()) listOf(MORE_KEY to null) else emptyList(),
-                    selected = selectedKey,
-                    onSelect = { key ->
-                        if (key == MORE_KEY && selectedKey == MORE_KEY) moreTabName = null // tap again: back to the list
-                        selectedKey = key
-                    },
-                )
-            }
-        },
-    ) { innerPadding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            val tab = if (selectedKey == MORE_KEY) moreTab else LibraryTab.valueOf(selectedKey)
-            if (tab == null) {
-                MoreList(moreTabs, onOpen = { moreTabName = it.name })
-                return@Column
-            }
-            val selectingSongs = tab == LibraryTab.Songs && songsState.selecting
-            TabHeader(
-                title = if (selectingSongs) stringResource(R.string.selected_count, songsState.selection.size)
-                else stringResource(tab.title),
-                onBack = if (selectedKey == MORE_KEY) ({ moreTabName = null }) else null,
-                // A gear next to the title, so Settings is clearly Settings.
-                icon = if (tab == LibraryTab.Settings) tab.icon else null,
-            ) {
-                if (scanning) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .padding(end = 12.dp)
-                            .size(20.dp),
-                        strokeWidth = 2.dp,
-                    )
-                }
-                when (tab) {
-                    LibraryTab.Songs -> SongsHeaderActions(songsState, shownSongs?.songs.orEmpty(), onOpenPage)
-                    LibraryTab.Playlists -> PlaylistsHeaderActions(onOpenPage)
-                    LibraryTab.Albums -> AlbumsHeaderActions()
-                    LibraryTab.Charts -> ChartsHeaderActions()
-                    LibraryTab.Podcasts -> PodcastsHeaderActions(onOpenPage)
-                    LibraryTab.Audiobooks -> AudiobooksHeaderActions(onOpenPage)
-                    else -> Unit
-                }
-            }
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                when (tab) {
-                    LibraryTab.Songs -> TracksTab(songsState, shownSongs, onRequestAudioPermission)
-                    LibraryTab.Albums -> AlbumsTab(
-                        onOpenAlbum = { onOpenPage(Page.AlbumDetail(it)) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                    )
-                    LibraryTab.Artists -> GroupsTab(
-                        groups = libraryGroups.artists,
-                        ready = libraryGroups.ready || tracks.isEmpty(),
-                        unknownName = R.string.unknown_artist,
-                        onOpenGroup = { onOpenPage(Page.ArtistDetail(it)) },
-                        tracksOf = { tracksByArtist(tracks, it.name) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                        roundArtwork = true,
-                        showAlbumCount = true,
-                    )
-                    LibraryTab.Genres -> GroupsTab(
-                        groups = libraryGroups.genres,
-                        ready = libraryGroups.ready || tracks.isEmpty(),
-                        unknownName = R.string.unknown_genre,
-                        onOpenGroup = { onOpenPage(Page.GenreDetail(it)) },
-                        tracksOf = { tracksInGenre(tracks, it.name) },
-                        onRequestAudioPermission = onRequestAudioPermission,
-                    )
-                    LibraryTab.Folders -> FoldersTab(onRequestAudioPermission)
-                    LibraryTab.Playlists -> PlaylistsTab(onOpenPage)
-                    LibraryTab.Equalizer -> EqualizerTab()
-                    LibraryTab.Effects -> EffectsTab(onOpenPage)
-                    LibraryTab.Settings -> SettingsTab(onOpenPage)
-                    LibraryTab.Wallpapers -> WallpapersTab(onOpenPage)
-                    LibraryTab.Podcasts -> PodcastsTab(onOpenPage)
-                    LibraryTab.Audiobooks -> AudiobooksTab(onOpenPage)
-                    LibraryTab.Radio -> RadioTab()
-                    LibraryTab.Charts -> ChartsTab()
-                }
-            }
-        }
-    }
-}
-
-private const val MORE_KEY = "More"
-
-/**
- * The More tab: the tabs that don't fit in the bar. The rows scroll under
- * the title (with every tab on, the last ones didn't fit on small phones or
- * with large text); each row has the card's rounded corners where it ends.
- */
-@Composable
-private fun MoreList(tabs: List<LibraryTab>, onOpen: (LibraryTab) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        TabHeader(stringResource(R.string.tab_more))
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        ) {
-            itemsIndexed(tabs, key = { _, tab -> tab.name }) { index, tab ->
-                Column(
-                    Modifier
-                        .clip(groupedShape(index, tabs.size))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpen(tab) }
-                            .heightIn(min = 52.dp)
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(tab.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(16.dp))
-                        Text(stringResource(tab.title), modifier = Modifier.weight(1f))
-                        Icon(AppIcons.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (index < tabs.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 56.dp),
-                            thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant,
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

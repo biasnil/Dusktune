@@ -1,6 +1,7 @@
 package com.biasnil.audioforge.ui
 
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,27 +59,24 @@ import com.biasnil.audioforge.data.FmRadio
 import com.biasnil.audioforge.data.RADIO_FIRST_PAGE
 import com.biasnil.audioforge.data.RADIO_NEXT_PAGE
 import com.biasnil.audioforge.data.RadioCountry
+import com.biasnil.audioforge.data.RadioRepository
 import com.biasnil.audioforge.data.RadioStation
 import com.biasnil.audioforge.data.countryName
 import com.biasnil.audioforge.data.stationDetails
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
- * The Radio tab: internet radio from Radio Browser (see RadioRepository).
- * Search by station name or tag, filter by country; with no search, your
- * Favorites, Recently played and the Top stations. Tap a station to play it
- * (it replaces the queue), the heart to keep it, long-press for more.
- * On phones with FM, the first row opens the phone's own FM app.
+ * The Radio tab: internet radio from Radio Browser (see RadioRepository), and on phones with FM a row
+ * that opens the phone's own FM app. Playing a station replaces the queue.
  * Nothing is fetched until this tab is opened, nothing plays until a tap.
  */
 @Composable
 fun RadioTab() {
-    val container = LocalAppContainer.current
-    val radio = container.radio
+    val radio = LocalAppContainer.current.radio
     val locale = LocalConfiguration.current.locales[0]
-    val keyboard = LocalSoftwareKeyboardController.current
     val scope = rememberCoroutineScope()
     val favorites by radio.favorites.collectAsStateWithLifecycle()
     val recent by radio.recent.collectAsStateWithLifecycle()
@@ -88,127 +88,44 @@ fun RadioTab() {
     // What's searched (set when the search is sent, so typing doesn't fetch).
     var searched by rememberSaveable { mutableStateOf("") }
     val browsing = searched.isNotBlank() || country.isNotEmpty()
+    fun currentSearch() = RadioSearch(searched, byTag, country)
 
-    // A search's results, page by page (500, then 1000 at a time, as the desktop).
-    var results by remember { mutableStateOf<List<RadioStation>>(emptyList()) }
-    var hasMore by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    val stations = remember { RadioStationsState(radio) }
     var attempt by remember { mutableIntStateOf(0) }
-    var top by remember { mutableStateOf<List<RadioStation>?>(null) }
-
-    suspend fun loadPage(first: Boolean) {
-        loading = true
-        failed = false
-        try {
-            val name = if (byTag) "" else searched
-            val tag = if (byTag) searched else ""
-            val size = if (first) RADIO_FIRST_PAGE else RADIO_NEXT_PAGE
-            val page = radio.search(name, country, tag, offset = if (first) 0 else results.size, limit = size)
-            results = if (first) page else (results + page).distinctBy { it.uuid }
-            hasMore = page.size == size
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            failed = true
-        }
-        loading = false
-    }
-
     LaunchedEffect(searched, byTag, country, attempt) {
-        if (browsing) {
-            results = emptyList()
-            loadPage(first = true)
-        } else if (top == null) {
-            failed = false
-            top = try {
-                radio.topStations()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed = true
-                null
-            }
-        }
+        if (browsing) stations.search(currentSearch()) else stations.loadTop()
     }
 
     val context = LocalContext.current
     val fmApp = remember { FmRadio.find(context) }
 
     val listState = rememberLazyListState()
-    // Near the end of the results: the next page.
     LaunchedEffect(listState, browsing) {
         snapshotFlow { listState.nearEnd() }.collect { nearEnd ->
-            if (nearEnd && browsing && hasMore && !loading && !failed) loadPage(first = false)
+            if (nearEnd && browsing) stations.loadNextPage(currentSearch())
         }
     }
 
     Column(Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = {
+        RadioSearchField(
+            query = query,
+            byTag = byTag,
+            onQueryChange = {
                 query = it
                 if (it.isBlank()) searched = ""
             },
-            placeholder = { Text(stringResource(if (byTag) R.string.radio_search_tag_hint else R.string.radio_search_hint)) },
-            leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
-                keyboard?.hide()
-                searched = query.trim()
-            }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 4.dp),
+            onSearch = { searched = query.trim() },
         )
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(
-                selected = country.isNotEmpty(),
-                onClick = { choosingCountry = true },
-                label = { Text(if (country.isEmpty()) stringResource(R.string.radio_all_countries) else countryName(country, locale)) },
-            )
-            Spacer(Modifier.width(8.dp))
-            FilterChip(
-                selected = byTag,
-                onClick = { byTag = !byTag },
-                label = { Text(stringResource(R.string.radio_search_tags)) },
-            )
-        }
+        RadioFilters(country, byTag, locale, onChooseCountry = { choosingCountry = true }, onToggleTag = { byTag = !byTag })
 
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             if (browsing) {
-                items(results, key = { "r:" + it.uuid }) { station -> StationRow(station, locale) }
-                when {
-                    loading -> item { Loading() }
-                    failed -> item { Failed { attempt++ } }
-                    results.isEmpty() -> item { CenteredText(stringResource(R.string.radio_none), Modifier.fillMaxWidth().padding(32.dp)) }
-                }
+                searchResults(stations, locale, onRetry = { attempt++ })
             } else {
                 if (fmApp != null) item { FmRow(fmApp) }
-                if (favorites.isNotEmpty()) {
-                    item { GroupedHeader(stringResource(R.string.radio_favorites)) }
-                    items(favorites, key = { "f:" + it.uuid }) { station -> StationRow(station, locale) }
-                }
-                if (recent.isNotEmpty()) {
-                    item { GroupedHeader(stringResource(R.string.radio_recent)) }
-                    items(recent, key = { "h:" + it.uuid }) { station -> StationRow(station, locale) }
-                }
-                item { GroupedHeader(stringResource(R.string.radio_top)) }
-                val topStations = top
-                when {
-                    topStations != null -> items(topStations, key = { "t:" + it.uuid }) { station -> StationRow(station, locale) }
-                    failed -> item { Failed { attempt++ } }
-                    else -> item { Loading() }
-                }
-                item {
-                    Text(
-                        text = stringResource(R.string.radio_directory_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
+                stationSection(R.string.radio_favorites, "f:", favorites, locale)
+                stationSection(R.string.radio_recent, "h:", recent, locale)
+                topStations(stations, locale, onRetry = { attempt++ })
             }
         }
     }
@@ -227,9 +144,136 @@ fun RadioTab() {
     }
 }
 
+private data class RadioSearch(val text: String, val byTag: Boolean, val country: String)
+
+/** The stations fetched for the tab: a search's results, page by page, and the Top stations. */
+@Stable
+private class RadioStationsState(private val radio: RadioRepository) {
+    var results by mutableStateOf<List<RadioStation>>(emptyList())
+        private set
+    var top by mutableStateOf<List<RadioStation>?>(null)
+        private set
+    var loading by mutableStateOf(false)
+        private set
+    var failed by mutableStateOf(false)
+        private set
+    private var hasMore by mutableStateOf(false)
+
+    suspend fun search(search: RadioSearch) {
+        results = emptyList()
+        loadPage(search, first = true)
+    }
+
+    suspend fun loadNextPage(search: RadioSearch) {
+        if (hasMore && !loading && !failed) loadPage(search, first = false)
+    }
+
+    suspend fun loadTop() {
+        if (top != null) return
+        failed = false
+        top = try {
+            radio.topStations()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+            null
+        }
+    }
+
+    /** 500 stations, then 1000 at a time, as the desktop. */
+    private suspend fun loadPage(search: RadioSearch, first: Boolean) {
+        loading = true
+        failed = false
+        try {
+            val name = if (search.byTag) "" else search.text
+            val tag = if (search.byTag) search.text else ""
+            val size = if (first) RADIO_FIRST_PAGE else RADIO_NEXT_PAGE
+            val page = radio.search(name, search.country, tag, offset = if (first) 0 else results.size, limit = size)
+            results = if (first) page else (results + page).distinctBy { it.uuid }
+            hasMore = page.size == size
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = true
+        }
+        loading = false
+    }
+}
+
 private fun LazyListState.nearEnd(): Boolean {
     val last = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false
     return last >= layoutInfo.totalItemsCount - 20
+}
+
+@Composable
+private fun RadioSearchField(query: String, byTag: Boolean, onQueryChange: (String) -> Unit, onSearch: () -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        placeholder = { Text(stringResource(if (byTag) R.string.radio_search_tag_hint else R.string.radio_search_hint)) },
+        leadingIcon = { Icon(AppIcons.Search, contentDescription = null) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = {
+            keyboard?.hide()
+            onSearch()
+        }),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun RadioFilters(country: String, byTag: Boolean, locale: Locale, onChooseCountry: () -> Unit, onToggleTag: () -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(
+            selected = country.isNotEmpty(),
+            onClick = onChooseCountry,
+            label = { Text(if (country.isEmpty()) stringResource(R.string.radio_all_countries) else countryName(country, locale)) },
+        )
+        Spacer(Modifier.width(8.dp))
+        FilterChip(
+            selected = byTag,
+            onClick = onToggleTag,
+            label = { Text(stringResource(R.string.radio_search_tags)) },
+        )
+    }
+}
+
+private fun LazyListScope.searchResults(stations: RadioStationsState, locale: Locale, onRetry: () -> Unit) {
+    items(stations.results, key = { "r:" + it.uuid }) { station -> StationRow(station, locale) }
+    when {
+        stations.loading -> item { Loading() }
+        stations.failed -> item { Failed(onRetry) }
+        stations.results.isEmpty() -> item { CenteredText(stringResource(R.string.radio_none), Modifier.fillMaxWidth().padding(32.dp)) }
+    }
+}
+
+private fun LazyListScope.stationSection(@StringRes title: Int, keyPrefix: String, stations: List<RadioStation>, locale: Locale) {
+    if (stations.isEmpty()) return
+    item { GroupedHeader(stringResource(title)) }
+    items(stations, key = { keyPrefix + it.uuid }) { station -> StationRow(station, locale) }
+}
+
+private fun LazyListScope.topStations(stations: RadioStationsState, locale: Locale, onRetry: () -> Unit) {
+    item { GroupedHeader(stringResource(R.string.radio_top)) }
+    val top = stations.top
+    when {
+        top != null -> items(top, key = { "t:" + it.uuid }) { station -> StationRow(station, locale) }
+        stations.failed -> item { Failed(onRetry) }
+        else -> item { Loading() }
+    }
+    item {
+        Text(
+            text = stringResource(R.string.radio_directory_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(16.dp),
+        )
+    }
 }
 
 /** Opens the phone's own FM app: Android doesn't let other apps use the FM receiver. */
@@ -273,8 +317,6 @@ private fun FmRow(app: Intent) {
 @Composable
 private fun StationRow(station: RadioStation, locale: Locale) {
     val container = LocalAppContainer.current
-    val context = LocalContext.current
-    val trackActions = LocalTrackActions.current
     val scope = rememberCoroutineScope()
     val favoriteIds by container.radio.favoriteIds.collectAsStateWithLifecycle()
     val playback by container.playback.state.collectAsStateWithLifecycle()
@@ -322,23 +364,29 @@ private fun StationRow(station: RadioStation, locale: Locale) {
     }
     HorizontalDivider(Modifier.padding(start = 76.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
-    if (menu) {
-        val voted = stringResource(R.string.radio_voted)
-        val voteFailed = stringResource(R.string.radio_vote_failed)
-        MenuDialog(title = station.name, onDismiss = { menu = false }) { close ->
-            MenuDialogButton(stringResource(if (favorite) R.string.radio_unfavorite else R.string.radio_favorite)) {
+    if (menu) StationMenu(station, favorite, scope, onDismiss = { menu = false })
+}
+
+@Composable
+private fun StationMenu(station: RadioStation, favorite: Boolean, scope: CoroutineScope, onDismiss: () -> Unit) {
+    val radio = LocalAppContainer.current.radio
+    val context = LocalContext.current
+    val trackActions = LocalTrackActions.current
+    val voted = stringResource(R.string.radio_voted)
+    val voteFailed = stringResource(R.string.radio_vote_failed)
+    MenuDialog(title = station.name, onDismiss = onDismiss) { close ->
+        MenuDialogButton(stringResource(if (favorite) R.string.radio_unfavorite else R.string.radio_favorite)) {
+            close()
+            radio.toggleFavorite(station)
+        }
+        MenuDialogButton(stringResource(R.string.radio_vote)) {
+            close()
+            scope.launch { trackActions.showMessage(if (radio.vote(station)) voted else voteFailed) }
+        }
+        if (station.homepage.startsWith("http")) {
+            MenuDialogButton(stringResource(R.string.radio_homepage)) {
                 close()
-                container.radio.toggleFavorite(station)
-            }
-            MenuDialogButton(stringResource(R.string.radio_vote)) {
-                close()
-                scope.launch { trackActions.showMessage(if (container.radio.vote(station)) voted else voteFailed) }
-            }
-            if (station.homepage.startsWith("http")) {
-                MenuDialogButton(stringResource(R.string.radio_homepage)) {
-                    close()
-                    openLink(context, station.homepage)
-                }
+                openLink(context, station.homepage)
             }
         }
     }

@@ -134,7 +134,7 @@ class SyncVectorsTest {
 
     @Test
     fun qrRoundTrip() {
-        val qr = SyncQr("Mia’s PC & co", "pc", listOf(SyncAddress("192.168.1.20", 45833), SyncAddress("10.0.0.4", 45900)), ByteArray(32) { it.toByte() }, SyncPairing.newQrSecret())
+        val qr = SyncQr("Café’s PC & co", "pc", listOf(SyncAddress("192.168.1.20", 45833), SyncAddress("10.0.0.4", 45900)), ByteArray(32) { it.toByte() }, SyncPairing.newQrSecret())
         val read = (SyncQr.read(qr.encode()) as SyncQr.Read.Ok).qr
         assertEquals(qr.name, read.name)
         assertEquals(qr.addresses, read.addresses)

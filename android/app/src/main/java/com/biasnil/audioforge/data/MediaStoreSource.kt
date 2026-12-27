@@ -2,6 +2,8 @@ package com.biasnil.audioforge.data
 
 import android.content.ContentResolver
 import android.content.ContentUris
+import android.database.Cursor
+import android.net.Uri
 import android.provider.MediaStore
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -17,7 +19,20 @@ class MediaStoreSource(private val resolver: ContentResolver) {
 
     suspend fun queryMusic(): List<Track> {
         val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val projection = arrayOf(
+        val tracks = ArrayList<Track>()
+        val found = resolver.query(collection, PROJECTION, SELECTION, null, null) ?: throw IOException("The phone's music can't be read now")
+        found.use { cursor ->
+            val reader = TrackReader(cursor, collection)
+            while (cursor.moveToNext()) {
+                currentCoroutineContext().ensureActive()
+                tracks += reader.read()
+            }
+        }
+        return tracks
+    }
+
+    private companion object {
+        val PROJECTION = arrayOf(
             MediaStore.Audio.Media._ID,
             MediaStore.MediaColumns.TITLE,
             MediaStore.Audio.AudioColumns.ARTIST,
@@ -35,51 +50,48 @@ class MediaStoreSource(private val resolver: ContentResolver) {
             MediaStore.Audio.AudioColumns.IS_PODCAST,
             MediaStore.Audio.AudioColumns.IS_AUDIOBOOK,
         )
-        val tracks = ArrayList<Track>()
-        val selection = "${MediaStore.Audio.AudioColumns.IS_MUSIC} != 0 OR ${MediaStore.Audio.AudioColumns.IS_PODCAST} != 0" +
+        const val SELECTION = "${MediaStore.Audio.AudioColumns.IS_MUSIC} != 0 OR ${MediaStore.Audio.AudioColumns.IS_PODCAST} != 0" +
             " OR ${MediaStore.Audio.AudioColumns.IS_AUDIOBOOK} != 0"
-        val found = resolver.query(collection, projection, selection, null, null) ?: throw IOException("The phone's music can't be read now")
-        found.use { cursor ->
-            val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val title = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.TITLE)
-            val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.ARTIST)
-            val album = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.ALBUM)
-            val genre = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.GENRE)
-            val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.YEAR)
-            val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.TRACK)
-            val duration = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
-            val bitrate = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BITRATE)
-            val name = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
-            val size = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
-            val relativePath = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
-            val volume = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME)
-            val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
-            val podcast = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.IS_PODCAST)
-            val audiobook = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.IS_AUDIOBOOK)
+    }
+}
 
-            while (cursor.moveToNext()) {
-                currentCoroutineContext().ensureActive()
-                val fileName = cursor.getString(name).orEmpty()
-                tracks += Track(
-                    uri = ContentUris.withAppendedId(collection, cursor.getLong(id)).toString(),
-                    title = cursor.getString(title).cleanTag().ifEmpty { fileName.substringBeforeLast('.') },
-                    artist = cursor.getString(artist).cleanTag(),
-                    album = cursor.getString(album).cleanTag(),
-                    genre = cursor.getString(genre).cleanTag(),
-                    year = cursor.getInt(year),
-                    trackNumber = cursor.getInt(track),
-                    durationMs = cursor.getLong(duration),
-                    bitrateKbps = (cursor.getLong(bitrate) / 1000).toInt(),
-                    fileName = fileName,
-                    sizeBytes = cursor.getLong(size),
-                    folderKey = folderKey(cursor.getString(volume), cursor.getString(relativePath)),
-                    dateAddedMs = cursor.getLong(dateAdded) * 1000, // MediaStore stores seconds
-                    systemPodcast = cursor.getInt(podcast) != 0,
-                    systemAudiobook = cursor.getInt(audiobook) != 0,
-                )
-            }
-        }
-        return tracks
+private class TrackReader(private val cursor: Cursor, private val collection: Uri) {
+    private val id = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+    private val title = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.TITLE)
+    private val artist = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.ARTIST)
+    private val album = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.ALBUM)
+    private val genre = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.GENRE)
+    private val year = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.YEAR)
+    private val track = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.TRACK)
+    private val duration = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
+    private val bitrate = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BITRATE)
+    private val name = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
+    private val size = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+    private val relativePath = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+    private val volume = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.VOLUME_NAME)
+    private val dateAdded = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
+    private val podcast = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.IS_PODCAST)
+    private val audiobook = cursor.getColumnIndexOrThrow(MediaStore.Audio.AudioColumns.IS_AUDIOBOOK)
+
+    fun read(): Track {
+        val fileName = cursor.getString(name).orEmpty()
+        return Track(
+            uri = ContentUris.withAppendedId(collection, cursor.getLong(id)).toString(),
+            title = cursor.getString(title).cleanTag().ifEmpty { fileName.substringBeforeLast('.') },
+            artist = cursor.getString(artist).cleanTag(),
+            album = cursor.getString(album).cleanTag(),
+            genre = cursor.getString(genre).cleanTag(),
+            year = cursor.getInt(year),
+            trackNumber = cursor.getInt(track),
+            durationMs = cursor.getLong(duration),
+            bitrateKbps = (cursor.getLong(bitrate) / 1000).toInt(),
+            fileName = fileName,
+            sizeBytes = cursor.getLong(size),
+            folderKey = folderKey(cursor.getString(volume), cursor.getString(relativePath)),
+            dateAddedMs = cursor.getLong(dateAdded) * 1000, // MediaStore stores seconds
+            systemPodcast = cursor.getInt(podcast) != 0,
+            systemAudiobook = cursor.getInt(audiobook) != 0,
+        )
     }
 }
 

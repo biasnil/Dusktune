@@ -21,9 +21,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,12 +47,38 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
+@Stable
+private class CopySelection(active: MutableState<Boolean>, uris: MutableState<Set<String>>) {
+    var active by active
+        private set
+    var uris by uris
+        private set
+
+    fun start() {
+        active = true
+    }
+
+    fun end() {
+        active = false
+        uris = emptySet()
+    }
+
+    fun toggle(uri: String) {
+        uris = if (uri in uris) uris - uri else uris + uri
+    }
+}
+
+@Composable
+private fun rememberCopySelection(): CopySelection {
+    val active = rememberSaveable { mutableStateOf(false) }
+    val uris = rememberSaveable { mutableStateOf(emptySet<String>()) }
+    return remember { CopySelection(active, uris) }
+}
+
 /**
- * Settings -> Find Duplicates: copies of the same song, "Same song" (same
- * title and artist) first, then "Similar names". Each copy shows where it is,
- * so you can choose which to keep. Select copies (long-press, or Select) to
- * delete them, or mark a group or some copies "Not duplicates" so they stop
- * showing up. Nothing is ever deleted automatically.
+ * Settings -> Find Duplicates: copies of the same song, "Same song" (same title and
+ * artist) first, then "Similar names". Copies can be deleted or marked "Not duplicates",
+ * which stops them showing up. Nothing is ever deleted automatically.
  */
 @Composable
 fun DuplicatesPage(onBack: () -> Unit) {
@@ -64,75 +93,26 @@ fun DuplicatesPage(onBack: () -> Unit) {
     }
     val title = stringResource(R.string.duplicates)
 
-    var selecting by rememberSaveable { mutableStateOf(false) }
-    var selection by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val selection = rememberCopySelection()
     var showDismissed by rememberSaveable { mutableStateOf(false) }
-    val endSelecting = {
-        selecting = false
-        selection = emptySet()
-    }
-    BackHandler(enabled = selecting, onBack = endSelecting)
+    BackHandler(enabled = selection.active, onBack = selection::end)
 
-    /** Dismisses [pairs], with Undo. */
-    fun dismiss(pairs: Set<String>) {
-        if (pairs.isEmpty()) return
-        val before = container.duplicateDismissals.pairs.value
-        container.duplicateDismissals.dismiss(pairs)
-        trackActions.showUndoable(context.getString(R.string.duplicates_dismissed_message)) {
-            container.duplicateDismissals.set(before)
+    /** Dismisses the pairs, with Undo. */
+    val dismiss: (Set<String>) -> Unit = { pairs ->
+        if (pairs.isNotEmpty()) {
+            val before = container.duplicateDismissals.pairs.value
+            container.duplicateDismissals.dismiss(pairs)
+            trackActions.showUndoable(context.getString(R.string.duplicates_dismissed_message)) {
+                container.duplicateDismissals.set(before)
+            }
         }
     }
+    val play: (DuplicateGroup, Int) -> Unit = { group, index -> container.playback.playQueue(group.tracks, index, from = title) }
 
     Scaffold(
-        topBar = {
-            DetailTopBar(
-                title = if (selecting) stringResource(R.string.selected_count, selection.size) else title,
-                onBack = if (selecting) endSelecting else onBack,
-            ) {
-                if (result?.groups?.isNotEmpty() == true) {
-                    TextButton(onClick = { if (selecting) endSelecting() else selecting = true }) {
-                        Text(stringResource(if (selecting) R.string.done else R.string.duplicates_select))
-                    }
-                }
-            }
-        },
+        topBar = { DuplicatesTopBar(title, selection, canSelect = result?.groups?.isNotEmpty() == true, onBack) },
         bottomBar = {
-            if (selecting) {
-                val groups = result?.groups.orEmpty()
-                Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        TextButton(
-                            enabled = selection.isNotEmpty(),
-                            onClick = {
-                                // "These copies aren't copies of the rest of their group."
-                                val pairs = HashSet<String>()
-                                for (group in groups) {
-                                    val uris = group.tracks.map { it.uri }
-                                    val chosen = uris.filter { it in selection }
-                                    if (chosen.isNotEmpty()) pairs += pairsForSelection(chosen, uris)
-                                }
-                                endSelecting()
-                                dismiss(pairs)
-                            },
-                        ) { Text(stringResource(R.string.duplicates_not_duplicates)) }
-                        TextButton(
-                            enabled = selection.isNotEmpty(),
-                            onClick = {
-                                val picked = groups.flatMap { it.tracks }.filter { it.uri in selection }.distinctBy { it.uri }
-                                endSelecting()
-                                trackActions.delete(picked) // asks first, then the system confirms too
-                            },
-                        ) { Text(stringResource(R.string.delete_ellipsis), color = MaterialTheme.colorScheme.error) }
-                    }
-                }
-            }
+            if (selection.active) SelectionBar(selection, result?.groups.orEmpty(), onDismiss = dismiss, onDelete = trackActions.delete)
         },
     ) { innerPadding ->
         val found = result
@@ -142,109 +122,206 @@ fun DuplicatesPage(onBack: () -> Unit) {
             }
             return@Scaffold
         }
-        val same = found.groups.filter { !it.similar }
-        val similar = found.groups.filter { it.similar }
+        val (similar, same) = found.groups.partition { it.similar }
         LazyColumn(Modifier.padding(innerPadding).fillMaxSize()) {
-            if (found.groups.isEmpty()) {
-                item(key = "none") {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        CenteredText(stringResource(R.string.duplicates_none))
-                        if (found.dismissed.isNotEmpty()) {
-                            Text(
-                                text = pluralStringResource(R.plurals.duplicates_dismissed_count, found.dismissed.size, found.dismissed.size),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            val rowsFor: LazyListScope.(String, List<DuplicateGroup>) -> Unit = { section, groups ->
-                groups.forEachIndexed { groupIndex, group ->
-                    val uris = group.tracks.map { it.uri }
-                    item(key = "$section:header:$groupIndex:${uris.first()}") {
-                        GroupedHeader(stringResource(R.string.duplicates_group, group.tracks[0].title, group.tracks.size)) {
-                            if (group.similar) SimilarLabel()
-                            TextButton(onClick = { dismiss(pairsAmong(uris)) }) {
-                                Text(stringResource(R.string.duplicates_not_duplicates))
-                            }
-                        }
-                    }
-                    itemsIndexed(group.tracks, key = { _, track -> "$section:$groupIndex:" + track.uri }) { index, track ->
-                        val toggle = { selection = if (track.uri in selection) selection - track.uri else selection + track.uri }
-                        TrackRow(
-                            track = track,
-                            isCurrent = !selecting && track.uri == playback.current?.uri,
-                            selected = if (selecting) track.uri in selection else null,
-                            onClick = if (selecting) toggle else ({ container.playback.playQueue(group.tracks, index, from = title) }),
-                            onLongClick = {
-                                if (!selecting) selecting = true
-                                toggle()
-                            },
-                            trailing = if (track.uri == group.best) ({ BestQualityLabel() }) else null,
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            shape = groupedShape(index, group.tracks.size),
-                            showDivider = index < group.tracks.lastIndex,
-                            extraLine = location(container.library.trackPath(track), track),
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
-                }
-            }
+            if (found.groups.isEmpty()) item(key = "none") { NoDuplicates(found.dismissed.size) }
+            val isPlaying = { track: Track -> track.uri == playback.current?.uri }
             if (same.isNotEmpty()) {
                 item(key = "same") { SectionHeader(stringResource(R.string.duplicates_same_song, same.size)) }
-                rowsFor("same", same)
+                foundGroups("same", same, selection, isPlaying, play, dismiss)
             }
             if (similar.isNotEmpty()) {
                 item(key = "similar") { SectionHeader(stringResource(R.string.duplicates_similar_names, similar.size)) }
-                rowsFor("similar", similar)
+                foundGroups("similar", similar, selection, isPlaying, play, dismiss)
             }
-
-            // Groups marked "Not duplicates", each with Restore.
             if (found.dismissed.isNotEmpty()) {
                 item(key = "dismissed") {
-                    TextButton(
-                        onClick = { showDismissed = !showDismissed },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            if (showDismissed) stringResource(R.string.duplicates_hide_dismissed)
-                            else stringResource(R.string.duplicates_show_dismissed, found.dismissed.size)
-                        )
-                    }
+                    ShowDismissedButton(showDismissed, found.dismissed.size, onClick = { showDismissed = !showDismissed })
                 }
-                if (showDismissed) {
-                    found.dismissed.forEachIndexed { groupIndex, group ->
-                        val uris = group.tracks.map { it.uri }
-                        item(key = "dismissed:header:$groupIndex:${uris.first()}") {
-                            GroupedHeader(stringResource(R.string.duplicates_group, group.tracks[0].title, group.tracks.size)) {
-                                TextButton(onClick = { container.duplicateDismissals.restore(pairsAmong(uris)) }) {
-                                    Text(stringResource(R.string.duplicates_restore))
-                                }
-                            }
-                        }
-                        itemsIndexed(group.tracks, key = { _, track -> "dismissed:$groupIndex:" + track.uri }) { index, track ->
-                            TrackRow(
-                                track = track,
-                                isCurrent = false,
-                                onClick = { container.playback.playQueue(group.tracks, index, from = title) },
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                shape = groupedShape(index, group.tracks.size),
-                                showDivider = index < group.tracks.lastIndex,
-                                extraLine = location(container.library.trackPath(track), track),
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
-                    }
-                }
+                if (showDismissed) dismissedGroups(found.dismissed, play, onRestore = container.duplicateDismissals::restore)
             }
             item(key = "end") { Box(Modifier.padding(bottom = 24.dp)) }
         }
     }
+}
+
+@Composable
+private fun DuplicatesTopBar(title: String, selection: CopySelection, canSelect: Boolean, onBack: () -> Unit) {
+    DetailTopBar(
+        title = if (selection.active) stringResource(R.string.selected_count, selection.uris.size) else title,
+        onBack = if (selection.active) selection::end else onBack,
+    ) {
+        if (canSelect) {
+            TextButton(onClick = { if (selection.active) selection.end() else selection.start() }) {
+                Text(stringResource(if (selection.active) R.string.done else R.string.duplicates_select))
+            }
+        }
+    }
+}
+
+/** "Not duplicates" and "Delete" for the ticked copies. */
+@Composable
+private fun SelectionBar(
+    selection: CopySelection,
+    groups: List<DuplicateGroup>,
+    onDismiss: (Set<String>) -> Unit,
+    onDelete: (List<Track>) -> Unit,
+) {
+    Column(Modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            TextButton(
+                enabled = selection.uris.isNotEmpty(),
+                onClick = {
+                    val pairs = pairsWithRestOfGroup(selection.uris, groups)
+                    selection.end()
+                    onDismiss(pairs)
+                },
+            ) { Text(stringResource(R.string.duplicates_not_duplicates)) }
+            TextButton(
+                enabled = selection.uris.isNotEmpty(),
+                onClick = {
+                    val picked = groups.flatMap { it.tracks }.filter { it.uri in selection.uris }.distinctBy { it.uri }
+                    selection.end()
+                    onDelete(picked) // asks first, then the system confirms too
+                },
+            ) { Text(stringResource(R.string.delete_ellipsis), color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/** "These copies aren't copies of the rest of their group." */
+private fun pairsWithRestOfGroup(selected: Set<String>, groups: List<DuplicateGroup>): Set<String> {
+    val pairs = HashSet<String>()
+    for (group in groups) {
+        val uris = group.tracks.map { it.uri }
+        val chosen = uris.filter { it in selected }
+        if (chosen.isNotEmpty()) pairs += pairsForSelection(chosen, uris)
+    }
+    return pairs
+}
+
+@Composable
+private fun NoDuplicates(dismissedCount: Int) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CenteredText(stringResource(R.string.duplicates_none))
+        if (dismissedCount > 0) {
+            Text(
+                text = pluralStringResource(R.plurals.duplicates_dismissed_count, dismissedCount, dismissedCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShowDismissedButton(shown: Boolean, count: Int, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
+        Text(
+            if (shown) stringResource(R.string.duplicates_hide_dismissed)
+            else stringResource(R.string.duplicates_show_dismissed, count)
+        )
+    }
+}
+
+private fun LazyListScope.foundGroups(
+    section: String,
+    groups: List<DuplicateGroup>,
+    selection: CopySelection,
+    isPlaying: (Track) -> Boolean,
+    onPlay: (DuplicateGroup, Int) -> Unit,
+    onDismiss: (Set<String>) -> Unit,
+) = copyGroups(
+    section = section,
+    groups = groups,
+    headerActions = { group ->
+        if (group.similar) SimilarLabel()
+        TextButton(onClick = { onDismiss(pairsAmong(group.tracks.map { it.uri })) }) {
+            Text(stringResource(R.string.duplicates_not_duplicates))
+        }
+    },
+) { group, index ->
+    val track = group.tracks[index]
+    CopyRow(
+        group = group,
+        index = index,
+        onClick = { if (selection.active) selection.toggle(track.uri) else onPlay(group, index) },
+        isCurrent = !selection.active && isPlaying(track),
+        selected = if (selection.active) track.uri in selection.uris else null,
+        onLongClick = {
+            selection.start()
+            selection.toggle(track.uri)
+        },
+        trailing = if (track.uri == group.best) ({ BestQualityLabel() }) else null,
+    )
+}
+
+/** Groups marked "Not duplicates", each with Restore. */
+private fun LazyListScope.dismissedGroups(
+    groups: List<DuplicateGroup>,
+    onPlay: (DuplicateGroup, Int) -> Unit,
+    onRestore: (Set<String>) -> Unit,
+) = copyGroups(
+    section = "dismissed",
+    groups = groups,
+    headerActions = { group ->
+        TextButton(onClick = { onRestore(pairsAmong(group.tracks.map { it.uri })) }) {
+            Text(stringResource(R.string.duplicates_restore))
+        }
+    },
+) { group, index -> CopyRow(group, index, onClick = { onPlay(group, index) }) }
+
+private fun LazyListScope.copyGroups(
+    section: String,
+    groups: List<DuplicateGroup>,
+    headerActions: @Composable (DuplicateGroup) -> Unit,
+    row: @Composable (group: DuplicateGroup, index: Int) -> Unit,
+) {
+    groups.forEachIndexed { groupIndex, group ->
+        item(key = "$section:header:$groupIndex:${group.tracks.first().uri}") {
+            GroupedHeader(stringResource(R.string.duplicates_group, group.tracks[0].title, group.tracks.size)) {
+                headerActions(group)
+            }
+        }
+        itemsIndexed(group.tracks, key = { _, track -> "$section:$groupIndex:" + track.uri }) { index, _ -> row(group, index) }
+    }
+}
+
+@Composable
+private fun CopyRow(
+    group: DuplicateGroup,
+    index: Int,
+    onClick: () -> Unit,
+    isCurrent: Boolean = false,
+    selected: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val track = group.tracks[index]
+    TrackRow(
+        track = track,
+        isCurrent = isCurrent,
+        selected = selected,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        trailing = trailing,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        shape = groupedShape(index, group.tracks.size),
+        showDivider = index < group.tracks.lastIndex,
+        extraLine = location(LocalAppContainer.current.library.trackPath(track), track),
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
 }
 
 /** The small "Similar" tag on a Similar names group. */
