@@ -1,4 +1,4 @@
-# AudioForge Sync: plan and protocol, version 1
+# Dusktune Sync: plan and protocol, version 1
 
 Status: the Android side is built (not released). It was tried on an Android emulator against a
 separate test program that plays the PC, over a real encrypted connection. Not yet tried: a real phone,
@@ -116,7 +116,7 @@ AFSYNC:1?n=DESK-1&k=pc&a=192.168.1.20:45833,10.0.0.4:45833&f=<fingerprint, base6
 gateway first, at most 4. The join side tries all of them at the same time, 5 seconds
 each, and keeps the first one whose certificate has the right fingerprint.
 
-An app that reads a QR code without `AFSYNC:` says "This is not an AudioForge
+An app that reads a QR code without `AFSYNC:` says "This is not a Dusktune
 code". With a higher version than it knows, it says to update.
 
 ### 4.3 The exchange
@@ -246,7 +246,7 @@ Error: `{"t":"error","re":7,"code":"not_found"}`
 | `changed` | File changed during copying | (try once more, then "Couldn't copy") |
 | `wrong_code` | Pairing proof wrong | That code isn't right. |
 | `expired` | Pairing code ended | That code has expired. Use the new one. |
-| `open_app` | The phone can't start a sync in the background | Open AudioForge on your phone, then tap Sync again. |
+| `open_app` | The phone can't start a sync in the background | Open Dusktune on your phone, then tap Sync again. |
 | `denied` | Turned off by the user | The other device doesn't allow this. |
 
 First message on every connection except a pairing connection, from both sides,
@@ -555,11 +555,11 @@ Podcasts, audiobooks and radio cannot be played on both.
 | Situation | What happens |
 |---|---|
 | Phone app open, playing music, or paused for less than 10 minutes | Connected; both ways work. |
-| Phone app closed and not playing | Android stops it. The PC shows "Open AudioForge on your phone". |
+| Phone app closed and not playing | Android stops it. The PC shows "Open Dusktune on your phone". |
 | A sync is running | The phone keeps going with a notification and Stop, also with the screen off. |
-| PC app closed or asleep | The phone shows "Open AudioForge on your PC". |
+| PC app closed or asleep | The phone shows "Open Dusktune on your PC". |
 | Guest Wi-Fi, VPN, or a router that separates devices | Not found. The page says: same Wi-Fi, not a guest network, VPN off. |
-| Windows asks about the firewall, or blocked it before | The PC page says before it listens: "Allow AudioForge on the network you use now (Windows may call it public)". If the phone has not connected 15 seconds after pairing, it says "Windows Firewall may be blocking AudioForge", with a button to the firewall settings. |
+| Windows asks about the firewall, or blocked it before | The PC page says before it listens: "Allow Dusktune on the network you use now (Windows may call it public)". If the phone has not connected 15 seconds after pairing, it says "Windows Firewall may be blocking AudioForge", with a button to the firewall settings. |
 
 ---
 
@@ -745,7 +745,7 @@ above differ, this rule counts. The number in brackets is the section it belongs
 ### Library
 
 27. (6) If a device cannot read its music now (no permission, not scanned yet), it **must not** answer `lib.get` with an empty list: everything
-    would be copied again. The phone answers `open_app`, the PC answers `bad`. For `open_app` here the PC says "Open AudioForge on
+    would be copied again. The phone answers `open_app`, the PC answers `bad`. For `open_app` here the PC says "Open Dusktune on
     your phone and allow access to its music".
 28. (6) `from` missing means 0. A `from` that is below 0 or past the end gets `bad`.
 29. (6, 7.3) "Characters" in a length limit are UTF-16 units. Never cut a surrogate pair in half.

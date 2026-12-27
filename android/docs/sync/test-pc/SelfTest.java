@@ -293,7 +293,7 @@ public class SelfTest {
             phone.say("status").want(" status .*paired=DESK-1 connected=true");
         });
         test("text that is not a code, or from a newer version", () -> {
-            phone.say("join https://example.com").want(" join-failed .*not an AudioForge");
+            phone.say("join https://example.com").want(" join-failed .*not a Dusktune");
             phone.say("join AFSYNC:2?n=x").want(" join-failed .*Update this app");
             phone.say("join AFSYNC:1?n=x&k=pc&a=8.8.8.8:1&f=" + "A".repeat(43) + "&s=" + "B".repeat(22)).want(" address-refused");
         });

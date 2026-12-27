@@ -249,8 +249,10 @@ class PlaybackService : MediaLibraryService() {
             )
             .build()
 
-    private fun sortedLibrary(): LibraryGroups =
-        container.library.groups.value.takeIf { it.ready } ?: libraryGroups(container.library.tracks.value)
+    private fun sortedLibrary(): LibraryGroups {
+        val tracks = container.library.tracks.value
+        return container.library.groups.value.takeIf { it.ready && it.source === tracks } ?: libraryGroups(tracks)
+    }
 
     /** The songs of a list in the browse tree, in the order they play. */
     private fun tracksIn(parentId: String): List<Track> {

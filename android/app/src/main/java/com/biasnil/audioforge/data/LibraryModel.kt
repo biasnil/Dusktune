@@ -19,6 +19,7 @@ data class LibraryGroups(
     val genres: List<TrackGroup> = emptyList(),
     val byTitle: List<Track> = emptyList(),
     val ready: Boolean = false,
+    val source: List<Track> = emptyList(),
 )
 
 fun libraryGroups(tracks: List<Track>) = LibraryGroups(
@@ -27,6 +28,7 @@ fun libraryGroups(tracks: List<Track>) = LibraryGroups(
     genres = genreGroups(tracks),
     byTitle = sortTracks(tracks, TrackSort.Title),
     ready = true,
+    source = tracks,
 )
 
 data class LibraryStats(val tracks: Int, val albums: Int, val artists: Int, val genres: Int)

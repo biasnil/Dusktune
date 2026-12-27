@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,20 +102,31 @@ fun WallpapersTab(onOpenPage: (Page) -> Unit) {
             )
         }
         settings.wallpapers.forEach { entry ->
-            ListItem(
-                headlineContent = {
-                    Text(wallpapers.displayName(entry.videoUri), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                supportingContent = { Text(trackCountText(entry.trackUris.size)) },
-                trailingContent = {
-                    Row {
-                        TextButton(onClick = { onOpenPage(Page.WallpaperTracks(entryId = entry.id, newVideoUri = null)) }) {
-                            Text(stringResource(R.string.wallpaper_edit_songs))
-                        }
-                        TextButton(onClick = { removingId = entry.id }) { Text(stringResource(R.string.remove)) }
-                    }
-                },
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = wallpapers.displayName(entry.videoUri),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = trackCountText(entry.trackUris.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = { onOpenPage(Page.WallpaperTracks(entryId = entry.id, newVideoUri = null)) }) {
+                    Text(stringResource(R.string.wallpaper_edit_songs))
+                }
+                TextButton(onClick = { removingId = entry.id }) { Text(stringResource(R.string.remove)) }
+            }
         }
         Button(
             onClick = { pickForSongs.launch(arrayOf("video/*")) },
@@ -187,7 +200,7 @@ fun SongChecklistPage(
     val container = LocalAppContainer.current
     val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf(initial.toSet()) }
+    var selected by rememberSaveable(stateSaver = SelectionSaver(initial)) { mutableStateOf(initial.toSet()) }
     val groups by container.library.groups.collectAsStateWithLifecycle()
     val shown = rememberInBackground(groups, query, debounceMs = if (query.isBlank()) 0 else SEARCH_DELAY_MS) {
         searchTracks(groups.byTitle, query)
@@ -238,9 +251,20 @@ fun SongChecklistPage(
     }
 }
 
-private const val MAX_SAVED_SELECTION = 1_000
+internal class SelectionSaver(private val initial: List<String>) : Saver<Set<String>, ArrayList<String>> {
 
-private val SelectionSaver = Saver<Set<String>, ArrayList<String>>(
-    save = { selection -> if (selection.size <= MAX_SAVED_SELECTION) ArrayList(selection) else null },
-    restore = { it.toSet() },
-)
+    override fun SaverScope.save(value: Set<String>): ArrayList<String> {
+        if (value.size <= MAX_IN_BUNDLE) return ArrayList(value)
+        large = value
+        return arrayListOf(IN_MEMORY)
+    }
+
+    override fun restore(value: ArrayList<String>): Set<String> =
+        if (value.singleOrNull() == IN_MEMORY) large ?: initial.toSet() else value.toSet()
+
+    companion object {
+        const val MAX_IN_BUNDLE = 1_000
+        private const val IN_MEMORY = "in-memory"
+        private var large: Set<String>? = null
+    }
+}

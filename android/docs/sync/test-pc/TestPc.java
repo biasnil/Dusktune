@@ -1576,7 +1576,7 @@ public class TestPc {
             "unknown", "The other app needs an update.", "bad", "Something went wrong. Try again.",
             "not_found", "That song isn't there any more.", "busy", "The other device is already syncing.",
             "space", "There isn't enough space on the other device.", "wrong_code", "That code isn't right.",
-            "expired", "That code has expired. Use the new one.", "open_app", "Open AudioForge on your phone, then tap Sync again.",
+            "expired", "That code has expired. Use the new one.", "open_app", "Open Dusktune on your phone, then tap Sync again.",
             "denied", "The other device doesn't allow this.", "no_answer", "No answer.");
 
     static String text(String code) { return TEXTS.getOrDefault(code, code); }
@@ -2001,7 +2001,7 @@ public class TestPc {
     void joinQr(String qr) {
         Matcher v = Pattern.compile("AFSYNC:(\\d{1,6})\\?(.*)").matcher(qr);
         if (!v.matches()) {
-            joinFailed("This is not an AudioForge code");
+            joinFailed("This is not a Dusktune code");
             return;
         }
         if (Integer.parseInt(v.group(1)) > 1) {
@@ -3833,7 +3833,7 @@ public class TestPc {
             }
             if (pc && pairedAt != 0 && t - pairedAt > 15000) {
                 pairedAt = 0;
-                if (control == null) event("firewall", "text", "Windows Firewall may be blocking AudioForge");
+                if (control == null) event("firewall", "text", "Windows Firewall may be blocking Dusktune");
             }
             if (sync != null && sync.lostAt != 0 && t - sync.lostAt > 600_000) endSync("connection lost for 10 minutes");
             if (changedWaiting && t - lastChangedSent >= 5000) {

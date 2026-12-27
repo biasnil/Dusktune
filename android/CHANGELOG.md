@@ -104,6 +104,8 @@
 - A tag save that was cut off (the app was closed, the phone died) is
   finished at the next start; if Android has to allow it again, a message
   offers to repair the song.
+- The Wallpapers tab no longer closes the app in a very narrow window (split
+  screen, or while the phone turns).
 - **Download from link no longer crashes the first time** in the GitHub
   release APK. Unpacking yt-dlp's Python and FFmpeg (done once after
   installing) used a part of a library the release build had stripped out.
