@@ -17,15 +17,15 @@ import androidx.media3.session.SessionToken
 import com.biasnil.audioforge.data.parseChartKey
 import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import com.biasnil.audioforge.playback.PlaybackService
-import com.biasnil.audioforge.ui.AudioForgeApp
-import com.biasnil.audioforge.ui.theme.AudioForgeTheme
+import com.biasnil.audioforge.ui.DusktuneApp
+import com.biasnil.audioforge.ui.theme.DusktuneTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 import com.google.common.util.concurrent.ListenableFuture
 
 class MainActivity : ComponentActivity() {
 
-    private val container by lazy { (application as AudioForgeApplication).container }
+    private val container by lazy { (application as DusktuneApplication).container }
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private val connectController = Runnable { connectController() }
 
@@ -49,8 +49,8 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = barStyle(darkTheme), navigationBarStyle = barStyle(darkTheme))
             }
 
-            AudioForgeTheme(darkTheme = darkTheme, style = settings.themeStyle) {
-                AudioForgeApp(container)
+            DusktuneTheme(darkTheme = darkTheme, style = settings.themeStyle) {
+                DusktuneApp(container)
             }
         }
         if (savedInstanceState == null) {
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         if (parseChartKey(key) != null) container.openChart.value = key
     }
 
-    /** A link shared to the app ("Share" -> AudioForge, GitHub version only) goes to Download from link. */
+    /** A link shared to the app ("Share" -> Dusktune, GitHub version only) goes to Download from link. */
     private fun shareLink(intent: Intent?) {
         if (!LinkDownloadFeature.AVAILABLE || intent?.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return

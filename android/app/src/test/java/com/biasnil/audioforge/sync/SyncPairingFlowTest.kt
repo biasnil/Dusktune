@@ -148,7 +148,7 @@ class SyncPairingFlowTest {
     fun otherCodes() = test {
         val phone = peers.phone()
         phone.link.joinScanned("https://example.com")
-        assertEquals(LinkProblem.NotAudioForge, problem(phone))
+        assertEquals(LinkProblem.NotDusktune, problem(phone))
         phone.link.joinScanned("AFSYNC:2?x=1")
         assertEquals(LinkProblem.UpdateHere, problem(phone))
         phone.network.current.value = null

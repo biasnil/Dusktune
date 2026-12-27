@@ -84,7 +84,7 @@ fun isDark(appearance: Appearance): Boolean = when (appearance) {
 }
 
 @Composable
-fun AudioForgeTheme(
+fun DusktuneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     style: ThemeStyle = ThemeStyle(),
     /** Replaces the accent (Now Playing tints its controls with the cover's colour). */

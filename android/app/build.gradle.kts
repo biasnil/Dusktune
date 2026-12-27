@@ -107,7 +107,7 @@ android {
     }
 
     lint {
-        // Android Auto voice search ("play X on AudioForge") isn't supported
+        // Android Auto voice search ("play X on Dusktune") isn't supported
         // yet; adding the intent filter without handling the search would
         // advertise a feature the app doesn't have.
         disable += "MissingIntentFilterForMediaSearch"

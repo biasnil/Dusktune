@@ -1,4 +1,4 @@
-# AudioForge for iOS (SwiftUI)
+# Dusktune for iOS (SwiftUI)
 
 Offline music player for iPhone. Swift + SwiftUI + AVFoundation, iOS 17+, built in Xcode.
 It matches the Android app's features (see the root README), plus playback speed,
@@ -90,7 +90,7 @@ folders with the Files picker, and lyrics lookups work with the default network 
 CarPlay** shows the line being sung (synced lyrics only) in place of the album name on the
 lock screen, Control Center and CarPlay's Now Playing screen.
 
-**CarPlay Lyrics screen (needs setup).** Adds AudioForge to the CarPlay home screen with a
+**CarPlay Lyrics screen (needs setup).** Adds Dusktune to the CarPlay home screen with a
 menu (Now Playing, Lyrics) and a Lyrics button on Now Playing. Without these steps
 CarPlay.swift is simply never used.
 1. **Entitlement.** Apple must approve CarPlay for your developer account: request the

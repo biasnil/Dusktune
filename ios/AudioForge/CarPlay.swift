@@ -66,7 +66,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
             MainActor.assumeIsolated { self?.showLyrics() }
             completion()
         }
-        return CPListTemplate(title: "AudioForge", sections: [CPListSection(items: [nowPlaying, lyrics])])
+        return CPListTemplate(title: "Dusktune", sections: [CPListSection(items: [nowPlaying, lyrics])])
     }
 
     private func showLyrics() {

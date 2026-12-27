@@ -34,7 +34,7 @@ import com.biasnil.audioforge.data.folderPath
 import com.biasnil.audioforge.playback.PlaybackManager
 import kotlinx.coroutines.launch
 
-/** What long-pressing a song offers, available anywhere below [AudioForgeApp]. */
+/** What long-pressing a song offers, available anywhere below [DusktuneApp]. */
 class TrackActions(
     /** The long-press menu ([SongMenuSheet]). */
     val showMenu: (Track) -> Unit,

@@ -28,9 +28,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.AppLanguage
-import com.biasnil.audioforge.AudioForgeApplication
+import com.biasnil.audioforge.DusktuneApplication
 import com.biasnil.audioforge.R
-import com.biasnil.audioforge.ui.theme.AudioForgeTheme
+import com.biasnil.audioforge.ui.theme.DusktuneTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 
@@ -56,13 +56,13 @@ class WidgetConfigActivity : ComponentActivity() {
             finish()
             return
         }
-        val container = (application as AudioForgeApplication).container
+        val container = (application as DusktuneApplication).container
         val widgets = container.widgets
 
         setContent {
             val settings by container.store.settings.collectAsStateWithLifecycle()
             var choice by remember { mutableStateOf(widgets.backgrounds[widgetId]) }
-            AudioForgeTheme(darkTheme = isDark(settings.appearance), style = settings.themeStyle) {
+            DusktuneTheme(darkTheme = isDark(settings.appearance), style = settings.themeStyle) {
                 AlertDialog(
                     onDismissRequest = ::finish,
                     title = { Text(stringResource(R.string.widgets_background)) },

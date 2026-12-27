@@ -25,7 +25,7 @@ enum class LinkProblem {
     WrongCode,
     Expired,
     /** The QR code is something else. */
-    NotAudioForge,
+    NotDusktune,
     /** This app, or the other one, is too old. */
     UpdateHere, UpdateThere,
     /** The other device forgot this one. */

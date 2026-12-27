@@ -60,14 +60,14 @@
     </queries>
 
     <application
-        android:name=".AudioForgeApplication"
+        android:name=".DusktuneApplication"
         android:allowBackup="true"
         android:networkSecurityConfig="@xml/network_security_config"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AudioForge">
+        android:theme="@style/Theme.Dusktune">
 
         <!-- singleTop: tapping the playback notification returns to the
              running app instead of opening a second copy. -->
@@ -196,7 +196,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:taskAffinity=""
-            android:theme="@style/Theme.AudioForge.Dialog">
+            android:theme="@style/Theme.Dusktune.Dialog">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
             </intent-filter>
@@ -214,7 +214,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- WorkManager is only set up when it's first used (AudioForgeApplication
+        <!-- WorkManager is only set up when it's first used (DusktuneApplication
              is its Configuration.Provider), not at every start of the app. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
@@ -227,7 +227,7 @@
                 tools:node="remove" />
         </provider>
 
-        <!-- Android Auto: AudioForge shows up as a media app in the car. -->
+        <!-- Android Auto: Dusktune shows up as a media app in the car. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

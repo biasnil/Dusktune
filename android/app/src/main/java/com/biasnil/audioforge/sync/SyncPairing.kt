@@ -90,9 +90,9 @@ data class SyncQr(val name: String, val kind: String, val addresses: List<SyncAd
 
     sealed interface Read {
         class Ok(val qr: SyncQr) : Read
-        /** Not an AudioForge code. */
+        /** Not a Dusktune code. */
         data object Other : Read
-        /** From a newer AudioForge than this one. */
+        /** From a newer Dusktune than this one. */
         data object Newer : Read
     }
 

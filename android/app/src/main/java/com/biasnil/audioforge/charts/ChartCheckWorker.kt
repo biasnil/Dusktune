@@ -20,12 +20,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.biasnil.audioforge.AppContainer
-import com.biasnil.audioforge.AudioForgeApplication
+import com.biasnil.audioforge.DusktuneApplication
 import com.biasnil.audioforge.MainActivity
 import com.biasnil.audioforge.R
 import java.util.concurrent.TimeUnit
 
-/** Whether AudioForge may show notifications (Android 13+ asks; the user can also turn them off in system settings). */
+/** Whether Dusktune may show notifications (Android 13+ asks; the user can also turn them off in system settings). */
 fun canNotify(context: Context): Boolean =
     (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
@@ -40,7 +40,7 @@ fun canNotify(context: Context): Boolean =
 class ChartCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        val container = (applicationContext as AudioForgeApplication).container
+        val container = (applicationContext as DusktuneApplication).container
         if (!container.store.settings.value.chartNotifications || container.charts.followedKeys().isEmpty()) {
             WorkManager.getInstance(applicationContext).cancelUniqueWork(WORK_NAME)
             return Result.success()

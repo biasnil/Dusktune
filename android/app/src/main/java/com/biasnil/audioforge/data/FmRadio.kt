@@ -6,7 +6,7 @@ import android.content.pm.ApplicationInfo
 
 /**
  * The phone's own FM radio app, on phones that have one. Android lets only
- * system apps use the FM receiver, so AudioForge can open that app but not
+ * system apps use the FM receiver, so Dusktune can open that app but not
  * play FM itself.
  */
 object FmRadio {

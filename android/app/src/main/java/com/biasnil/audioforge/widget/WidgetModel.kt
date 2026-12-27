@@ -28,7 +28,7 @@ enum class WidgetPart {
 /**
  * The widget styles, in the order Settings -> Widgets lists them, with
  * their size in home-screen cells. Each is its own entry in the launcher's
- * widget picker (see AudioForgeWidgets.kt).
+ * widget picker (see DusktuneWidgets.kt).
  */
 enum class WidgetStyle(val columns: Int, val rows: Int, val parts: Set<WidgetPart>) {
     Mini(3, 1, emptySet()),

@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.work.Configuration
 
-class AudioForgeApplication : Application(), Configuration.Provider {
+class DusktuneApplication : Application(), Configuration.Provider {
 
     lateinit var container: AppContainer
         private set

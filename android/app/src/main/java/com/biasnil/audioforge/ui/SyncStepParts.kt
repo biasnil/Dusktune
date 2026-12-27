@@ -130,7 +130,7 @@ internal fun problemWords(problem: LinkProblem, pairing: Boolean): ProblemWords 
     )
     LinkProblem.WrongCode -> ProblemWords(R.string.sync_problem_wrong_code, R.string.sync_problem_wrong_code_text)
     LinkProblem.Expired -> ProblemWords(R.string.sync_problem_expired, R.string.sync_problem_expired_text)
-    LinkProblem.NotAudioForge -> ProblemWords(R.string.sync_problem_other_code, R.string.sync_problem_other_code_text)
+    LinkProblem.NotDusktune -> ProblemWords(R.string.sync_problem_other_code, R.string.sync_problem_other_code_text)
     LinkProblem.UpdateHere -> ProblemWords(R.string.sync_problem_update_here, R.string.sync_problem_update_here_text)
     LinkProblem.UpdateThere -> ProblemWords(R.string.sync_problem_update_there, R.string.sync_problem_update_there_text)
     LinkProblem.NotPairedAnyMore -> ProblemWords(R.string.sync_problem_not_paired, R.string.sync_problem_not_paired_text)

@@ -1,6 +1,6 @@
 # TestPc
 
-A stand-in for the PC app of AudioForge Sync, to test the Android app against. It is written from
+A stand-in for the PC app of Dusktune Sync, to test the Android app against. It is written from
 `SYNC_PROTOCOL.md`, `sync_reference.py` and `sync_vectors.json` only, without looking at the Android
 code. Java 21, one file, no libraries. It plays no sound: the player only counts.
 

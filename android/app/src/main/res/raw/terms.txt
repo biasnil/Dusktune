@@ -16,7 +16,7 @@ Lyrics come from LRCLIB and, if you add your own key, Musixmatch. Update checks 
 
 # Source code
 
-The source code is published at https://github.com/biasnil/Audio-Forge. The licence that applies to it is in the repository.
+The source code is published at https://github.com/biasnil/Dusktune. The licence that applies to it is in the repository.
 
 The app includes third-party components under their own licences, listed under Acknowledgements.
 

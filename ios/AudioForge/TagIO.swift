@@ -779,7 +779,7 @@ nonisolated struct FLACFile {
         add("INITIALKEY", fields.key)
         add("COMMENT", fields.comment)
 
-        let vendor = existing?.vendor ?? Array("AudioForge".utf8)
+        let vendor = existing?.vendor ?? Array("Dusktune".utf8)
         var data = bytesLE32(vendor.count) + vendor + bytesLE32(comments.count)
         for comment in comments {
             let bytes = Array(comment.utf8)

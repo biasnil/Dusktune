@@ -15,7 +15,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import com.biasnil.audioforge.AppContainer
 import com.biasnil.audioforge.AppLanguage
-import com.biasnil.audioforge.AudioForgeApplication
+import com.biasnil.audioforge.DusktuneApplication
 import com.biasnil.audioforge.MainActivity
 import com.biasnil.audioforge.R
 import com.biasnil.audioforge.data.LibraryGroups
@@ -53,7 +53,7 @@ class PlaybackService : MediaLibraryService() {
 
     private var session: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val container: AppContainer get() = (application as AudioForgeApplication).container
+    private val container: AppContainer get() = (application as DusktuneApplication).container
 
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(AppLanguage.localized(base))

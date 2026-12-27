@@ -1,6 +1,6 @@
-# AudioForge
+# Dusktune
 
-A free music player for Android, Windows, Linux and iPhone. No ads, no tracking, no account and no subscriptions.
+Formerly AudioForge. A free music player for Android, Windows, Linux and iPhone. No ads, no tracking, no account and no subscriptions.
 
 <p>
 <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="160">
@@ -13,7 +13,7 @@ A free music player for Android, Windows, Linux and iPhone. No ads, no tracking,
 <img src="android/fastlane/metadata/android/en-US/images/phoneScreenshots/8.jpg" width="160">
 </p>
 
-Download the latest version from the [releases page](https://github.com/biasnil/Audio-Forge/releases). Android releases are tagged `Androidv...`, desktop releases with the plain version number.
+Download the latest version from the [releases page](https://github.com/biasnil/Dusktune/releases). Android releases are tagged `Androidv...`, desktop releases with the plain version number.
 
 ## What it does
 
@@ -133,4 +133,4 @@ On Windows the desktop app keeps its settings in `%APPDATA%\AudioForge\AudioForg
 
 ## License
 
-AudioForge is free software under the [GNU General Public License v3.0](LICENSE). You can use it, change it and share it, as long as what you share stays GPL-3.0 with its source. The libraries it uses keep their own licences, listed in each app's Acknowledgements.
+Dusktune is free software under the [GNU General Public License v3.0](LICENSE). You can use it, change it and share it, as long as what you share stays GPL-3.0 with its source. The libraries it uses keep their own licences, listed in each app's Acknowledgements.

@@ -10,7 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.biasnil.audioforge.AppContainer
-import com.biasnil.audioforge.AudioForgeApplication
+import com.biasnil.audioforge.DusktuneApplication
 import com.biasnil.audioforge.playback.PlaybackService
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -19,14 +19,14 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-private val Context.container: AppContainer get() = (applicationContext as AudioForgeApplication).container
+private val Context.container: AppContainer get() = (applicationContext as DusktuneApplication).container
 
 /**
  * One home-screen widget style. Each style is its own provider, so each is
  * its own entry in the launcher's widget picker (res/xml/widget_info_*.xml).
  * Drawing is all [WidgetUpdater]'s; the system only says when to redraw.
  */
-abstract class AudioForgeWidget : AppWidgetProvider() {
+abstract class DusktuneWidget : AppWidgetProvider() {
     /** A widget was added, or the launcher restarted. */
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) =
         context.container.widgets.refresh()
@@ -38,16 +38,16 @@ abstract class AudioForgeWidget : AppWidgetProvider() {
         context.container.widgets.backgrounds.move(oldWidgetIds, newWidgetIds)
 }
 
-class MiniWidget : AudioForgeWidget()
-class LiteWidget : AudioForgeWidget()
-class ClassicWidget : AudioForgeWidget()
-class SimpleWidget : AudioForgeWidget()
-class StandardWidget : AudioForgeWidget()
-class StylishWidget : AudioForgeWidget()
-class PracticalWidget : AudioForgeWidget()
-class FeatureRichWidget : AudioForgeWidget()
+class MiniWidget : DusktuneWidget()
+class LiteWidget : DusktuneWidget()
+class ClassicWidget : DusktuneWidget()
+class SimpleWidget : DusktuneWidget()
+class StandardWidget : DusktuneWidget()
+class StylishWidget : DusktuneWidget()
+class PracticalWidget : DusktuneWidget()
+class FeatureRichWidget : DusktuneWidget()
 
-val WidgetStyle.provider: Class<out AudioForgeWidget>
+val WidgetStyle.provider: Class<out DusktuneWidget>
     get() = when (this) {
         WidgetStyle.Mini -> MiniWidget::class.java
         WidgetStyle.Lite -> LiteWidget::class.java

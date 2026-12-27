@@ -63,7 +63,7 @@ import com.biasnil.audioforge.lyrics.LyricsState
 import com.biasnil.audioforge.playback.PlaybackState
 import com.biasnil.audioforge.playback.RepeatMode
 import com.biasnil.audioforge.playback.ShuffleMode
-import com.biasnil.audioforge.ui.theme.AudioForgeTheme
+import com.biasnil.audioforge.ui.theme.DusktuneTheme
 import com.biasnil.audioforge.ui.theme.isDark
 import com.biasnil.audioforge.ui.theme.themeStyle
 import kotlin.math.roundToInt
@@ -93,7 +93,7 @@ fun NowPlayingScreen(onBack: () -> Unit, onOpenPage: (Page) -> Unit) {
     val cover by rememberCoverArt(track, decodeSize = 300.dp)
     val themeColor = remember(cover) { cover?.themeColor() }
 
-    AudioForgeTheme(darkTheme = isDark(settings.appearance), style = settings.themeStyle, accent = themeColor) {
+    DusktuneTheme(darkTheme = isDark(settings.appearance), style = settings.themeStyle, accent = themeColor) {
         Box(
             Modifier
                 .fillMaxSize()

@@ -8,7 +8,7 @@ import CryptoKit
 /// its license doesn't grant that.
 nonisolated enum LyricsFinder {
     static let musixmatchKeyAccount = "musixmatchApiKey"
-    private static let userAgent = "AudioForge-iOS/1.0 ( https://github.com/biasnil/Audio-Forge )"
+    private static let userAgent = "Dusktune-iOS/1.0 ( https://github.com/biasnil/Dusktune )"
 
     static func find(for song: Song) async -> LyricsContent {
         if let cached = readCache(song) { return cached }

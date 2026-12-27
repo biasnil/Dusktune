@@ -58,7 +58,7 @@ struct NowPlayingWidgetView: View {
     let entry: NowPlayingEntry
 
     private var title: String { entry.snapshot?.title ?? "Not Playing" }
-    private var artist: String { entry.snapshot?.artist ?? "AudioForge" }
+    private var artist: String { entry.snapshot?.artist ?? "Dusktune" }
     private var isPlaying: Bool { entry.snapshot?.isPlaying ?? false }
 
     var body: some View {

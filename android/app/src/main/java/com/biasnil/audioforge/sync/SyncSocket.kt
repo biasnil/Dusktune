@@ -203,7 +203,7 @@ private class OwnKey(private val me: SyncIdentity) : X509ExtendedKeyManager() {
 private class OneDevice(private val expected: ByteArray?) : X509ExtendedTrustManager() {
     private fun check(chain: Array<out X509Certificate>?) {
         val certificate = chain?.firstOrNull() ?: throw CertificateException("No certificate")
-        if (certificate.publicKey.algorithm != "EC") throw CertificateException("Not an AudioForge certificate")
+        if (certificate.publicKey.algorithm != "EC") throw CertificateException("Not a Dusktune certificate")
         if (expected != null && !SyncPairing.same(SyncPairing.fingerprint(certificate.encoded), expected)) throw WrongCertificate()
     }
 

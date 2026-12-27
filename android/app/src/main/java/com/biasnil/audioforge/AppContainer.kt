@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** App-wide singletons, created once in [AudioForgeApplication]. */
+/** App-wide singletons, created once in [DusktuneApplication]. */
 class AppContainer(context: Context) {
     /** Main-thread scope that lives as long as the app process. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

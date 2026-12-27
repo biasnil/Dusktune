@@ -559,7 +559,7 @@ Podcasts, audiobooks and radio cannot be played on both.
 | A sync is running | The phone keeps going with a notification and Stop, also with the screen off. |
 | PC app closed or asleep | The phone shows "Open Dusktune on your PC". |
 | Guest Wi-Fi, VPN, or a router that separates devices | Not found. The page says: same Wi-Fi, not a guest network, VPN off. |
-| Windows asks about the firewall, or blocked it before | The PC page says before it listens: "Allow Dusktune on the network you use now (Windows may call it public)". If the phone has not connected 15 seconds after pairing, it says "Windows Firewall may be blocking AudioForge", with a button to the firewall settings. |
+| Windows asks about the firewall, or blocked it before | The PC page says before it listens: "Allow Dusktune on the network you use now (Windows may call it public)". If the phone has not connected 15 seconds after pairing, it says "Windows Firewall may be blocking Dusktune", with a button to the firewall settings. |
 
 ---
 

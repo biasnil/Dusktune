@@ -1,4 +1,4 @@
-"""AudioForge Sync: reference for the parts both apps must do exactly alike.
+"""Dusktune Sync: reference for the parts both apps must do exactly alike.
 
     python sync_reference.py            writes sync_vectors.json
     python sync_reference.py --check    fails if sync_vectors.json is out of date

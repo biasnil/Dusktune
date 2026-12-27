@@ -13,9 +13,9 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 val ANALYSIS_THREADS: Int = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-val AnalysisDispatcher: CoroutineDispatcher = backgroundThreads("AudioForge-analysis", ANALYSIS_THREADS)
+val AnalysisDispatcher: CoroutineDispatcher = backgroundThreads("Dusktune-analysis", ANALYSIS_THREADS)
 
-val GenreDispatcher: CoroutineDispatcher = backgroundThreads("AudioForge-genre", ANALYSIS_THREADS)
+val GenreDispatcher: CoroutineDispatcher = backgroundThreads("Dusktune-genre", ANALYSIS_THREADS)
 
 /**
  * Threads at Android's background priority: decoding whole songs is heavy,

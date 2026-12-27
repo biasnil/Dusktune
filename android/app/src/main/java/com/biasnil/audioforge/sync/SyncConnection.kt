@@ -690,7 +690,7 @@ class SyncConnection(
     override fun joinScanned(text: String) {
         val qr = when (val read = SyncQr.read(text)) {
             is SyncQr.Read.Ok -> read.qr
-            SyncQr.Read.Other -> return fail(LinkProblem.NotAudioForge)
+            SyncQr.Read.Other -> return fail(LinkProblem.NotDusktune)
             SyncQr.Read.Newer -> return fail(LinkProblem.UpdateHere)
         }
         start(PairState.Joining) {

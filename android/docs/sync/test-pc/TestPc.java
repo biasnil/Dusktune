@@ -21,7 +21,7 @@ import java.util.regex.*;
 import java.util.stream.Collectors;
 
 /**
- * Stand-in for the PC app of AudioForge Sync, written from SYNC_PROTOCOL.md alone. See README.md.
+ * Stand-in for the PC app of Dusktune Sync, written from SYNC_PROTOCOL.md alone. See README.md.
  *
  * Threads: all state is guarded by the lock of the TestPc object. Reader threads take it for each
  * message, so messages of one connection are handled in order. Nothing that can block on the network

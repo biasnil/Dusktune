@@ -428,7 +428,7 @@ class LibraryRepository(
     }
 
     /**
-     * A track's path inside its storage, as other apps (and AudioForge on the
+     * A track's path inside its storage, as other apps (and Dusktune on the
      * desktop and iOS) would write it in a playlist: "Music/Rock/a.mp3".
      */
     fun trackPath(track: Track): String {

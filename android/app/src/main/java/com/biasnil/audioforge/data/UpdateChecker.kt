@@ -15,9 +15,9 @@ import java.net.URL
 /** The app's own links (Settings -> About). */
 object AboutLinks {
     const val SUPPORT_EMAIL = "workacckwanrong@gmail.com"
-    const val REPO_URL = "https://github.com/biasnil/Audio-Forge"
+    const val REPO_URL = "https://github.com/biasnil/Dusktune"
     /** Not /releases/latest: that is the newest *desktop* release (see [newestAndroidRelease]). */
-    const val RELEASES_API = "https://api.github.com/repos/biasnil/Audio-Forge/releases?per_page=30"
+    const val RELEASES_API = "https://api.github.com/repos/biasnil/Dusktune/releases?per_page=30"
 
     /** The release page for an Android version, e.g. .../releases/tag/Androidv1.0.2. */
     fun releasePage(version: String) = "$REPO_URL/releases/tag/$ANDROID_TAG_PREFIX$version"

@@ -108,7 +108,7 @@ class SyncService : Service() {
 
     private fun keepAwake(on: Boolean) {
         val lock = wakeLock ?: getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AudioForge:sync")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Dusktune:sync")
             .apply { setReferenceCounted(false) }
             .also { wakeLock = it }
         // The cap is only for a bug: it's renewed with every step.
