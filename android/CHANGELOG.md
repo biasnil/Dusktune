@@ -4,9 +4,13 @@
 
 ### New
 
-- **The app is now called Dusktune.** It was AudioForge before. This is the
-  same app: it updates over the old one and keeps your music, playlists and
-  settings. Imported songs still go to the Music/AudioForge folder.
+- **The app is now called Dusktune.** It was AudioForge before. Imported songs
+  still go to the Music/AudioForge folder.
+- **GitHub version: uninstall 1.4.3 or older first.** This version is signed
+  with a new key, so Android doesn't install it as an update. Before you
+  uninstall, use Export .m3u Playlist for each playlist you want to keep, and
+  import them again afterwards. Loved songs, play counts and settings are
+  lost; the music files on your phone stay.
 - **Sync with Dusktune on your PC (Settings → Sync).** This needs
   desktop 1.4.2 or newer. Pair the two once
   over your own Wi-Fi: scan a QR code (the phone scans the PC, or the PC
