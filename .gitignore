@@ -1,2 +1,3 @@
 build/
-installer/Output/
+windows/installer/Output/
+windows/dist/
