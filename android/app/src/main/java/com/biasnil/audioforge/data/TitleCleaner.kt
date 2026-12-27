@@ -89,9 +89,9 @@ object TitleCleaner {
     /** The artist again at the end ("G.E.M.【...】MV 鄧紫棋"). */
     private val NAME_AGAIN = Regex("""(?<=[\])】》」』\w])\s+(\p{IsHan}{2,8})$""")
     private val QUOTED_FIRST = Regex("""^(?:"([^"]+)"|“([^“”]+)”)(\s*[(\[（].*)$""")
-    private val QUOTED = Regex("""^(?:"([^"]+)"|“([^“”]+)”|‘([^‘’]+)’|'([^']+)')$""")
+    private val QUOTED = Regex("""^(?:"([^"]+)"|“([^“”]+)”|‘((?:[^‘’]|(?<=\p{L})’(?=\p{L}))+)’|'((?:[^']|(?<=\p{L})'(?=\p{L}))+)')$""")
     /** "周杰倫【晴天】", "Eric《...》", "BTS ‘SWIM’": a name, the title in brackets or quotes, and what's after it. */
-    private val NAMED = Regex("""^([^《〈【\[［‘“"「『]*?)\s*(?:《([^《》]+)》|〈([^〈〉]+)〉|【([^【】]+)】|\[([^\[\]]+)]|［([^［］]+)］|‘([^‘’]+)’|“([^“”]+)”|"([^"]+)"|(?<=\s)'([^']+)'|「([^「」]+)」|『([^『』]+)』)\s*(.*)$""")
+    private val NAMED = Regex("""^([^《〈【\[［‘“"「『]*?)\s*(?:《([^《》]+)》|〈([^〈〉]+)〉|【([^【】]+)】|\[([^\[\]]+)]|［([^［］]+)］|‘((?:[^‘’]|(?<=\p{L})’(?=\p{L}))+)’|“([^“”]+)”|"([^"]+)"|(?<=\s)'((?:[^']|(?<=\p{L})'(?=\p{L}))+)'|「([^「」]+)」|『([^『』]+)』)\s*(.*)$""")
     /** "《Title》- Artist": a dash with no space before it. */
     private val CLOSE_DASH = Regex("""([》】])[-–—]\s+""")
     private val THEME_NAME = Regex("""(?:電影|电影|電視劇|电视剧|動畫|动画|影集)$""")
@@ -191,7 +191,10 @@ object TitleCleaner {
         val key = nameKey(uploader)
         if (key.length >= 2) {
             // The channel is one of the parts: the other one is the title, by the channel.
-            val others = named.filterNot { sameArtist(nameKey(it), key) }
+            val others = named.filterIndexed { index, part ->
+                val onlyAName = cuts(part).all { (_, right) -> index > 0 && TitleExtras.isVersion(right) }
+                !(onlyAName && sameArtist(nameKey(part), key))
+            }
             if (others.size == 1) return others[0] to false
         }
         val first = named[0]
@@ -288,6 +291,9 @@ object TitleCleaner {
             candidates.lastOrNull { sameArtist(nameKey(it.second), uploaderKey) }?.let { (left, right) ->
                 return result(right, left, review = false)
             }
+        }
+        candidates.singleOrNull()?.let { (left, right) ->
+            if (TitleExtras.isOnlyTail(right)) return result(uploader, left, review = true)
         }
         // “Title” - Artist: the title is the one in quotes.
         if (order == TitleOrder.Automatic && candidates.size == 1) {

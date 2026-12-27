@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class FakeLink private constructor(private val scope: CoroutineScope, private val me: String, private val clockOffset: Long) : SyncLink {
     override val peer = MutableStateFlow<SyncPeer?>(null)
     override val pairedName = MutableStateFlow<String?>("other")
+    override val problem = MutableStateFlow<LinkProblem?>(null)
     private lateinit var other: FakeLink
     private val handlers = ConcurrentHashMap<String, suspend (SyncIncoming) -> Unit>()
     private var bytes: suspend (Int, ByteArray) -> Unit = { _, _ -> }

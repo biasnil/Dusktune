@@ -900,7 +900,7 @@ internal fun jpegSize(data: ByteArray): Pair<Int, Int>? {
             marker in 0xc0..0xcf && marker != 0xc4 && marker != 0xc8 && marker != 0xcc ->
                 return (at(i + 7) shl 8 or at(i + 8)) to (at(i + 5) shl 8 or at(i + 6))
             marker == 0x01 || marker in 0xd0..0xd7 -> i += 2 // no length
-            marker == 0xd9 || marker == 0xda -> return null
+            marker == 0x00 || marker == 0xd9 || marker == 0xda -> return null
             else -> i += 2 + maxOf(2, at(i + 2) shl 8 or at(i + 3))
         }
     }

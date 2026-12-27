@@ -526,7 +526,11 @@ class PlaybackManager(
     /** Puts the user's own song aside, paused, to play what the other device plays. */
     fun startFollowing() {
         following?.let {
-            it.finishing = false
+            if (it.finishing) {
+                it.finishing = false
+                active.player.pause()
+                publish()
+            }
             return
         }
         abortHandOff()

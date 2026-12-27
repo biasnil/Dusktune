@@ -116,6 +116,18 @@ class SyncVectorsTest {
     }
 
     @Test
+    fun aSecondCopyIsNotToCheck() {
+        val songs = vectors.getJSONArray("standIns").getJSONObject(2)
+        val result = SongMatch.partners(songs.getJSONArray("pc").objects().map(::song), songs.getJSONArray("phone").objects().map(::song))
+        assertEquals("q1", result.phoneOf["p2"])
+        assertEquals(emptyList<String>(), result.pcToCheck.map { it.e })
+        assertEquals(listOf("q2"), result.phoneToCheck.map { it.e })
+        val turned = SongMatch.partners(songs.getJSONArray("phone").objects().map(::song), songs.getJSONArray("pc").objects().map(::song))
+        assertEquals(emptyList<String>(), turned.phoneToCheck.map { it.e })
+        assertEquals(listOf("q2"), turned.pcToCheck.map { it.e })
+    }
+
+    @Test
     fun knownCopiesAlwaysMatch() {
         val pc = listOf(SyncSong("p", "Track 01.old name", durMs = 100_000))
         val phone = listOf(SyncSong("q", "Hello", "Adele", durMs = 200_000))
@@ -157,6 +169,8 @@ class SyncVectorsTest {
         assertEquals("....etcpasswd".trim('.'), safeSongName("../../etc/passwd"))
         assertEquals("AC DC - TNT".replace(" DC", "DC"), safeSongName("AC/DC - T:N*T?"))
         assertEquals("CON_", safeSongName("CON"))
+        for (name in listOf("COM1", "com¹", "LPT².live", "Lpt³")) assertEquals("${name}_", safeSongName(name))
+        assertEquals("COM⁴", safeSongName("COM⁴"))
         assertEquals("Song", safeSongName(" ..\u0000/ "))
         assertTrue(safeSongName("歌".repeat(300)).toByteArray().size <= 200)
         assertFalse(safeSongName("😀".repeat(100)).last().isHighSurrogate())

@@ -394,6 +394,47 @@
    "pcOf": {
     "h1": "p1"
    }
+  },
+  {
+   "pc": [
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 200000,
+     "size": 0,
+     "e": "p1"
+    },
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 202000,
+     "size": 0,
+     "e": "p2"
+    }
+   ],
+   "phone": [
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 200000,
+     "size": 0,
+     "e": "q1"
+    },
+    {
+     "title": "Halo",
+     "artist": "Beyonce",
+     "durMs": 206000,
+     "size": 0,
+     "e": "q2"
+    }
+   ],
+   "phoneOf": {
+    "p1": "q1",
+    "p2": "q1"
+   },
+   "pcOf": {
+    "q1": "p1"
+   }
   }
  ],
  "songs": [

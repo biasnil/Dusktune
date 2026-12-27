@@ -263,6 +263,7 @@ class RemotePlayerControlTest {
         assertEquals(300 to 200, jpegSize(jpeg))
         assertNull(jpegSize(byteArrayOf(1, 2, 3, 4, 5)))
         assertNull(jpegSize(jpeg.copyOf(12)))
+        assertNull(jpegSize(jpeg.copyOf().also { it[3] = 0 }))
         assertNull(jpegSize(byteArrayOf(-1, -40, -1, -32, 0, 0, -1, -39, 0, 0, 0, 0)))
         phone.cover = jpeg
         phone.player.load(phone.songs("a"), 0, 0, true)

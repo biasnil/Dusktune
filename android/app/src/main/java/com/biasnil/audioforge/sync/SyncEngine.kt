@@ -154,6 +154,8 @@ class SyncEngine(
         var pages: List<JSONObject> = emptyList()
     }
 
+    private enum class Bond { Together, Apart, Unpaired }
+
     private var session: Session? = null
 
     /** The other side doesn't know this Sync any more. */
@@ -431,9 +433,20 @@ class SyncEngine(
                 show(s)
                 // An answer that came too late is no lost connection: then it's tried again after a moment.
                 withTimeoutOrNull(timing.retryMs) { link.peer.first { it?.connection != last } }
-                withTimeoutOrNull(timing.lostMs) { link.peer.first { it != null } } ?: throw e
+                if (!connectsAgain(s)) throw e
             }
         }
+    }
+
+    private suspend fun connectsAgain(s: Session): Boolean = withTimeoutOrNull(timing.lostMs) {
+        combine(link.peer, link.pairedName, link.problem) { peer, name, problem -> bondOf(s, peer != null, name, problem) }.first { it != Bond.Apart } == Bond.Together
+    } ?: false
+
+    private fun bondOf(s: Session, connected: Boolean, pairedName: String?, problem: LinkProblem?): Bond = when {
+        pairedName == null || device() != s.device -> Bond.Unpaired
+        connected -> Bond.Together
+        problem == LinkProblem.NotPairedAnyMore -> Bond.Unpaired
+        else -> Bond.Apart
     }
 
     /** Everything after the plan, on one connection. */
@@ -521,10 +534,12 @@ class SyncEngine(
 
     /** Without the driver's "resume" in time, it's over. */
     private suspend fun watchConnection(s: Session) {
-        combine(link.peer, s.connection) { peer, connection -> peer?.connection == connection }.distinctUntilChanged().collectLatest { together ->
+        combine(link.peer, s.connection, link.pairedName, link.problem) { peer, connection, name, problem ->
+            bondOf(s, peer?.connection == connection, name, problem)
+        }.distinctUntilChanged().collectLatest { bond ->
             show(s)
-            if (!together) {
-                delay(timing.lostMs)
+            if (bond != Bond.Together) {
+                if (bond == Bond.Apart) delay(timing.lostMs)
                 scope.launch { close(s, if (s.copying) result(s, stopped = true) else CopyState.Idle) }
             }
         }

@@ -396,7 +396,7 @@ Making a name safe **must** be done by the receiver, whatever it was sent: remov
 `\ / : * ? " < > |` and control characters, no leading or trailing dots and spaces,
 at most 120 characters and 200 bytes of UTF-8 (never cut a character in half), `Song` if
 nothing is left, and on Windows not `CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`,
-`LPT1`-`LPT9`. If the name exists, add ` (2)`. Never replace a file.
+`LPT1`-`LPT9`, nor these with a superscript `¹`, `²` or `³` as the number. If the name exists, add ` (2)`. Never replace a file.
 
 Scan once at the end. On the phone, each new song goes into `addedByHand` before it
 becomes visible, so the length filter does not hide it.
@@ -437,7 +437,8 @@ Exact rules: `compare()` and `partners()` in `sync_reference.py`. In words:
 
 Partners are one to one. List all `same` and `check` pairs and sort them by: `same` before
 `check`, smaller length difference (unknown last), PC entry id, phone entry id. Take them in
-that order and skip a pair when either song is used already. For the songs left over:
+that order and skip a pair when either song is used already. For each song not in a `same` pair
+(it may be in a `check` pair):
 
 - It is `same` as some song: not missing (a second copy). For playlists, Loved and playing it
   uses its first `same` pair in that order.

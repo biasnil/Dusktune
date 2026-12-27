@@ -12,14 +12,14 @@ import java.text.Normalizer
 internal object TitleExtras {
     /** Say that it's a video or its quality; one is needed for a bracket to go. */
     private val STRONG = listOf(
-        "video", "vídeo", "audio", "lyric", "lyrics", "mv", "m/v", "visual", "visuals", "visualizer", "visualiser", "videolizer",
+        "video", "vídeo", "audio", "lyric", "lyrics", "lirik", "mv", "m/v", "visual", "visuals", "visualizer", "visualiser", "videolizer",
         "visualization", "hd", "hq", "uhd", "4k", "1080p", "720p", "subs", "legendado", "letra", "paroles", "clip officiel",
         "動態歌詞", "动态歌词", "歌詞", "歌词", "高音質", "高音质", "高畫質", "高画质", "高清", "無損", "无损", "字幕", "音質", "音质", "去雜音", "去杂音",
     )
 
     /** May stand next to a strong one, and mean nothing by themselves. */
     private val WEAK = listOf(
-        "official", "officiel", "oficial", "music", "full", "animated", "dance", "performance", "explicit", "color", "colour", "coded",
+        "official", "officiel", "oficial", "rasmi", "resmi", "music", "muzik", "musik", "full", "animated", "dance", "performance", "explicit", "color", "colour", "coded",
         "with", "and", "x", "chinese", "english", "pinyin", "romaji", "romanized", "eng", "rom", "kan", "han", "jpn", "kor",
         "官方", "完整版", "完整", "首播", "華納", "华纳", "版",
     )
@@ -42,19 +42,21 @@ internal object TitleExtras {
     private const val KIND = """(?:video|audio|m/?v|visuali[sz]er|clip)"""
     /** Extras that are clear without brackets. "Official" or "lyric" has to be there, so "Stop The Music" keeps its name. */
     private val TAILS = listOf(
-        Regex("""$I(?<![\p{IsLatin}\d])official\s+(?:(?:hd|4k|animated|performance|dance|stage|english)\s+)*(?:(?:music|lyrics?)\s+)?$KIND(?:\s+(?:hd|4k))*$"""),
-        Regex("""$I(?<![\p{IsLatin}\d])(?:lyrics?\s+(?:video|visuali[sz]er)(?:\s+with\s+subs)?|with\s+lyrics|(?:chinese\s+)?(?:pinyin|romanized|english)\s+lyrics)$"""),
+        Regex("""$I(?<![\p{IsLatin}\d])official\s+(?:(?:hd|4k|animated|performance|dance|stage|english)\s+)*(?:(?:music|lyrics?|lirik)\s+)?$KIND(?:\s+(?:hd|4k))*$"""),
+        Regex("""$I(?<![\p{IsLatin}\d])(?:(?:lyrics?|lirik)\s+(?:video|visuali[sz]er)(?:\s+with\s+subs)?|with\s+lyrics|(?:chinese\s+)?(?:pinyin|romanized|english)\s+lyrics)$"""),
+        Regex("""$I(?<![\p{IsLatin}\d])official\s+(?:lyrics|lirik)$"""),
         Regex("""$I(?:official\s*)?官方\s*(?:完整版?|高[畫画]?[質质清]|official|hd|\s)*(?:mv)?(?:首播)?$"""),
         Regex("""(?:動態歌詞|动态歌词)(?:版|\s*(?i:mv|lyrics))?$"""),
     )
-    private val MIDDLE = Regex("""$I(?<![\p{IsLatin}\d])official\s+(?:(?:music|lyrics?)\s+)?$KIND(?![\p{IsLatin}\d])""")
+    private val MIDDLE = Regex("""$I(?<![\p{IsLatin}\d])official\s+(?:(?:music|lyrics?|lirik)\s+)?$KIND(?![\p{IsLatin}\d])""")
     /** "... Official Music Video - 末日版": which version it is comes after the extras. */
     private val BEFORE_VERSION = Regex("""$I\s*official\s+(?:music\s+)?(?:video|mv)\s+[-–—]\s+(?=\S{1,12}版$)""")
     /** Only right after a closing bracket or quote ("【晴天】MV"), or for lyrics after "Artist - Title". */
-    private val SHORT_TAIL = Regex("""$I(?<![\p{IsLatin}\d])(?:(?:music|performance)\s+video|m/?v|visuali[sz]er|lyrics|hd)$""")
-    private val LYRICS_TAIL = Regex("""$I(?<=\s)lyrics$""")
+    private val SHORT_TAIL = Regex("""$I(?<![\p{IsLatin}\d])(?:(?:music|performance)\s+video|m/?v|visuali[sz]er|lyrics|lirik|hd)$""")
+    private val LYRICS_TAIL = Regex("""$I(?<=\s)(?:lyrics|lirik)$""")
     private val HASHTAGS = Regex("""(?:\s+#[\p{L}_][^\s#]*){2,}$""")
     private val NOTES = Regex("""\s*(?:[♪♫♬][^♪♫♬]{0,30})?[♪♫♬\x{1F3B5}\x{1F3B6}\s]*[♪♫♬\x{1F3B5}\x{1F3B6}]\s*$""")
+    private val LONE_OFFICIAL = Regex("""$I[-–—]\s+official$""")
     private const val CLOSERS = ")]}）】」』》〉］\"”’'"
     private val EDGES = charArrayOf('-', '–', '—', '|', '｜', '┃', '丨', '+', '*', '/', ' ')
 
@@ -111,12 +113,14 @@ internal object TitleExtras {
         val at = tail.find(text)?.range?.first ?: return null
         val before = text.substring(0, at).trimEnd()
         val left = before.trimEnd(*EDGES)
-        if (left.isEmpty()) return null
+        if (left.isEmpty() || LONE_OFFICIAL.containsMatchIn(left)) return null
         // "Artist - Official Video": the name would be gone, unless it's in brackets before it.
         val separator = before.length > left.length && before.last() in "-–—"
         if (separator && left.last() !in CLOSERS && " - " !in left) return null
         return left
     }
+
+    fun isOnlyTail(text: String): Boolean = TAILS.any { it.find(text)?.range?.first == 0 }
 
     fun isVersion(text: String): Boolean = VERSION.containsMatchIn(text)
 }

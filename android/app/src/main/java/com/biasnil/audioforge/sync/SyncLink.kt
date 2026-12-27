@@ -48,6 +48,7 @@ interface SyncLink {
     val peer: StateFlow<SyncPeer?>
     /** Null while no device is paired. Its name, for "Not connected to ...". */
     val pairedName: StateFlow<String?>
+    val problem: StateFlow<LinkProblem?>
 
     /**
      * Sends a request and waits for the answer (15 s at most). Throws

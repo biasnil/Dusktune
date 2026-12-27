@@ -71,7 +71,7 @@
     shows its suggested name; **Review** shows the original, lets you edit
     the artist and title or Swap them, and that's exactly what's saved.
   - It now finds far more by itself, so there is less to review: other forms
-    of these phrases (Official 4K Video, Clip Officiel, 動態歌詞, 官方完整版 MV),
+    of these phrases (Official 4K Video, Clip Officiel, Lirik Video, 動態歌詞, 官方完整版 MV),
     also without brackets; "Artist《Title》" and "Artist【Title】" names; film
     and series notes; a line of the lyrics in quotes; and what follows a "|".
     Artists already in your library show which side of the name is the artist.

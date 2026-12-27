@@ -737,7 +737,7 @@ public class TestPc {
     // ---------------------------------------------------------------- Options, events, start
 
     static final List<String> ALL_EXTS = List.of("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav");
-    static final long RESERVE = 500_000_000L, BIGGEST = 2L << 30;
+    static final long RESERVE = 524_288_000L, BIGGEST = 2L << 30;
     static final int UDP = 45832, JSON_MAX = 1 << 20, DATA_MAX = 256 << 10;
     static final String BAD_NAME = "<b>PC</b><img src=x onerror=alert(1)>";
 
@@ -2960,7 +2960,7 @@ public class TestPc {
         bothDone(s);
     }
 
-    static final Pattern RESERVED = Pattern.compile("(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(\\..*)?");
+    static final Pattern RESERVED = Pattern.compile("(?i)(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(\\..*)?");
 
     static String safeName(String s) {
         StringBuilder b = new StringBuilder();

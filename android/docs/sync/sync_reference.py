@@ -200,6 +200,8 @@ def vectors():
     phone = [dict(song("Halo", "Beyonce", 201200), e="q1"), dict(song("Hello", "Adele"), e="q2"), dict(song("Only phone", "A"), e="q3")]
     # Hidden "h0" is the closest, but only the shown "h1" can be played.
     hidden_pc, hidden_phone = [dict(song("Halo", "Beyonce"), e="p1")], [dict(song("Halo", "Beyonce"), e="h0", hidden=True), dict(song("Halo", "Beyonce", 201000), e="h1")]
+    second_pc = [dict(song("Halo", "Beyonce"), e="p1"), dict(song("Halo", "Beyonce", 202000), e="p2")]
+    second_phone = [dict(song("Halo", "Beyonce"), e="q1"), dict(song("Halo", "Beyonce", 206000), e="q2")]
     typed = ["K7QF-2M9X", " k7qf 2m9x ", "KOQF-ILMX", "K7QF-2M9", "K7QF-2M9U", ""]
     return {
         "protocol": 1,
@@ -213,7 +215,7 @@ def vectors():
         "titles": [dict(zip(("title", "name", "versions", "words"), (t, *title_parts(t)))) for t in
                    ["Hello (Live)", "Hello - Live at the Hall", "Song - Other Part", "[Untitled]", "Creep [Acoustic Version]", "One (feat. Two) (Remix)", "Wall (Part 1)"]],
         "partners": {"pc": pc, "phone": phone, "pairs": partners(pc, phone)},
-        "standIns": [dict(zip(("pc", "phone", "phoneOf", "pcOf"), (a, b, *stand_ins(a, b)))) for a, b in ((pc, phone), (hidden_pc, hidden_phone))],
+        "standIns": [dict(zip(("pc", "phone", "phoneOf", "pcOf"), (a, b, *stand_ins(a, b)))) for a, b in ((pc, phone), (hidden_pc, hidden_phone), (second_pc, second_phone))],
         "songs": [{"a": a, "b": b, "result": compare(a, b)} for a, b in cases],
     }
 

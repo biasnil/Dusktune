@@ -26,4 +26,4 @@ fun safeSongName(name: String): String {
 }
 
 /** Names Windows keeps for devices; a card or folder may be shared with a PC. */
-private val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
+private val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + "123456789¹²³".flatMap { listOf("COM$it", "LPT$it") }

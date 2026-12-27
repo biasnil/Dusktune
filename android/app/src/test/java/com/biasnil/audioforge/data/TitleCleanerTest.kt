@@ -161,6 +161,40 @@ class TitleCleanerTest {
     }
 
     @Test
+    fun theChannelBeforeABarIsNotTheWholeName() {
+        check("BAD BUNNY - CARO | X100PRE (Official Video)", "Bad Bunny", "CARO", "BAD BUNNY")
+        check("CARO | Bad Bunny", "Bad Bunny", "CARO", "Bad Bunny")
+        check("Yellow | Coldplay - Live", "Coldplay", "Yellow", "Coldplay")
+    }
+
+    @Test
+    fun malayWordsAboutTheVideoGo() {
+        for (extra in listOf("(Official Lirik Video)", "(Lirik)", "[Lirik Video]", "(Muzik Video Rasmi)", "(Video Lirik Resmi)", "Official Lirik Video", "Lirik Video", "Lirik")) {
+            check("Artist - Song $extra", "Label", "Song", "Artist")
+        }
+        assertEquals("Lirik", suggest("Artist - Lirik").title)
+        assertEquals("Muzik", suggest("Artist - Muzik").title)
+    }
+
+    @Test
+    fun onlyATitleBeforeTheExtras() {
+        assertEquals("Label" to "Pesamale", suggest("Pesamale - Official Lyric Video | Some Film", "Label").let { it.artist to it.title })
+        assertEquals("Label" to "Pesamale", suggest("Pesamale - Official Lyrics", "Label").let { it.artist to it.title })
+        assertEquals("Song", suggest("Artist - Song - Official Lyrics").title)
+        assertEquals("Label" to "Pesamale", suggest("Pesamale - Official Video", "Label").let { it.artist to it.title })
+        assertTrue(suggest("Pesamale - Official Video", "Label").needsReview)
+        assertEquals("Official Lyric Video", suggest("Artist - Official Lyric Video", "Artist").title)
+    }
+
+    @Test
+    fun anApostropheInsideAQuotedName() {
+        check("BTS '00:00 (Zero O'Clock)' Lyrics", "Label", "00:00 (Zero O'Clock)", "BTS")
+        check("BTS ‘00:00 (Zero O’Clock)’ Official MV", "Label", "00:00 (Zero O’Clock)", "BTS")
+        check("BTS 'SWIM' Official MV", "Label", "SWIM", "BTS")
+        assertEquals("Don't Stop", suggest("Artist - 'Don't Stop'").title)
+    }
+
+    @Test
     fun anArtistInTheLibraryIsTheArtist() {
         check("Man I Need - Olivia Dean (Lyrics)", "Pizza Music", "Man I Need", "Olivia Dean", setOf(TitleCleaner.artistKey("Olivia Dean")))
         check("Olivia Dean - Man I Need (Lyrics)", "Pizza Music", "Man I Need", "Olivia Dean", setOf(TitleCleaner.artistKey("Olivia Dean")))

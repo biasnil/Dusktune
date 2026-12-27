@@ -195,8 +195,8 @@ object SongMatch {
         }
         // Second copies: not missing, and their first partner stands in for them.
         for (f in found) if (f.match == Match.Same) {
-            if (f.p.song.e !in usedPc) phoneOf.putIfAbsent(f.p.song.e, f.q.song.e)
-            if (f.q.song.e !in usedPhone) pcOf.putIfAbsent(f.q.song.e, f.p.song.e)
+            phoneOf.putIfAbsent(f.p.song.e, f.q.song.e)
+            pcOf.putIfAbsent(f.q.song.e, f.p.song.e)
         }
         // A hidden partner says "not missing", but can't be played or listed: a shown copy stands in for it.
         val hidden = HashSet<String>()

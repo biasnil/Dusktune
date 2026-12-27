@@ -385,6 +385,32 @@ class SyncEngineTest {
     }
 
     @Test
+    fun theDriverForgetsThePairingWhileCopying() = unpairedWhileCopying { driver, _ -> driver }
+
+    @Test
+    fun theOtherSideForgetsThePairingWhileCopying() = unpairedWhileCopying { _, other -> other }
+
+    private fun unpairedWhileCopying(forgetful: (Side, Side) -> Side) {
+        timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50)
+        both {
+            val (driver, other) = phone to pc
+            for (i in 0 until 3) other.library.add("$i.mp3", file("Song $i", "B", 100_000L + i * 20_000, size = 900_000))
+            other.library.stream = { if (it.fileName == "1.mp3") slowly(it.bytes, 200_000) { disconnect() } else ByteArrayInputStream(it.bytes) }
+            driver.engine.start()
+            val plan = driver.plan()
+            driver.engine.copy(plan.toHere.map { it.e }.toSet(), emptySet())
+            driver.until("waiting") { it is CopyState.Copying && it.waiting }
+            assertTrue(driver.running && other.running)
+            val forgets = forgetful(driver, other)
+            forgets.link.pairedName.value = null
+            (if (forgets === driver) other else driver).link.problem.value = LinkProblem.NotPairedAnyMore
+            driver.until("over") { it is CopyState.Done || it is CopyState.Failed }
+            other.until("over") { it !is CopyState.Copying }
+            eventually("Both let go") { !driver.running && !other.running }
+        }
+    }
+
+    @Test
     fun forgottenOverThereMakesANewPlan() {
         timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50) // it isn't about giving up, and a busy PC needs more than the usual 2 s
         both { forgottenOverThere() }
