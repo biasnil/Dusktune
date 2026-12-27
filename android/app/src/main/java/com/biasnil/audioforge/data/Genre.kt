@@ -46,8 +46,8 @@ data class DetectedGenre(
 }
 
 /**
- * Detected genres per track URI, saved to files/genre.json a couple of
- * seconds after each change (like [AnalysisStore]). Results from another
+ * Detected genres per track URI, saved to files/genre.json (like
+ * [AnalysisStore]). Results from another
  * model count as missing. Failed songs aren't retried until the file
  * changes (a different length).
  */
@@ -73,12 +73,22 @@ class GenreStore(context: Context, private val scope: CoroutineScope) {
 
     fun store(uri: String, result: DetectedGenre) {
         _genres.value = _genres.value + (uri to result)
-        saveJob?.cancel()
+        if (saveJob?.isActive == true) return
         saveJob = scope.launch {
-            delay(2_000)
-            val snapshot = _genres.value
-            launch(Dispatchers.IO) { writeLock.withLock { write(snapshot) } }
+            delay(SAVE_INTERVAL_MS)
+            saveJob = null
+            save()
         }
+    }
+
+    fun saveNow() {
+        saveJob?.cancel()
+        saveJob = null
+        save()
+    }
+
+    private fun save() {
+        scope.launch(Dispatchers.IO) { writeLock.withLock { write(_genres.value) } }
     }
 
     private fun read(): Map<String, DetectedGenre> {
@@ -135,5 +145,6 @@ class GenreStore(context: Context, private val scope: CoroutineScope) {
     private companion object {
         const val TAG = "GenreStore"
         const val FILE_NAME = "genre.json"
+        const val SAVE_INTERVAL_MS = 30_000L
     }
 }

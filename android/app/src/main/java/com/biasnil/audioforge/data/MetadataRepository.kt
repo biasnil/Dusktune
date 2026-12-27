@@ -103,7 +103,7 @@ class MetadataRepository(
                     }
                     if (url != null && save(first, url)) {
                         found++
-                        songs.forEach { coverArt.invalidate(it) }
+                        coverArt.invalidate(songs)
                     }
                     delay(REQUEST_SPACING_MS)
                 }

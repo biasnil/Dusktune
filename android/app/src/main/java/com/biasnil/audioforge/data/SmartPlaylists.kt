@@ -46,6 +46,9 @@ data class SmartPlaylist(
     /** Built-in lists (Loved, Most Played...) can't be edited or deleted. */
     val builtIn: Boolean = false,
 ) {
+    val usesAnalysis: Boolean
+        get() = sort == SmartSort.Bpm || rules.any { it.field == SmartField.Bpm || it.field == SmartField.Key }
+
     /** The songs that match, sorted and limited. */
     fun tracks(
         library: List<Track>,

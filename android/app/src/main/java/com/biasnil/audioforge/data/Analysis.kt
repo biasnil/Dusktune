@@ -117,7 +117,7 @@ class MusicKey(index: Int) {
     }
 }
 
-/** Analysis results per track URI, saved to files/analysis.json a couple of seconds after each change. */
+/** Analysis results per track URI, saved to files/analysis.json. */
 class AnalysisStore(context: Context, private val scope: CoroutineScope) {
     private val file = File(context.filesDir, FILE_NAME)
     private val writeLock = Mutex()
@@ -139,12 +139,22 @@ class AnalysisStore(context: Context, private val scope: CoroutineScope) {
 
     fun store(uri: String, result: SongAnalysis) {
         _analysis.value = _analysis.value + (uri to result)
-        saveJob?.cancel()
+        if (saveJob?.isActive == true) return
         saveJob = scope.launch {
-            delay(2_000)
-            val snapshot = _analysis.value
-            launch(Dispatchers.IO) { writeLock.withLock { write(snapshot) } }
+            delay(SAVE_INTERVAL_MS)
+            saveJob = null
+            save()
         }
+    }
+
+    fun saveNow() {
+        saveJob?.cancel()
+        saveJob = null
+        save()
+    }
+
+    private fun save() {
+        scope.launch(Dispatchers.IO) { writeLock.withLock { write(_analysis.value) } }
     }
 
     private fun read(): Map<String, SongAnalysis> {
@@ -203,6 +213,7 @@ class AnalysisStore(context: Context, private val scope: CoroutineScope) {
     private companion object {
         const val TAG = "AnalysisStore"
         const val FILE_NAME = "analysis.json"
+        const val SAVE_INTERVAL_MS = 30_000L
     }
 }
 
@@ -255,19 +266,31 @@ fun harmonicOrder(
     return order
 }
 
+private val KEY_SCORES = Array(KEY_COUNT) { a ->
+    DoubleArray(KEY_COUNT) { b ->
+        when {
+            a == b -> 3.0
+            MusicKey(a).isCompatible(MusicKey(b)) -> 2.0
+            else -> 0.0
+        }
+    }
+}
+
+private const val KEY_COUNT = 24
+
+private fun tempoGap(ratio: Double): Double = max(ratio, 1 / ratio)
+
 /** How well two songs follow each other: same/compatible key, similar tempo (half/double time counts). */
 fun compatibility(a: SongAnalysis?, b: SongAnalysis?): Double {
     if (a == null || b == null) return 0.0
     var score = 0.0
-    val keyA = a.key
-    val keyB = b.key
-    if (keyA != null && keyB != null) {
-        if (keyA == keyB) score += 3 else if (keyA.isCompatible(keyB)) score += 2
-    }
+    val keyA = a.keyIndex
+    val keyB = b.keyIndex
+    if (keyA != null && keyB != null) score += KEY_SCORES.getOrNull(keyA)?.getOrNull(keyB) ?: 0.0
     val bpmA = a.bpm
     val bpmB = b.bpm
     if (bpmA != null && bpmB != null) {
-        val ratio = listOf(bpmA / bpmB, bpmA * 2 / bpmB, bpmA / (bpmB * 2)).minOf { max(it, 1 / it) }
+        val ratio = minOf(tempoGap(bpmA / bpmB), tempoGap(bpmA * 2 / bpmB), tempoGap(bpmA / (bpmB * 2)))
         if (ratio <= 1.06) score += 2 else if (ratio <= 1.12) score += 1
     }
     return score

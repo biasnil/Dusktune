@@ -71,9 +71,11 @@ fun SmartPlaylistPage(id: String, onBack: () -> Unit, onOpenPage: (Page) -> Unit
     // A random order is kept until the rules or library change (not reshuffled on every play count).
     val statsKey: Any = if (smart.sort == SmartSort.Random) Unit else stats
     val analysis by container.analysis.analysis.collectAsStateWithLifecycle()
-    val tracks = remember(smart, library, statsKey, analysis) {
+    val analysisKey: Any = if (smart.usesAnalysis) analysis else Unit
+    val matching = rememberInBackground(smart, library, statsKey, analysisKey) {
         smart.tracks(library, stats, analysisFor = container.analysis::analysisFor)
     }
+    val tracks = matching.orEmpty()
     val name = smartName(smart)
 
     Scaffold(
@@ -106,6 +108,7 @@ fun SmartPlaylistPage(id: String, onBack: () -> Unit, onOpenPage: (Page) -> Unit
             MiniPlayerBar(state = state, onOpenNowPlaying = { onOpenPage(Page.NowPlaying) }, modifier = Modifier.navigationBarsPadding())
         },
     ) { innerPadding ->
+        if (matching == null) return@Scaffold
         if (tracks.isEmpty()) {
             Box(
                 Modifier

@@ -131,6 +131,7 @@ class PlaybackManager(
     private var publishedQueueVersion = queue.version
     private var queueSaveJob: Job? = null
     private var lastPositionSaveMs = 0L
+    private var lastLongPositionSaveMs = 0L
 
     private val _errors = MutableSharedFlow<PlaybackError>(extraBufferCapacity = 4)
     val errors: SharedFlow<PlaybackError> = _errors.asSharedFlow()
@@ -836,6 +837,8 @@ class PlaybackManager(
         if (!active.player.isPlaying || now - lastPositionSaveMs < POSITION_SAVE_INTERVAL_MS) return
         lastPositionSaveMs = now
         queueStore.savePosition(track.uri, cursor)
+        if (now - lastLongPositionSaveMs < LONG_POSITION_SAVE_INTERVAL_MS) return
+        lastLongPositionSaveMs = now
         rememberLongTrackPosition()
     }
 
@@ -1339,6 +1342,7 @@ class PlaybackManager(
         /** Paused / stopped: the sleep timer is still checked this often. */
         private const val IDLE_TICK_MS = 1_000L
         private const val POSITION_SAVE_INTERVAL_MS = 5_000L
+        private const val LONG_POSITION_SAVE_INTERVAL_MS = 60_000L
         private const val QUEUE_SAVE_DELAY_MS = 1_000L
         private const val RESTART_THRESHOLD_MS = 3_000L
         /** How early the next song is queued for a gapless hand-off. */

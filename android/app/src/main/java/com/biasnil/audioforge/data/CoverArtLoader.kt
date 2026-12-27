@@ -57,20 +57,23 @@ class CoverArtLoader(private val context: Context) {
 
     fun cached(track: Track, sizePx: Int): Bitmap? = cache.get(memoryKey(track, sizePx))
 
-    /** Forgets [track]'s cover (after a cover was changed or found). */
-    fun invalidate(track: Track) {
-        val key = coverKey(track)
-        cache.snapshot().keys.filter { it.startsWith("$key@") }.forEach { cache.remove(it) }
-        synchronized(missing) { missing.removeAll { it.startsWith("$key@") } }
-        diskDir.listFiles { file -> file.name.startsWith(diskName(key)) }?.forEach { it.delete() }
+    /** Forgets the covers of [tracks] (after a cover was changed or found). */
+    suspend fun invalidate(tracks: Collection<Track>) {
+        val keys = tracks.mapTo(HashSet(), ::coverKey)
+        withContext(Dispatchers.IO) {
+            val names = keys.mapTo(HashSet(), ::diskName)
+            diskDir.listFiles { file -> file.name.substringBefore('_') in names }?.forEach { it.delete() }
+        }
+        cache.snapshot().keys.filter { it.substringBeforeLast('@') in keys }.forEach { cache.remove(it) }
+        synchronized(missing) { missing.removeAll { it.substringBeforeLast('@') in keys } }
         _version.value++
     }
 
     /** Forgets every cover, in memory and on disk (Settings -> Library -> Refresh library). */
-    fun clearAll() {
+    suspend fun clearAll() {
+        withContext(Dispatchers.IO) { diskDir.deleteRecursively() }
         cache.evictAll()
         missing.clear()
-        diskDir.deleteRecursively()
         _version.value++
     }
 

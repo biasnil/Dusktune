@@ -65,6 +65,7 @@ import com.biasnil.audioforge.linkdownload.LinkDownloadFeature
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Settings' categories, in order; each opens a [SettingsSectionPage] (Language opens its picker). */
 enum class SettingsSection(val key: String, @StringRes val title: Int, val icon: ImageVector) {
@@ -295,8 +296,10 @@ private fun LibrarySettings(onOpenPage: (Page) -> Unit) {
             OutlinedButton(
                 onClick = {
                     // Files may have been changed elsewhere: covers are read again too.
-                    container.coverArt.clearAll()
-                    container.library.refresh()
+                    container.appScope.launch {
+                        container.coverArt.clearAll()
+                        container.library.refresh()
+                    }
                 },
                 enabled = !scanning,
             ) {

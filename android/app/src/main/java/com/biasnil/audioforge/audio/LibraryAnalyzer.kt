@@ -75,6 +75,7 @@ class LibraryAnalyzer(
                 cancelled = true
                 throw e
             } finally {
+                analysis.saveNow()
                 if (!cancelled) store.update { it.copy(analysisCompleted = true) }
                 _progress.value = null
                 job = null

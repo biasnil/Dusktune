@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -186,7 +187,7 @@ fun SongChecklistPage(
     val container = LocalAppContainer.current
     val libraryTracks by container.library.tracks.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    var selected by rememberSaveable { mutableStateOf(initial) }
+    var selected by rememberSaveable(stateSaver = SelectionSaver) { mutableStateOf(initial.toSet()) }
     val groups by container.library.groups.collectAsStateWithLifecycle()
     val shown = rememberInBackground(groups, query, debounceMs = if (query.isBlank()) 0 else SEARCH_DELAY_MS) {
         searchTracks(groups.byTitle, query)
@@ -198,8 +199,7 @@ fun SongChecklistPage(
                 TextButton(
                     enabled = selected.isNotEmpty() || allowNone,
                     onClick = {
-                        val chosen = selected.toSet()
-                        onDone(groups.byTitle.map { it.uri }.filter { it in chosen })
+                        onDone(groups.byTitle.map { it.uri }.filter { it in selected })
                         onBack()
                     },
                 ) { Text(stringResource(R.string.wallpaper_done_count, selected.size)) }
@@ -217,7 +217,7 @@ fun SongChecklistPage(
             OutlinedButton(
                 onClick = {
                     val shownUris = shown.map { it.uri }
-                    selected = if (shownUris.all { it in selected }) selected - shownUris.toSet() else (selected + shownUris).distinct()
+                    selected = if (shownUris.all { it in selected }) selected - shownUris.toSet() else selected + shownUris
                 },
                 modifier = Modifier.padding(horizontal = 16.dp),
             ) { Text(stringResource(R.string.wallpaper_select_all_shown)) }
@@ -237,3 +237,10 @@ fun SongChecklistPage(
         }
     }
 }
+
+private const val MAX_SAVED_SELECTION = 1_000
+
+private val SelectionSaver = Saver<Set<String>, ArrayList<String>>(
+    save = { selection -> if (selection.size <= MAX_SAVED_SELECTION) ArrayList(selection) else null },
+    restore = { it.toSet() },
+)

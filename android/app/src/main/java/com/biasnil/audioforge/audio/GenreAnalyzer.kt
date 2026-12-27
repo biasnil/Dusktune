@@ -63,6 +63,7 @@ class GenreAnalyzer(
                     }
                 }.joinAll()
             } finally {
+                genres.saveNow()
                 _progress.value = null
                 job = null
             }

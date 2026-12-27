@@ -18,13 +18,11 @@ import com.biasnil.audioforge.AppLanguage
 import com.biasnil.audioforge.AudioForgeApplication
 import com.biasnil.audioforge.MainActivity
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.LibraryGroups
 import com.biasnil.audioforge.data.RadioStation
 import com.biasnil.audioforge.data.SmartPlaylist
 import com.biasnil.audioforge.data.Track
-import com.biasnil.audioforge.data.TrackSort
-import com.biasnil.audioforge.data.albumGroups
-import com.biasnil.audioforge.data.artistGroups
-import com.biasnil.audioforge.data.sortTracks
+import com.biasnil.audioforge.data.libraryGroups
 import com.biasnil.audioforge.data.tracksByArtist
 import com.biasnil.audioforge.data.tracksInAlbum
 import com.biasnil.audioforge.lyrics.LyricsState
@@ -203,7 +201,6 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun children(parentId: String): List<MediaItem> {
-        val library = container.library.tracks.value
         val settings = container.store.settings.value
         return when {
             parentId == ROOT_ID -> listOf(
@@ -220,10 +217,10 @@ class PlaybackService : MediaLibraryService() {
             )
             parentId == RADIO_FAVORITES_ID || parentId == RADIO_RECENT_ID ->
                 stationsIn(parentId).map { stationItem("$parentId|${it.uuid}", it) }
-            parentId == ALBUMS_ID -> albumGroups(library).map {
+            parentId == ALBUMS_ID -> sortedLibrary().albums.map {
                 folder("$ALBUM_PREFIX${it.name}", it.name.ifEmpty { text(R.string.unknown_album) }, MediaMetadata.MEDIA_TYPE_ALBUM)
             }
-            parentId == ARTISTS_ID -> artistGroups(library).map {
+            parentId == ARTISTS_ID -> sortedLibrary().artists.map {
                 folder("$ARTIST_PREFIX${it.name}", it.name.ifEmpty { text(R.string.unknown_artist) }, MediaMetadata.MEDIA_TYPE_ARTIST)
             }
             parentId == PLAYLISTS_ID ->
@@ -252,12 +249,15 @@ class PlaybackService : MediaLibraryService() {
             )
             .build()
 
+    private fun sortedLibrary(): LibraryGroups =
+        container.library.groups.value.takeIf { it.ready } ?: libraryGroups(container.library.tracks.value)
+
     /** The songs of a list in the browse tree, in the order they play. */
     private fun tracksIn(parentId: String): List<Track> {
         val library = container.library.tracks.value
         val settings = container.store.settings.value
         return when {
-            parentId == SONGS_ID -> sortTracks(library, TrackSort.Title)
+            parentId == SONGS_ID -> sortedLibrary().byTitle
             parentId.startsWith(ALBUM_PREFIX) -> tracksInAlbum(library, parentId.removePrefix(ALBUM_PREFIX))
             parentId.startsWith(ARTIST_PREFIX) -> tracksByArtist(library, parentId.removePrefix(ARTIST_PREFIX))
             parentId.startsWith(PLAYLIST_PREFIX) -> settings.playlists

@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,7 +63,7 @@ class WidgetUpdater(
     val snapshot: StateFlow<WidgetSnapshot> = combine(
         playback.state,
         playback.queueState,
-        songData.stats,
+        flow { emitAll(withContext(Dispatchers.IO) { songData.stats }) },
         combine(lyrics.state, lyricLine) { state, index -> currentLyricText(state, index) },
         combine(coverArt.version, seeks) { version, seekCount -> version to seekCount },
     ) { state, queue, stats, line, (version, seekCount) ->
@@ -80,6 +82,7 @@ class WidgetUpdater(
             }
         }
         scope.launch {
+            withContext(Dispatchers.IO) { songData.stats }
             combine(snapshot, refreshes) { current, _ -> current }.collectLatest { draw(it) }
         }
     }
