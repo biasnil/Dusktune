@@ -149,6 +149,12 @@ class FileReceiver(
         folder.walkBottomUp().filter { it.isFile && it.lastModified() < old }.forEach { it.delete() }
     }
 
+    suspend fun discard(device: String, isDone: (entry: String) -> Boolean) = withContext(Dispatchers.IO) {
+        folderOf(device).listFiles { file -> isDone(file.nameWithoutExtension) }?.forEach { it.delete() }
+    }
+
+    private fun folderOf(device: String) = File(folder, device.filter { it.isLetterOrDigit() }.take(16).ifEmpty { "device" })
+
     /**
      * Copies one song of the other device's list. Throws a [SyncException]:
      * [SyncException.LOST] when the connection went (the part stays), "space",
@@ -158,7 +164,7 @@ class FileReceiver(
     suspend fun fetch(song: SyncSong, device: String, received: (Long) -> Unit): FetchedFile {
         if (!isEntryId(song.e) || song.hidden || song.ext !in SYNC_EXTENSIONS) throw SyncException("bad")
         val connection = link.peer.value?.connection ?: throw SyncException(SyncException.LOST)
-        val base = File(folder, device.filter { it.isLetterOrDigit() }.take(16).ifEmpty { "device" })
+        val base = folderOf(device)
         val part = File(base, song.e + ".part")
         val info = File(base, song.e + ".json")
         var wrong = 0

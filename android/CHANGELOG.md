@@ -7,7 +7,8 @@
 - **The app is now called Dusktune.** It was AudioForge before. This is the
   same app: it updates over the old one and keeps your music, playlists and
   settings. Imported songs still go to the Music/AudioForge folder.
-- **Sync with Dusktune on your PC (Settings → Sync).** Pair the two once
+- **Sync with Dusktune on your PC (Settings → Sync).** This needs a PC
+  version newer than 1.4.1. Pair the two once
   over your own Wi-Fi: scan a QR code (the phone scans the PC, or the PC
   scans the phone) or type a code; each code works for 1 minute.
   **Sync now** then compares both libraries and shows what is missing on
@@ -122,6 +123,9 @@
   "NSYNC - Bye Bye Bye (Lyrics)" by a lyrics channel is looked up as Bye Bye
   Bye by NSYNC, and the title and artist are fixed to the song it finds.
   Songs that are already tagged properly keep their title and artist.
+- Sync: the list of songs to copy closes when the pairing is removed, here or
+  on the PC. Temporary copies of songs that are already in the library are
+  deleted at the next Sync.
 - More scrolls, so every tab (Wallpapers included) can be reached on small
   screens and with large text.
 - Audiobooks show tag edits straight away (they kept the old title until

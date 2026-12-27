@@ -51,7 +51,7 @@ vendor/       miniaudio.h
 
 ## Building the desktop app
 
-The desktop version is set in `CMakeLists.txt` (currently 1.4.0).
+The desktop version is set in `CMakeLists.txt` (currently 1.4.1).
 
 ### Windows (MSYS2 UCRT64)
 

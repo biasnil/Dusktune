@@ -411,6 +411,85 @@ class SyncEngineTest {
     }
 
     @Test
+    fun aPlanClosesWhenThisSideForgetsThePairing() = planClosesWhenUnpaired { phone to pc }
+
+    @Test
+    fun aPlanClosesWhenTheOtherSideForgetsThePairing() = planClosesWhenUnpaired { pc to phone }
+
+    private fun planClosesWhenUnpaired(sides: () -> Pair<Side, Side>) {
+        timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50)
+        both {
+            val (forgets, told) = sides()
+            pcFiles.add("b.mp3", file("B", "Y", 100_000))
+            phone.engine.start()
+            phone.plan()
+            unpair(forgets, told)
+            phone.until("the plan closed") { it == CopyState.Idle }
+            pc.until("the other side let go") { it == CopyState.Idle }
+            eventually("Both let go") { !phone.running && !pc.running }
+
+            forgets.link.pairedName.value = "other"
+            told.link.problem.value = null
+            reconnect()
+            assertEquals(1, phone.copyAll().here)
+        }
+    }
+
+    private fun unpair(forgets: Side, told: Side) {
+        forgets.link.pairedName.value = null
+        disconnect()
+        told.link.problem.value = LinkProblem.NotPairedAnyMore
+    }
+
+    @Test
+    fun aSyncThatIsStillReadingClosesWhenUnpaired() = both {
+        pcFiles.add("b.mp3", file("B", "Y", 100_000))
+        phoneFiles.onScan = { delay(60_000) }
+        phone.engine.start()
+        eventually("reading") { phoneFiles.scans == 1 }
+        unpair(phone, pc)
+        phone.until("closed") { it == CopyState.Idle }
+        pc.until("let go") { it == CopyState.Idle }
+    }
+
+    @Test
+    fun aRequestThatIsCutOffBecauseThePairingIsOver() = both {
+        pcFiles.onScan = { delay(1_000) }
+        phone.engine.start()
+        eventually("the PC reads its songs") { pcFiles.scans == 1 }
+        disconnect()
+        delay(100)
+        phone.link.problem.value = LinkProblem.NotPairedAnyMore
+        assertEquals(CopyState.Idle, phone.until("over") { it != CopyState.Reading })
+    }
+
+    @Test
+    fun aRequestThatIsCutOffWithThePairingLeft() = both {
+        pcFiles.onScan = { delay(1_000) }
+        phone.engine.start()
+        eventually("the PC reads its songs") { pcFiles.scans == 1 }
+        disconnect()
+        assertEquals(CopyState.Failed(CopyProblem.NotConnected), phone.until("over") { it != CopyState.Reading })
+    }
+
+    @Test
+    fun aPlanStaysWhenOnlyTheConnectionGoes() {
+        timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50)
+        both {
+            pcFiles.add("b.mp3", file("B", "Y", 100_000))
+            phone.engine.start()
+            val plan = phone.plan()
+            disconnect()
+            phone.link.problem.value = LinkProblem.Lost
+            delay(200)
+            assertEquals(CopyState.Ready(plan), phone.engine.state.value)
+            reconnect()
+            phone.engine.copy(plan.toHere.map { it.e }.toSet(), emptySet())
+            assertEquals(1, phone.done().here)
+        }
+    }
+
+    @Test
     fun forgottenOverThereMakesANewPlan() {
         timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50) // it isn't about giving up, and a busy PC needs more than the usual 2 s
         both { forgottenOverThere() }
@@ -829,6 +908,63 @@ class SyncEngineTest {
         assertFalse(filesMove(CopyState.Copying(all, all, waiting = false, byOther = false)))
         assertFalse(filesMove(CopyState.Copying(CopyProgress(), CopyProgress(), waiting = false, byOther = true)))
         assertFalse(filesMove(CopyState.Idle))
+    }
+
+    private fun Side.leavePart(entry: String, folder: String = "printoftheothero"): List<File> {
+        val parts = File(home, "parts/$folder").apply { mkdirs() }
+        return listOf("part", "json").map { File(parts, "$entry.$it").apply { writeText("x") } }
+    }
+
+    @Test
+    fun partsOfSongsThatAreHereAreThrownAwayWithThePlan() = both {
+        phoneFiles.add("a.mp3", file("A", "X", 100_000))
+        val a = pcFiles.entryId(pcFiles.add("a.mp3", file("A", "X", 100_000, size = 9)))
+        val b = pcFiles.entryId(pcFiles.add("b.mp3", file("B", "Y", 200_000)))
+        val finished = phone.leavePart(a)
+        val unfinished = phone.leavePart(b)
+        val ofAnotherDevice = phone.leavePart(a, "another")
+        phone.engine.start()
+        phone.plan()
+        assertFalse(finished.any { it.exists() })
+        assertTrue(unfinished.all { it.exists() } && ofAnotherDevice.all { it.exists() })
+    }
+
+    @Test
+    fun partsOfHiddenSongsThatAreHereAreThrownAwayToo() = both {
+        phoneFiles.add("a.mp3", file("A", "X", 100_000), hidden = true)
+        val finished = phone.leavePart(pcFiles.entryId(pcFiles.add("a.mp3", file("A", "X", 100_000, size = 9))))
+        phone.engine.start()
+        phone.plan()
+        assertFalse(finished.any { it.exists() })
+    }
+
+    @Test
+    fun aSecondCopyGoesOnWhereItWasCutOff() {
+        timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50)
+        both {
+            for (name in listOf("1.mp3", "2.mp3")) phoneFiles.add(name, file("Twice", "B", 100_000, size = 900_000, seed = name.first().code))
+            phoneFiles.stream = { if (phoneFiles.opened.size == 2) slowly(it.bytes, 200_000) { disconnect() } else ByteArrayInputStream(it.bytes) }
+            phone.engine.start()
+            val plan = phone.plan()
+            phone.engine.copy(emptySet(), plan.toThere.map { it.e }.toSet())
+            phone.until("waiting") { it is CopyState.Copying && it.waiting }
+            pcFiles.add("other.mp3", file("Other", "O", 300_000))
+            eventually("the PC knows its new songs") { runBlocking { pc.songs.mineNow().songs.size == 2 } }
+            reconnect()
+            assertEquals(2, phone.done().there)
+            val asked = pc.sent("file.get").map { it.getLong("at") }
+            assertTrue("$asked", asked.size == 3 && asked.last() > 0)
+        }
+    }
+
+    @Test
+    fun theOtherSideThrowsAwayPartsOfSongsItHas() = both {
+        val a = phoneFiles.entryId(phoneFiles.add("a.mp3", file("A", "X", 100_000)))
+        pcFiles.add("a.mp3", file("A", "X", 100_000, size = 9))
+        val finished = pc.leavePart(a)
+        phone.copyAll()
+        pc.done()
+        assertFalse(finished.any { it.exists() })
     }
 
     @Test

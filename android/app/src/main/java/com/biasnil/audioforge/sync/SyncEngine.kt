@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -237,6 +238,7 @@ class SyncEngine(
             val s = Session(driver = true, lists = withLists() && "lists" in peer.can, device = device(), parent = scope)
             session = s
             _state.value = CopyState.Reading
+            s.scope.launch { closeWhenUnpaired(s) }
             s.scope.launch { drive(s) }
         }
     }
@@ -347,7 +349,11 @@ class SyncEngine(
             val problem = problem(e)
             if (problem != CopyProblem.Busy) link.tellIfPossible(if (s.copying) "sync.stop" else "sync.end")
             // Something arrived before it broke off: that is what counts.
-            if (s.copying && s.copied.isNotEmpty()) result(s, stopped = true) else CopyState.Failed(problem)
+            when {
+                s.copying && s.copied.isNotEmpty() -> result(s, stopped = true)
+                !s.copying && problem == CopyProblem.NotConnected && pairingIsOver(s) -> CopyState.Idle
+                else -> CopyState.Failed(problem)
+            }
         }
         scope.launch { close(s, end) }
     }
@@ -393,6 +399,7 @@ class SyncEngine(
         val theirs = songs.readTheirs()
         songs.readMine()
         val compared = songs.compare()
+        discardPartsOfSongsHere(s)
         s.theirSongs = theirs.byEntry
         val never = s.device?.let { memory.never(it) }.orEmpty()
         val exts = SYNC_EXTENSIONS intersect link.peer.value?.exts.orEmpty()
@@ -439,8 +446,19 @@ class SyncEngine(
     }
 
     private suspend fun connectsAgain(s: Session): Boolean = withTimeoutOrNull(timing.lostMs) {
-        combine(link.peer, link.pairedName, link.problem) { peer, name, problem -> bondOf(s, peer != null, name, problem) }.first { it != Bond.Apart } == Bond.Together
+        bonds(s).first { it != Bond.Apart } == Bond.Together
     } ?: false
+
+    private suspend fun pairingIsOver(s: Session): Boolean =
+        withTimeoutOrNull(UNPAIRED_WAIT_MS) { bonds(s).first { it != Bond.Apart } } == Bond.Unpaired
+
+    private suspend fun closeWhenUnpaired(s: Session) {
+        bonds(s).first { it == Bond.Unpaired }
+        if (!s.copying) scope.launch { close(s, CopyState.Idle) }
+    }
+
+    private fun bonds(s: Session): Flow<Bond> =
+        combine(link.peer, link.pairedName, link.problem) { peer, name, problem -> bondOf(s, peer != null, name, problem) }
 
     private fun bondOf(s: Session, connected: Boolean, pairedName: String?, problem: LinkProblem?): Bond = when {
         pairedName == null || device() != s.device -> Bond.Unpaired
@@ -628,6 +646,7 @@ class SyncEngine(
             }
         }
         receiver.tidy()
+        discardPartsOfSongsHere(s, except = s.want.map { it.e }.toSet() - s.copied.keys)
         for (song in s.want) {
             if (song.e in s.copied || song.e in s.failed) continue
             if (s.noMore) {
@@ -648,7 +667,7 @@ class SyncEngine(
                     // There too: after a Stop the rest of this isn't reached.
                     val pair = JSONArray().put(song.e).put(library.entryId(uri))
                     link.tellIfPossible("sync.pairs", JSONObject().put("pairs", JSONArray().put(pair)))
-                    withContext(Dispatchers.IO) { fetched.file.parentFile?.listFiles { file -> file.name.startsWith(song.e) }?.forEach { it.delete() } }
+                    receiver.discard(s.device.orEmpty()) { it == song.e }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -678,6 +697,9 @@ class SyncEngine(
         for (some in pairs.chunked(MAX_PAIRS)) link.tell("sync.pairs", JSONObject().put("pairs", JSONArray(some)))
         link.tell("sync.done", JSONObject().put("copied", s.copied.size).put("failed", s.failed.size))
     }
+
+    private suspend fun discardPartsOfSongsHere(s: Session, except: Set<String> = emptySet()) =
+        receiver.discard(s.device.orEmpty()) { it !in except && songs.isHere(it) }
 
     /** Puts what has arrived into the library, and remembers what it is a copy of. */
     private suspend fun keep(s: Session) {
@@ -749,6 +771,7 @@ class SyncEngine(
         /** Ids in one "sync.want", and altogether. */
         const val MAX_IDS = 20_000
         const val MAX_WANT = 100_000
+        const val UNPAIRED_WAIT_MS = 500L
         const val MAX_PAIRS = 5_000
     }
 }

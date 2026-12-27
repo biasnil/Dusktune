@@ -27,6 +27,7 @@ class MemoryLibrary(private val name: String) : LocalLibrary {
     /** What reading a file gives, for one that changes or breaks while it's sent. */
     var stream: (Song) -> InputStream = { ByteArrayInputStream(it.bytes) }
     var onSave: () -> Unit = {}
+    var onScan: suspend () -> Unit = {}
     /** Opened for sending, by file name. */
     val opened: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
 
@@ -87,6 +88,7 @@ class MemoryLibrary(private val name: String) : LocalLibrary {
 
     override suspend fun rescan() {
         scans++
+        onScan()
     }
 
     override suspend fun checkComplete() {

@@ -47,7 +47,12 @@ class SyncSongs(
     /** How the lists compare, from this device's side. Hidden songs are in none of these: they're there, and never copied. */
     class Compared(val onlyHere: List<SyncSong>, val onlyThere: List<SyncSong>, val checkHere: List<SyncSong>, val checkThere: List<SyncSong>)
 
-    private class Maps(val device: String?, val theirs: Map<String, String> = emptyMap(), val mine: Map<String, String> = emptyMap())
+    private class Maps(
+        val device: String?,
+        val theirs: Map<String, String> = emptyMap(),
+        val mine: Map<String, String> = emptyMap(),
+        val here: Set<String> = emptySet(),
+    )
 
     private val scope = CoroutineScope(parent.coroutineContext + Dispatchers.Default)
     @Volatile private var mine: Mine? = null
@@ -66,6 +71,7 @@ class SyncSongs(
 
     override fun theirs(e: String): String? = maps.takeIf { it.device == device() }?.theirs?.get(e)
     override fun mine(e: String): String? = maps.takeIf { it.device == device() }?.mine?.get(e)
+    fun isHere(e: String): Boolean = maps.let { it.device == device() && e in it.here }
 
     init {
         link.on("lib.get") { answerPage(it) }
@@ -219,7 +225,7 @@ class SyncSongs(
             val toTheirs = if (weArePhone) result.pcOf else result.phoneOf
             val toMine = if (weArePhone) result.phoneOf else result.pcOf
             fun shown(mine: String, theirs: String) = here.byEntry[mine]?.song?.hidden == false && there.byEntry[theirs]?.hidden == false
-            use(Maps(device, toTheirs.filter { shown(it.key, it.value) }, toMine.filter { shown(it.value, it.key) }))
+            use(Maps(device, toTheirs.filter { shown(it.key, it.value) }, toMine.filter { shown(it.value, it.key) }, toMine.keys))
             fun List<SyncSong>.shown() = filterNot { it.hidden }
             if (weArePhone) Compared(result.phoneOnly.shown(), result.pcOnly.shown(), result.phoneToCheck.shown(), result.pcToCheck.shown())
             else Compared(result.pcOnly.shown(), result.phoneOnly.shown(), result.pcToCheck.shown(), result.phoneToCheck.shown())
@@ -241,7 +247,7 @@ class SyncSongs(
         mapsLock.withLock {
             val now = maps.takeIf { it.device == device } ?: Maps(device)
             val real = pairs.filter { here.byEntry[it.first]?.song?.hidden == false }
-            use(Maps(device, real.toMap() + now.theirs, real.associate { it.second to it.first } + now.mine))
+            use(Maps(device, real.toMap() + now.theirs, real.associate { it.second to it.first } + now.mine, now.here + pairs.map { it.second }))
         }
     }
 
