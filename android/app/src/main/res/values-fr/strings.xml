@@ -556,6 +556,9 @@
     <string name="radio_vote_failed">Vote impossible pour l\'instant. Radio Browser compte un vote par station toutes les 10 minutes.</string>
     <string name="radio_homepage">Ouvrir le site de la station</string>
     <string name="radio_directory_note">Les stations viennent de Radio Browser (radio-browser.info), un annuaire géré par sa communauté. Rien ne joue tant que vous n\'avez pas touché une station.</string>
+    <string name="radio_fm">Radio FM</string>
+    <string name="radio_fm_note">Ouvre l\'appli FM de votre téléphone. Branchez des écouteurs filaires : leur câble sert d\'antenne.</string>
+    <string name="radio_fm_failed">Impossible d\'ouvrir l\'appli FM.</string>
     <string name="stats_radio">Radio : %1$s</string>
     <string name="effects">Effets</string>
     <string name="effects_surround">Surround 3D</string>
@@ -806,7 +809,7 @@
     <string name="downloads_order_artist_first">L\'artiste d\'abord : « Artiste - Titre »</string>
     <string name="downloads_order_title_first">Le titre d\'abord : « Titre - Artiste »</string>
     <string name="downloads_phrases">Expressions à retirer</string>
-    <string name="downloads_phrases_note">Retirée seulement si c\'est tout le texte entre parenthèses ou crochets, comme (Official Video) ou [Lyrics]. Les remix, versions live et artistes invités restent.</string>
+    <string name="downloads_phrases_note">Retirées automatiquement, entre parenthèses ou après le nom, aussi sous des formes comme (Official 4K Video) ou 【動態歌詞】. Désactivez-en une pour la garder. Les remix, versions live et artistes invités restent.</string>
     <string name="downloads_phrase_add_hint">Ajouter votre expression</string>
     <string name="downloads_phrase_add">Ajouter</string>
     <string name="downloads_phrase_exists">Déjà dans la liste</string>

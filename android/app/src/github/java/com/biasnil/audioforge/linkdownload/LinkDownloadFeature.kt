@@ -24,6 +24,7 @@ object LinkDownloadFeature {
         Acknowledgement("Python", "https://www.python.org", License.Psf2),
         Acknowledgement("FFmpeg", "https://ffmpeg.org", License.Gpl3),
         Acknowledgement("QuickJS", "https://bellard.org/quickjs", License.Mit),
+        Acknowledgement("MusicBrainz (artist names)", "https://musicbrainz.org", License.Cc0),
         Acknowledgement("Media Downloader Toolkit", "https://github.com/biasnil/Media-Downloader-Toolkit", null),
     )
 

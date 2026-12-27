@@ -80,6 +80,8 @@ import com.biasnil.audioforge.ui.CenteredText
 import com.biasnil.audioforge.ui.DetailTopBar
 import com.biasnil.audioforge.ui.InfoButton
 import com.biasnil.audioforge.ui.LocalAppContainer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Download from link: paste (or share from another app) a link to a video,
@@ -125,7 +127,15 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
         onDispose { if (activity?.isChangingConfigurations != true) lookup.stop() }
     }
 
-    fun suggestion(entry: LinkEntry): TitleSuggestion = TitleCleaner.suggest(entry.title, entry.uploader, rules)
+    // Artists the user already has tell "Title - Artist" from "Artist - Title".
+    val songs by container.library.tracks.collectAsStateWithLifecycle()
+    val knownArtists by produceState(emptySet<String>(), songs) {
+        value = withContext(Dispatchers.Default) { songs.mapTo(HashSet()) { TitleCleaner.artistKey(it.artist) }.apply { removeIf { it.length < 2 } } }
+    }
+
+    val names = remember { ArtistTable.open(context) }
+
+    fun suggestion(entry: LinkEntry): TitleSuggestion = TitleCleaner.suggest(entry.title, entry.uploader, rules, knownArtists, names)
 
     Scaffold(topBar = { DetailTopBar(stringResource(R.string.link_title), onBack) }) { innerPadding ->
         LazyColumn(Modifier.padding(innerPadding).fillMaxSize()) {
@@ -264,7 +274,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                                     onClick = {
                                         val entries = found.entries.filter { state.isPicked(it) }
                                         val edits = state.edits
-                                        val tags = { entry: LinkEntry -> if (smart) songTags(entry, edits[entry.key], rules) else null }
+                                        val tags = { entry: LinkEntry -> if (smart) songTags(entry, edits[entry.key], rules, knownArtists, names) else null }
                                         LinkDownloads.start(context, container.appScope, container.library, found, entries, target, asOneBook, tags)
                                     },
                                     enabled = pickedCount > 0 && !LinkDownloads.isRunning && job?.finished != false,
@@ -288,7 +298,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
                         }
                     }
                     itemsIndexed(found.entries, key = { _, entry -> entry.key }, contentType = { _, _ -> "entry" }) { index, entry ->
-                        val suggestion = if (smart) remember(entry, rules) { suggestion(entry) } else null
+                        val suggestion = if (smart) remember(entry, rules, knownArtists) { suggestion(entry) } else null
                         LinkEntryRow(
                             entry = entry,
                             number = entry.playlistIndex ?: (index + 1),
@@ -317,7 +327,7 @@ fun LinkDownloadPage(startTarget: LinkTarget, sharedLink: String?, onBack: () ->
         TitleReviewDialog(
             entry = entry,
             suggestion = suggestion(entry),
-            current = songTags(entry, state.edits[entry.key], rules) ?: SongTags(null, entry.title),
+            current = songTags(entry, state.edits[entry.key], rules, knownArtists, names) ?: SongTags(null, entry.title),
             edited = entry.key in state.edits,
             onSave = { tags ->
                 lookup.edit(entry, tags)

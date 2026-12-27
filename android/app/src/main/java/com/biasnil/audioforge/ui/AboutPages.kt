@@ -313,6 +313,7 @@ fun LicenseTextPage(id: String, onBack: () -> Unit) {
             License.Gpl3 -> R.raw.gpl_3_0
             License.Unlicense -> R.raw.unlicense
             License.Psf2 -> R.raw.psf_2
+            License.Cc0 -> R.raw.cc0_1_0
         },
         onBack = onBack,
         note = users.joinToString("\n") { "${it.name}\n${it.url}" },

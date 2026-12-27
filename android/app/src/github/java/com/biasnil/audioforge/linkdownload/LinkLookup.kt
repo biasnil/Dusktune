@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.linkdownload
 
+import com.biasnil.audioforge.data.ArtistNames
 import com.biasnil.audioforge.data.TitleCleaner
 import com.biasnil.audioforge.data.TitleRules
 import kotlinx.coroutines.CancellationException
@@ -160,10 +161,10 @@ class LinkLookup(val id: String = UUID.randomUUID().toString(), start: LinkLooku
  * suggestion. Null when the listing didn't give its name (some sites list
  * only links), so the downloaded file's own tags are used.
  */
-fun songTags(entry: LinkEntry, edit: SongTags?, rules: TitleRules): SongTags? {
+fun songTags(entry: LinkEntry, edit: SongTags?, rules: TitleRules, knownArtists: Set<String> = emptySet(), names: ArtistNames? = null): SongTags? {
     if (edit != null) return edit
     if (entry.title == UNKNOWN_TITLE) return null
-    val suggestion = TitleCleaner.suggest(entry.title, entry.uploader, rules)
+    val suggestion = TitleCleaner.suggest(entry.title, entry.uploader, rules, knownArtists, names)
     return SongTags(suggestion.artist.ifEmpty { null }, suggestion.title)
 }
 

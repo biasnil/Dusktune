@@ -40,6 +40,9 @@
   **Notify me about new songs** (off until you turn it on) checks the charts
   you follow about once a day, also when the app is closed, and shows one
   notification for all of them.
+- **FM radio button (Radio tab).** Phones with an FM receiver get a button that
+  opens the phone's own FM app. Android doesn't let other apps use the
+  receiver, so AudioForge can't play FM itself.
 - **Download from link (GitHub version): search YouTube, big playlists and
   smarter names.**
   - The link box also searches: type a song or artist, tap Search, and tick
@@ -55,6 +58,16 @@
     brackets -- remixes, live versions and featured artists stay. Each song
     shows its suggested name; **Review** shows the original, lets you edit
     the artist and title or Swap them, and that's exactly what's saved.
+  - It now finds far more by itself, so there is less to review: other forms
+    of these phrases (Official 4K Video, Clip Officiel, 動態歌詞, 官方完整版 MV),
+    also without brackets; "Artist《Title》" and "Artist【Title】" names; film
+    and series notes; a line of the lyrics in quotes; and what follows a "|".
+    Artists already in your library show which side of the name is the artist.
+  - It knows 3.8 million artist names, and who made which single, EP or album,
+    without internet: "Perfect - Ed Sheeran" and "Kiss - Prince" come out the
+    right way round. The table (44 MB, from MusicBrainz) is part of the app;
+    nothing is looked up online.
+    Clean up song names in Settings uses the same rules.
   - Settings → Download from link: turn it off, choose which part is the
     artist, and pick the phrases to remove (or add your own).
 

@@ -544,6 +544,9 @@
     <string name="radio_vote_failed">Couldn\'t vote now. Radio Browser counts one vote per station every 10 minutes.</string>
     <string name="radio_homepage">Open the station\'s website</string>
     <string name="radio_directory_note">Stations come from Radio Browser (radio-browser.info), a community-run directory. Nothing plays until you tap a station.</string>
+    <string name="radio_fm">FM radio</string>
+    <string name="radio_fm_note">Opens your phone\'s own FM app. Plug in wired earphones: their cable is the antenna.</string>
+    <string name="radio_fm_failed">Couldn\'t open the FM app.</string>
     <string name="stats_radio">Radio: %1$s</string>
     <string name="effects">Effects</string>
     <string name="effects_surround">3D Surround</string>
@@ -794,7 +797,7 @@
     <string name="downloads_order_artist_first">Artist first: “Artist - Title”</string>
     <string name="downloads_order_title_first">Title first: “Title - Artist”</string>
     <string name="downloads_phrases">Phrases to remove</string>
-    <string name="downloads_phrases_note">Taken out only when it\'s all the text inside brackets, like (Official Video) or [Lyrics]. Remixes, live versions and featured artists stay.</string>
+    <string name="downloads_phrases_note">Taken out by itself, in brackets or after the name, also in forms like (Official 4K Video) or 【動態歌詞】. Turn one off to keep it. Remixes, live versions and featured artists stay.</string>
     <string name="downloads_phrase_add_hint">Add your own phrase</string>
     <string name="downloads_phrase_add">Add</string>
     <string name="downloads_phrase_exists">Already in the list</string>

@@ -1,5 +1,6 @@
 package com.biasnil.audioforge.ui
 
+import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.biasnil.audioforge.R
+import com.biasnil.audioforge.data.FmRadio
 import com.biasnil.audioforge.data.RADIO_FIRST_PAGE
 import com.biasnil.audioforge.data.RADIO_NEXT_PAGE
 import com.biasnil.audioforge.data.RadioCountry
@@ -67,6 +69,7 @@ import java.util.Locale
  * Search by station name or tag, filter by country; with no search, your
  * Favorites, Recently played and the Top stations. Tap a station to play it
  * (it replaces the queue), the heart to keep it, long-press for more.
+ * On phones with FM, the first row opens the phone's own FM app.
  * Nothing is fetched until this tab is opened, nothing plays until a tap.
  */
 @Composable
@@ -130,6 +133,9 @@ fun RadioTab() {
         }
     }
 
+    val context = LocalContext.current
+    val fmApp = remember { FmRadio.find(context) }
+
     val listState = rememberLazyListState()
     // Near the end of the results: the next page.
     LaunchedEffect(listState, browsing) {
@@ -180,6 +186,7 @@ fun RadioTab() {
                     results.isEmpty() -> item { CenteredText(stringResource(R.string.radio_none), Modifier.fillMaxWidth().padding(32.dp)) }
                 }
             } else {
+                if (fmApp != null) item { FmRow(fmApp) }
                 if (favorites.isNotEmpty()) {
                     item { GroupedHeader(stringResource(R.string.radio_favorites)) }
                     items(favorites, key = { "f:" + it.uuid }) { station -> StationRow(station, locale) }
@@ -224,6 +231,42 @@ fun RadioTab() {
 private fun LazyListState.nearEnd(): Boolean {
     val last = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return false
     return last >= layoutInfo.totalItemsCount - 20
+}
+
+/** Opens the phone's own FM app: Android doesn't let other apps use the FM receiver. */
+@Composable
+private fun FmRow(app: Intent) {
+    val context = LocalContext.current
+    val trackActions = LocalTrackActions.current
+    val failed = stringResource(R.string.radio_fm_failed)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                try {
+                    context.startActivity(app)
+                } catch (e: Exception) { // removed or turned off since
+                    trackActions.showMessage(failed)
+                }
+            }
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Radio, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.radio_fm))
+            Text(
+                stringResource(R.string.radio_fm_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    HorizontalDivider(Modifier.padding(start = 76.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 /** One station: logo, name, details, the heart; tap plays, long-press for more. */

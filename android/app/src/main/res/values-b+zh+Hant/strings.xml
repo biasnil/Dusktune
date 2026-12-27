@@ -530,6 +530,9 @@
     <string name="radio_vote_failed">暫時無法投票。Radio Browser 每 10 分鐘對每個電台只計一票。</string>
     <string name="radio_homepage">開啟電台網站</string>
     <string name="radio_directory_note">電台來自社群維護的目錄 Radio Browser（radio-browser.info）。在你點按電台之前不會播放任何內容。</string>
+    <string name="radio_fm">FM 收音機</string>
+    <string name="radio_fm_note">開啟手機內建的收音機應用程式。請插入有線耳機：耳機線就是天線。</string>
+    <string name="radio_fm_failed">無法開啟收音機應用程式。</string>
     <string name="stats_radio">電台：%1$s</string>
     <string name="effects">音效</string>
     <string name="effects_surround">3D 環繞</string>
@@ -780,7 +783,7 @@
     <string name="downloads_order_artist_first">演出者在前：「演出者 - 標題」</string>
     <string name="downloads_order_title_first">標題在前：「標題 - 演出者」</string>
     <string name="downloads_phrases">要移除的字詞</string>
-    <string name="downloads_phrases_note">只有當括號裡的全部文字就是該字詞時才會移除，例如 (Official Video) 或 [Lyrics]。混音、現場版和合作演出者會保留。</string>
+    <string name="downloads_phrases_note">括號裡或歌名後面的這些文字會自動移除，也包括 (Official 4K Video) 或【動態歌詞】這類寫法。關閉某一項即可保留它。混音、現場版和合作演出者會保留。</string>
     <string name="downloads_phrase_add_hint">加入你自己的字詞</string>
     <string name="downloads_phrase_add">加入</string>
     <string name="downloads_phrase_exists">已在清單中</string>

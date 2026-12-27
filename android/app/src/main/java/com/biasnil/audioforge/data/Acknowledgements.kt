@@ -15,6 +15,7 @@ enum class License(val id: String, val title: String) {
     Gpl3("gpl-3.0", "GNU General Public License 3.0"),
     Unlicense("unlicense", "The Unlicense"),
     Psf2("psf-2.0", "Python Software Foundation License 2.0"),
+    Cc0("cc0-1.0", "Creative Commons CC0 1.0"),
 }
 
 /** A library (with its [license]) or an online service ([license] = null). */

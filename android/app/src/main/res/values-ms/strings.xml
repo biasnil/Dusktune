@@ -530,6 +530,9 @@
     <string name="radio_vote_failed">Tidak dapat mengundi sekarang. Radio Browser mengira satu undian bagi setiap stesen setiap 10 minit.</string>
     <string name="radio_homepage">Buka laman web stesen</string>
     <string name="radio_directory_note">Stesen datang daripada Radio Browser (radio-browser.info), direktori yang diurus oleh komuniti. Tiada apa dimainkan sehingga anda mengetik stesen.</string>
+    <string name="radio_fm">Radio FM</string>
+    <string name="radio_fm_note">Membuka aplikasi FM telefon anda. Pasang fon telinga berwayar: kabelnya ialah antena.</string>
+    <string name="radio_fm_failed">Tidak dapat membuka aplikasi FM.</string>
     <string name="stats_radio">Radio: %1$s</string>
     <string name="effects">Kesan</string>
     <string name="effects_surround">Surround 3D</string>
@@ -780,7 +783,7 @@
     <string name="downloads_order_artist_first">Artis dahulu: “Artis - Tajuk”</string>
     <string name="downloads_order_title_first">Tajuk dahulu: “Tajuk - Artis”</string>
     <string name="downloads_phrases">Frasa untuk dibuang</string>
-    <string name="downloads_phrases_note">Dibuang hanya apabila ia ialah semua teks dalam kurungan, seperti (Official Video) atau [Lyrics]. Remix, versi langsung dan artis jemputan dikekalkan.</string>
+    <string name="downloads_phrases_note">Dibuang secara automatik, dalam kurungan atau selepas nama, juga dalam bentuk seperti (Official 4K Video) atau 【動態歌詞】. Matikan satu untuk mengekalkannya. Remix, versi langsung dan artis jemputan dikekalkan.</string>
     <string name="downloads_phrase_add_hint">Tambah frasa anda sendiri</string>
     <string name="downloads_phrase_add">Tambah</string>
     <string name="downloads_phrase_exists">Sudah ada dalam senarai</string>

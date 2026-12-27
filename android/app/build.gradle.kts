@@ -95,8 +95,8 @@ android {
         // Android 13+ the app also appears in Settings -> Apps -> Language.
         // The untranslated res/values is English (res/resources.properties).
         generateLocaleConfig = true
-        // The genre model is memory-mapped straight from the APK, which needs it stored uncompressed.
-        noCompress += "tflite"
+        // The genre model and the artist table are memory-mapped straight from the APK, which needs them stored uncompressed.
+        noCompress += listOf("tflite", "names")
     }
 
     packaging {

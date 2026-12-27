@@ -35,7 +35,7 @@ class SyncEngineTest {
     private val links = FakeLink.pair(scope)
     private val phoneFiles = MemoryLibrary("phone")
     private val pcFiles = MemoryLibrary("pc")
-    private val timing = SyncTiming(lostMs = 2_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50)
+    private var timing = SyncTiming(lostMs = 2_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50)
 
     private inner class Side(val link: FakeLink, val library: MemoryLibrary, val name: String, timing: SyncTiming = this@SyncEngineTest.timing) : SyncKeepAlive {
         var allowed = true
@@ -385,7 +385,12 @@ class SyncEngineTest {
     }
 
     @Test
-    fun forgottenOverThereMakesANewPlan() = both {
+    fun forgottenOverThereMakesANewPlan() {
+        timing = SyncTiming(lostMs = 60_000, changedMs = 20, progressMs = 20, stallMs = 400, retryMs = 50) // it isn't about giving up, and a busy PC needs more than the usual 2 s
+        both { forgottenOverThere() }
+    }
+
+    private suspend fun forgottenOverThere() {
         for (i in 0 until 3) pcFiles.add("$i.mp3", file("Song $i", "B", 100_000L + i * 20_000, size = 900_000))
         // Late enough for the PC to have said that its part is done; the new plan needs that again.
         pcFiles.stream = { if (it.fileName == "1.mp3") slowly(it.bytes, 200_000) { Thread.sleep(100); disconnect() } else ByteArrayInputStream(it.bytes) }

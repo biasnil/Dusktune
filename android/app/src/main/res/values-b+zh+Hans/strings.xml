@@ -530,6 +530,9 @@
     <string name="radio_vote_failed">暂时无法投票。Radio Browser 每 10 分钟对每个电台只计一票。</string>
     <string name="radio_homepage">打开电台网站</string>
     <string name="radio_directory_note">电台来自社区维护的目录 Radio Browser（radio-browser.info）。在你点按电台之前不会播放任何内容。</string>
+    <string name="radio_fm">FM 收音机</string>
+    <string name="radio_fm_note">打开手机自带的收音机应用。请插入有线耳机：耳机线就是天线。</string>
+    <string name="radio_fm_failed">无法打开收音机应用。</string>
     <string name="stats_radio">电台：%1$s</string>
     <string name="effects">音效</string>
     <string name="effects_surround">3D 环绕</string>
@@ -780,7 +783,7 @@
     <string name="downloads_order_artist_first">艺人在前：“艺人 - 标题”</string>
     <string name="downloads_order_title_first">标题在前：“标题 - 艺人”</string>
     <string name="downloads_phrases">要移除的短语</string>
-    <string name="downloads_phrases_note">只有当括号里的全部文字就是该短语时才会移除，例如 (Official Video) 或 [Lyrics]。混音、现场版和合作艺人会保留。</string>
+    <string name="downloads_phrases_note">括号里或歌名后面的这些文字会自动移除，也包括 (Official 4K Video) 或【動態歌詞】这类写法。关闭某一项即可保留它。混音、现场版和合作艺人会保留。</string>
     <string name="downloads_phrase_add_hint">添加你自己的短语</string>
     <string name="downloads_phrase_add">添加</string>
     <string name="downloads_phrase_exists">已在列表中</string>
